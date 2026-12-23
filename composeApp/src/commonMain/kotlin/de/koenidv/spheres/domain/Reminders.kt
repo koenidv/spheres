@@ -3,93 +3,123 @@ package de.koenidv.spheres.domain
 import de.koenidv.spheres.platform.PlatformNotifications
 import de.koenidv.spheres.platform.PlatformReminderItem
 import de.koenidv.spheres.platform.currentTimeMillis
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
-const val HORIZON = 30 * DAY
+/** How far ahead reminders are planned, and so how long they keep coming without opening the app. */
+const val REMINDER_HORIZON_DAYS = 60
 
-fun at9(ts: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Long {
-    val localDate = Instant.fromEpochMilliseconds(ts).toLocalDateTime(tz).date
-    val localDateTime = LocalDateTime(localDate.year, localDate.monthNumber, localDate.dayOfMonth, 9, 0, 0, 0)
-    return localDateTime.toInstant(tz).toEpochMilliseconds()
-}
+/** The Friday reminder skips people who became due fewer days ago than this. */
+private const val OVERDUE_BUFFER_DAYS = 3
 
+private const val MAX_NAMES = 3
+
+private fun localDate(ts: Long, tz: TimeZone): LocalDate =
+    Instant.fromEpochMilliseconds(ts).toLocalDateTime(tz).date
+
+private fun LocalDate.at9(tz: TimeZone): Long =
+    LocalDateTime(year, monthNumber, dayOfMonth, 9, 0, 0, 0).toInstant(tz).toEpochMilliseconds()
+
+fun at9(ts: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Long = localDate(ts, tz).at9(tz)
+
+/**
+ * Plans the notifications for the coming days, assuming nothing changes until then. All of them
+ * arrive at 9:00, and none are planned for a time that has passed, so syncing never shows one.
+ *
+ * - Catch-ups: one per day for everyone who becomes due that day. On Fridays it also includes
+ *   everyone who has been due for at least [OVERDUE_BUFFER_DAYS] days, so nobody is forgotten
+ *   after their first reminder.
+ * - Follow-ups: one per person on the chosen day; they are left out of that day's catch-ups.
+ * - Birthdays: on the day, and a week ahead if there are open gift ideas.
+ */
 fun computeSchedule(
     people: List<Person>,
     entries: List<Entry>,
     now: Long = currentTimeMillis(),
 ): List<PlatformReminderItem> {
+    val tz = TimeZone.currentSystemDefault()
+    val today = localDate(now, tz)
+    val lastDay = today.plus(REMINDER_HORIZON_DAYS, DateTimeUnit.DAY)
     val byPerson = entriesByPerson(entries)
     val items = mutableListOf<PlatformReminderItem>()
 
-    val priority = people.associate { p ->
-        p.id to (contactScore(p, byPerson[p.id], now)?.priority ?: 0.0)
+    fun add(id: String, day: LocalDate, title: String, body: String, personId: String? = null) {
+        val at = day.at9(tz)
+        if (at > now && day <= lastDay) items.add(PlatformReminderItem(id, title, body, at, personId))
     }
-    val ranked = people.sortedByDescending { priority[it.id] ?: 0.0 }
 
-    for (p in ranked) {
-        val name = firstName(p.name)
-        val info = dueInfo(p, byPerson[p.id], now)
-        val whenAt = if (info != null) {
-            if (info.dueAt > now) at9(info.dueAt) else info.dueAt
-        } else 0L
+    val followUpDays = people.mapNotNull { p -> p.followUpAt?.let { p.id to localDate(it, tz) } }.toMap()
+    val dueDays = people
+        .sortedByDescending { contactScore(it, byPerson[it.id], now)?.priority ?: 0.0 }
+        .mapNotNull { p -> dueInfo(p, byPerson[p.id], now)?.let { p to localDate(it.dueAt, tz) } }
 
-        if (info != null && whenAt > now - 2 * DAY && whenAt < now + HORIZON) {
-            items.add(
-                PlatformReminderItem(
-                    id = "due:${p.id}:${info.dueAt}",
-                    title = "Time to catch up with $name",
-                    body = "Send a message, call, or plan a meetup.",
-                    at = whenAt,
-                    personId = p.id,
-                )
+    for (offset in 0..REMINDER_HORIZON_DAYS) {
+        val day = today.plus(offset, DateTimeUnit.DAY)
+        val overdueSince = day.minus(OVERDUE_BUFFER_DAYS, DateTimeUnit.DAY)
+        val due = dueDays.filter { (p, dueDay) ->
+            (dueDay == day || (day.dayOfWeek == DayOfWeek.FRIDAY && dueDay <= overdueSince)) && followUpDays[p.id] != day
+        }.map { it.first }
+        when (due.size) {
+            0 -> Unit
+            1 -> add(
+                id = "catchup:$day",
+                day = day,
+                title = "Time to catch up with ${firstName(due[0].name)}",
+                body = "Send a message, call, or plan a meetup.",
+                personId = due[0].id,
+            )
+            else -> add(
+                id = "catchup:$day",
+                day = day,
+                title = "${due.size} people to catch up with",
+                body = joinNames(due.map { firstName(it.name) }),
             )
         }
-        if (p.followUpAt != null && p.followUpAt > now - 2 * DAY && p.followUpAt < now + HORIZON) {
-            items.add(
-                PlatformReminderItem(
-                    id = "followup:${p.id}:${p.followUpAt}",
-                    title = "Follow up with $name",
-                    body = "You asked to be reminded.",
-                    at = p.followUpAt,
-                    personId = p.id,
-                )
-            )
+    }
+
+    for (p in people) {
+        val name = firstName(p.name)
+        followUpDays[p.id]?.let { day ->
+            add("followup:${p.id}:$day", day, "Follow up with $name", "You asked to be reminded.", p.id)
         }
         if (p.birthday != null) {
-            val b = nextBirthday(p.birthday, now)
-            val year = Instant.fromEpochMilliseconds(b.date).toLocalDateTime(TimeZone.currentSystemDefault()).year
-            val bAt = at9(b.date)
-            if (b.inDays <= 30) {
-                items.add(
-                    PlatformReminderItem(
-                        id = "bday:${p.id}:$year",
-                        title = "${name}'s birthday is ${if (b.inDays == 0) "today" else "coming up"}",
-                        body = if (b.turns != null) "Turning ${b.turns}." else "Send your wishes.",
-                        at = bAt,
-                        personId = p.id,
-                    )
-                )
-            }
+            val birthday = nextBirthday(p.birthday, now)
+            val day = localDate(birthday.date, tz)
+            add(
+                id = "bday:${p.id}:${day.year}",
+                day = day,
+                title = "${name}'s birthday is today",
+                body = if (birthday.turns != null) "Turning ${birthday.turns}. Send your wishes." else "Send your wishes.",
+            )
             val gifts = p.gifts.filter { !it.done }
-            val gAt = at9(b.date - 7 * DAY)
-            if (gifts.isNotEmpty() && gAt > now - DAY && gAt < now + HORIZON) {
-                items.add(
-                    PlatformReminderItem(
-                        id = "gift:${p.id}:$year",
-                        title = "${name}'s birthday is in a week",
-                        body = "Gift ideas: ${gifts.joinToString(", ") { it.text }}",
-                        at = gAt,
-                        personId = p.id,
-                    )
+            if (gifts.isNotEmpty()) {
+                add(
+                    id = "gift:${p.id}:${day.year}",
+                    day = day.minus(7, DateTimeUnit.DAY),
+                    title = "${name}'s birthday is in a week",
+                    body = "Gift ideas: ${gifts.joinToString(", ") { it.text }}",
                 )
             }
         }
     }
     return items.sortedBy { it.at }
+}
+
+private fun joinNames(names: List<String>): String {
+    val rest = names.size - MAX_NAMES
+    return if (rest > 0) {
+        "${names.take(MAX_NAMES).joinToString(", ")} and $rest more"
+    } else {
+        "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
+    }
 }
 
 fun syncReminderSchedule(

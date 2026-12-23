@@ -1312,13 +1312,23 @@ object SpheresStore {
         }
     }
 
+    /** Plans reminders again, needed once notifications were allowed. */
+    fun syncReminders() = syncReminderSchedule(state.value.people, state.value.entries)
+
     fun snooze(personId: String, days: Int) {
         val person = state.value.people.firstOrNull { it.id == personId }
         val prev = person?.snoozedUntil
-        updatePerson(personId) { it.copy(snoozedUntil = currentTimeMillis() + days * DAY) }
+        val prevFollowUp = person?.followUpAt
+        val now = currentTimeMillis()
+        val until = now + days * DAY
+        updatePerson(personId) {
+            // A follow-up that already came up is what's being snoozed, so it moves along
+            val followUp = it.followUpAt?.let { at -> if (at <= now) at9(until) else at }
+            it.copy(snoozedUntil = until, followUpAt = followUp)
+        }
         val first = firstName(person?.name ?: "them")
         showToast("Snoozed $first for ${if (days == 1) "a day" else "$days days"}") {
-            updatePerson(personId) { it.copy(snoozedUntil = prev) }
+            updatePerson(personId) { it.copy(snoozedUntil = prev, followUpAt = prevFollowUp) }
         }
     }
 

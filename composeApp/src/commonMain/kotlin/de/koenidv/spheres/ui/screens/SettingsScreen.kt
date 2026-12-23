@@ -502,7 +502,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = if (notificationsSupported) {
-                                    "Nudge for due connections and on birthdays"
+                                    "Nudge for due connections, follow-ups and birthdays"
                                 } else {
                                     "Notifications are not supported on this device"
                                 },
@@ -532,6 +532,7 @@ fun SettingsScreen(
                                             scope.launch {
                                                 val granted = PlatformNotifications.requestPermission()
                                                 notificationsGranted = granted
+                                                if (granted) SpheresStore.syncReminders()
                                                 SpheresStore.showToast(
                                                     if (granted) "Reminders enabled" else "Notifications were not allowed"
                                                 )
@@ -552,7 +553,7 @@ fun SettingsScreen(
                         if (notificationsSupported) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Reminders arrive around 9:00 AM based on your scheduled check-in intervals.",
+                                text = "Reminders arrive around 9:00 AM on the day someone is due. On Fridays, you're also reminded of everyone overdue for 3 days or more.",
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontSize = 13.sp,

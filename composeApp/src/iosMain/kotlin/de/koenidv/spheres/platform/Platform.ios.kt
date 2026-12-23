@@ -436,14 +436,16 @@ actual object PlatformNotifications {
 
         val now = currentTimeMillis()
         // iOS keeps at most 64 pending local notifications; items are sorted by time.
-        for (item in items.take(60)) {
+        for (item in items.filter { it.at > now }.take(60)) {
             val delaySeconds = ((item.at - now) / 1000.0).coerceAtLeast(1.0)
             val content = UNMutableNotificationContent().apply {
                 setTitle(item.title)
                 setBody(item.body)
                 setSound(UNNotificationSound.defaultSound())
-                setCategoryIdentifier(CATEGORY_ID)
-                setUserInfo(mapOf("personId" to item.personId))
+                if (item.personId != null) {
+                    setCategoryIdentifier(CATEGORY_ID)
+                    setUserInfo(mapOf("personId" to item.personId))
+                }
             }
             val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(delaySeconds, repeats = false)
             val request = UNNotificationRequest.requestWithIdentifier(item.id, content, trigger)

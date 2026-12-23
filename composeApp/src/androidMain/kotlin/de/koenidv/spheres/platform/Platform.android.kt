@@ -474,65 +474,29 @@ actual object PlatformNotifications {
         }
     }
 
+    /** Replaces the planned alarms. Only an alarm shows a notification, never the sync itself. */
+    @Synchronized
     actual fun syncSchedule(items: List<PlatformReminderItem>, overdueCount: Int) {
         val context = AndroidPlatformContext.applicationContext
         ensureChannel(context)
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (!isGranted()) return
-
-        val now = currentTimeMillis()
-        val launchIntent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent(Intent.ACTION_MAIN).apply { setPackage(context.packageName) }).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentPendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-        val reminderPrefs = context.getSharedPreferences(REMINDER_PREFS, Context.MODE_PRIVATE)
-        val previous = loadScheduled(reminderPrefs)
-        val posted = reminderPrefs.getStringSet(KEY_POSTED, emptySet()) ?: emptySet()
+        val prefs = context.getSharedPreferences(REMINDER_PREFS, Context.MODE_PRIVATE)
+        val now = currentTimeMillis()
 
-        // Drop alarms from the previous schedule; they are re-registered below if still relevant.
-        previous.forEach { alarmManager?.cancel(reminderAlarmIntent(context, it)) }
+        // Alarms are inexact: one whose time has passed is about to fire, so leave it alone.
+        val (replaced, firing) = loadScheduled(prefs).partition { it.at > now }
+        replaced.forEach { alarmManager?.cancel(reminderAlarmIntent(context, it)) }
 
-        val upcoming = items.filter { it.at > now && it.at - now < REMINDER_HORIZON_MS }
+        val upcoming = items.filter { it.at > now }
         upcoming.forEach { scheduleAlarm(context, alarmManager, it) }
-        saveScheduled(reminderPrefs, upcoming)
-
-        // Items that came due while the app was closed were posted by their alarm. Anything due
-        // and not yet posted (e.g. just created or snoozed into the past) is shown right away.
-        val due = items.filter { it.at <= now && now - it.at < 24 * 60 * 60 * 1000L }
-        due.filter { it.id !in posted }.forEach { postReminder(context, it) }
-        reminderPrefs.edit().putStringSet(KEY_POSTED, (posted + due.map { it.id }).intersect(items.map { it.id }.toSet())).apply()
-
-        if (overdueCount > 0) {
-            val summaryNotification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(context, CHANNEL_ID)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(context)
-            }
-                .setContentTitle("Spheres Catch-ups")
-                .setContentText("$overdueCount contacts need attention")
-                .setSmallIcon(R.drawable.ic_stat_spheres)
-                .setColor(0xFF9D7CE7.toInt())
-                .setContentIntent(contentPendingIntent)
-                .setAutoCancel(true)
-                .build()
-
-            manager.notify(9999, summaryNotification)
-        }
+        saveScheduled(prefs, firing.filter { it.at > now - MAX_DELAY_MS } + upcoming)
     }
 
     private const val REMINDER_PREFS = "spheres_reminder_alarms"
     private const val KEY_SCHEDULED = "scheduled"
-    private const val KEY_POSTED = "posted"
-    private const val REMINDER_HORIZON_MS = 30L * 24 * 60 * 60 * 1000
+
+    /** A reminder that couldn't be shown for this long, e.g. because the phone was off, is dropped. */
+    private const val MAX_DELAY_MS = 24L * 60 * 60 * 1000
 
     private fun reminderAlarmIntent(context: Context, item: PlatformReminderItem): PendingIntent {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
@@ -573,25 +537,28 @@ actual object PlatformNotifications {
             val array = JSONArray(raw)
             (0 until array.length()).map {
                 val o = array.getJSONObject(it)
-                PlatformReminderItem(o.getString("id"), o.getString("title"), o.getString("body"), o.getLong("at"), o.getString("personId"))
+                PlatformReminderItem(o.getString("id"), o.getString("title"), o.getString("body"), o.getLong("at"), o.optString("personId").ifEmpty { null })
             }
         } catch (_: Exception) {
             emptyList()
         }
     }
 
-    /** Re-registers all alarms after a reboot, which clears them. */
+    /** Re-registers all alarms after a reboot or app update, which can clear them. */
+    @Synchronized
     internal fun restoreAlarms(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
         val now = currentTimeMillis()
         loadScheduled(context.getSharedPreferences(REMINDER_PREFS, Context.MODE_PRIVATE))
-            .filter { it.at > now - 24 * 60 * 60 * 1000L }
+            .filter { it.at > now - MAX_DELAY_MS }
             .forEach { scheduleAlarm(context, alarmManager, it) }
     }
 
+    /** Forgets a reminder once it was shown, so that restoring alarms doesn't repeat it. */
+    @Synchronized
     internal fun markPosted(context: Context, id: String) {
         val prefs = context.getSharedPreferences(REMINDER_PREFS, Context.MODE_PRIVATE)
-        prefs.edit().putStringSet(KEY_POSTED, (prefs.getStringSet(KEY_POSTED, emptySet()) ?: emptySet()) + id).apply()
+        saveScheduled(prefs, loadScheduled(prefs).filter { it.id != id })
     }
 
     internal fun postReminder(context: Context, item: PlatformReminderItem) {
@@ -606,23 +573,7 @@ actual object PlatformNotifications {
             context, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notificationId = item.id.hashCode()
-        val checkInAction = buildNotificationAction(
-            context = context,
-            notificationId = notificationId,
-            personId = item.personId,
-            action = NotificationActionType.CHECKIN,
-            title = "Check in",
-            requestCode = (item.id + ":checkin").hashCode()
-        )
-        val snoozeAction = buildNotificationAction(
-            context = context,
-            notificationId = notificationId,
-            personId = item.personId,
-            action = NotificationActionType.SNOOZE,
-            title = "Snooze 3d",
-            requestCode = (item.id + ":snooze").hashCode()
-        )
-        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
@@ -633,11 +584,30 @@ actual object PlatformNotifications {
             .setSmallIcon(R.drawable.ic_stat_spheres)
             .setColor(0xFF9D7CE7.toInt())
             .setContentIntent(contentPendingIntent)
-            .addAction(checkInAction)
-            .addAction(snoozeAction)
             .setAutoCancel(true)
-            .build()
-        manager.notify(notificationId, notification)
+        if (item.personId != null) {
+            builder.addAction(
+                buildNotificationAction(
+                    context = context,
+                    notificationId = notificationId,
+                    personId = item.personId,
+                    action = NotificationActionType.CHECKIN,
+                    title = "Check in",
+                    requestCode = (item.id + ":checkin").hashCode()
+                )
+            )
+            builder.addAction(
+                buildNotificationAction(
+                    context = context,
+                    notificationId = notificationId,
+                    personId = item.personId,
+                    action = NotificationActionType.SNOOZE,
+                    title = "Snooze 3d",
+                    requestCode = (item.id + ":snooze").hashCode()
+                )
+            )
+        }
+        manager.notify(notificationId, builder.build())
     }
 
     private fun buildNotificationAction(
@@ -674,7 +644,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             title = intent.getStringExtra(EXTRA_TITLE) ?: return,
             body = intent.getStringExtra(EXTRA_BODY) ?: "",
             at = intent.getLongExtra(EXTRA_AT, 0L),
-            personId = intent.getStringExtra(EXTRA_PERSON_ID) ?: return,
+            personId = intent.getStringExtra(EXTRA_PERSON_ID),
         )
         PlatformNotifications.postReminder(context, item)
         PlatformNotifications.markPosted(context, id)
@@ -691,7 +661,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         AndroidPlatformContext.applicationContext = context.applicationContext
         PlatformNotifications.restoreAlarms(context)
     }

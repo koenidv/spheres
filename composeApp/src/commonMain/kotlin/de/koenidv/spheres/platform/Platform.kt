@@ -23,7 +23,8 @@ data class PlatformReminderItem(
     val title: String,
     val body: String,
     val at: Long,
-    val personId: String,
+    /** Who the check-in and snooze actions apply to; null for reminders without actions. */
+    val personId: String? = null,
 )
 
 @Serializable
