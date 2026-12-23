@@ -3,12 +3,18 @@
   "version": "1.0.0",
   "description": "Firebase Cloud Functions for Spheres IAP verification and refund/chargeback revocation",
   "main": "index.js",
+  "scripts": {
+    "test": "node --test test/logic.test.js",
+    "test:emulator": "cd .. && firebase emulators:exec --only firestore --project demo-spheres 'node --test functions/test/*.test.js'"
+  },
   "engines": {
     "node": "22"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "firebase-admin": "^13.2.0",
     "firebase-functions": "^6.3.2",
-    "google-auth-library": "^9.15.1"
+    "google-auth-library": "^9.15.1",
+    "zod": "^4.6.7"
   }
 }

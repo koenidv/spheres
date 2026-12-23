@@ -28,3 +28,6 @@ iosApp/*.cer
 *.keystore
 composeApp/release/
 node_modules/
+
+# Firebase emulator
+*-debug.log

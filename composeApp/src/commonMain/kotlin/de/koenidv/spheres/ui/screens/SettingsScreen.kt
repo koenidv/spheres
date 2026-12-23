@@ -629,6 +629,8 @@ fun SettingsScreen(
                     }
                 }
 
+                AssistantAccessCard()
+
                 if (isWebPlatform) {
                     PixelButton(
                         text = "Keyboard shortcuts",

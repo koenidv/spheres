@@ -4,6 +4,8 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const { GoogleAuth } = require("google-auth-library");
+const { mcpHandler, mcpTokenHandler } = require("./mcp/http");
+const { revokeTokens } = require("./mcp/tokens");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -362,6 +364,8 @@ exports.deleteAccount = onRequest(async (req, res) => {
   if (!uid) return;
 
   try {
+    // First, so a connected assistant can't write anything back while the data is being deleted
+    await revokeTokens(db, uid);
     await db.recursiveDelete(db.doc(`users/${uid}`));
 
     const claims = await db.collection("billing_claims").where("ownerUid", "==", uid).get();
@@ -382,3 +386,17 @@ exports.deleteAccount = onRequest(async (req, res) => {
   logger.info("Deleted account", { uid });
   res.status(200).json({ status: "deleted" });
 });
+
+const paywallEnabled = process.env.PAYWALL_ENABLED !== "false";
+
+/**
+ * MCP server that lets the user's own AI assistant work with their data.
+ * Authenticated with the access token created through mcpAccessToken.
+ */
+exports.mcp = onRequest({ maxInstances: 5 }, mcpHandler({ db, paywallEnabled }));
+
+/** Creates, inspects and revokes the caller's MCP access token. Uses the Firebase ID token, like the app's other calls. */
+exports.mcpAccessToken = onRequest(
+  { cors: true, maxInstances: 5 },
+  mcpTokenHandler({ db, authenticate, paywallEnabled })
+);

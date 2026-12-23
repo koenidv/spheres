@@ -25,6 +25,8 @@ import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -41,6 +43,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -67,6 +70,10 @@ private const val VERIFY_PURCHASE_URL =
     "https://us-central1-$FIREBASE_PROJECT_ID.cloudfunctions.net/verifyPurchase"
 private const val DELETE_ACCOUNT_URL =
     "https://us-central1-$FIREBASE_PROJECT_ID.cloudfunctions.net/deleteAccount"
+private const val MCP_ACCESS_TOKEN_URL =
+    "https://us-central1-$FIREBASE_PROJECT_ID.cloudfunctions.net/mcpAccessToken"
+const val MCP_SERVER_URL =
+    "https://us-central1-$FIREBASE_PROJECT_ID.cloudfunctions.net/mcp"
 private const val REVOKE_TOKEN_URL =
     "https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=$FIREBASE_API_KEY"
 
@@ -76,6 +83,13 @@ sealed interface BillingClaimResult {
     data object OwnedByOther : BillingClaimResult
     data class Error(val message: String) : BillingClaimResult
 }
+
+@Serializable
+data class AssistantAccess(
+    val connected: Boolean = false,
+    val createdAt: Long? = null,
+    val lastUsedAt: Long? = null,
+)
 
 data class StorageUploadResult(val statusCode: Int, val downloadUrl: String?)
 
@@ -184,7 +198,9 @@ class FirestoreBackend(
                 contentType(ContentType.Application.Json)
                 setBody(payload)
             }
-            if (!response.status.isSuccess()) return null
+            if (!response.status.isSuccess()) {
+                throw SignInRejectedException(firebaseErrorCode(response.bodyAsText()) ?: "HTTP ${response.status.value}")
+            }
             val respJson = json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
             val localId = (respJson["localId"] as? JsonPrimitive)?.content ?: return null
             val displayName = (respJson["displayName"] as? JsonPrimitive)?.content
@@ -201,9 +217,25 @@ class FirestoreBackend(
                 idToken = newIdToken,
                 refreshToken = refreshToken,
             )
-        } catch (_: Exception) {
-            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SignInRejectedException) {
+            println("Spheres sign-in rejected: ${e.code}")
+            throw e
+        } catch (e: Exception) {
+            println("Spheres sign-in request failed: ${e::class.simpleName}: ${e.message}")
+            throw Exception("Couldn't reach the sign-in service (${e::class.simpleName}). Check your connection and try again.")
         }
+    }
+
+    private class SignInRejectedException(val code: String) : Exception("Sign-in was rejected ($code)")
+
+    /** Only the leading code: the rest of Firebase's message can quote the credential. */
+    private fun firebaseErrorCode(body: String): String? = try {
+        val error = (json.parseToJsonElement(body) as? JsonObject)?.get("error") as? JsonObject
+        (error?.get("message") as? JsonPrimitive)?.content?.substringBefore(" ")?.ifEmpty { null }
+    } catch (_: Exception) {
+        null
     }
 
     /** Reads the `firebase.sign_in_provider` claim, e.g. "google.com" or "apple.com". */
@@ -245,6 +277,33 @@ class FirestoreBackend(
         }
     }
 
+    /** Whether an AI assistant can access the account, or null when that couldn't be loaded. */
+    suspend fun fetchAssistantAccess(idToken: String): AssistantAccess? = try {
+        val response = client.get(MCP_ACCESS_TOKEN_URL) { header("Authorization", "Bearer $idToken") }
+        if (response.status.isSuccess()) json.decodeFromString<AssistantAccess>(response.bodyAsText()) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Creates an assistant access token, replacing any previous one. The server only stores its hash. */
+    suspend fun createAssistantToken(idToken: String, timeZone: String): String? = try {
+        val response = client.post(MCP_ACCESS_TOKEN_URL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $idToken")
+            setBody(buildJsonObject { put("timeZone", timeZone) })
+        }
+        val body = if (response.status.isSuccess()) json.parseToJsonElement(response.bodyAsText()) as? JsonObject else null
+        (body?.get("token") as? JsonPrimitive)?.content
+    } catch (_: Exception) {
+        null
+    }
+
+    suspend fun revokeAssistantToken(idToken: String): Boolean = try {
+        client.delete(MCP_ACCESS_TOKEN_URL) { header("Authorization", "Bearer $idToken") }.status.isSuccess()
+    } catch (_: Exception) {
+        false
+    }
+
     suspend fun refreshAuthToken(refreshToken: String): Pair<String, String>? {
         return try {
             val response = client.post(TOKEN_REFRESH_URL) {
@@ -261,16 +320,16 @@ class FirestoreBackend(
         }
     }
 
-    suspend fun fetchSpheres(uid: String, idToken: String?): List<Sphere> =
+    suspend fun fetchSpheres(uid: String, idToken: String?): List<Sphere>? =
         fetchCollection(uid, "spheres", idToken)
 
-    suspend fun fetchEvents(uid: String, idToken: String?): List<SocialEvent> =
+    suspend fun fetchEvents(uid: String, idToken: String?): List<SocialEvent>? =
         fetchCollection(uid, "events", idToken)
 
-    suspend fun fetchPeople(uid: String, idToken: String?): List<Person> =
+    suspend fun fetchPeople(uid: String, idToken: String?): List<Person>? =
         fetchCollection(uid, "people", idToken)
 
-    suspend fun fetchEntries(uid: String, idToken: String?): List<Entry> =
+    suspend fun fetchEntries(uid: String, idToken: String?): List<Entry>? =
         fetchCollection(uid, "entries", idToken)
 
     suspend fun saveSphere(uid: String, sphere: Sphere, idToken: String?) {
@@ -307,7 +366,7 @@ class FirestoreBackend(
 
     suspend fun fetchEntitlement(uid: String, idToken: String?): BillingEntitlement? =
         fetchCollection<BillingEntitlement>(uid, "billing", idToken)
-            .firstOrNull { it.id == "unlimited" || it.unlocked }
+            ?.firstOrNull { it.id == "unlimited" || it.unlocked }
 
     suspend fun saveEntitlement(uid: String, entitlement: BillingEntitlement, idToken: String?) {
         saveDocument(uid, "billing", entitlement.id, entitlement, idToken)
@@ -418,27 +477,37 @@ class FirestoreBackend(
         }
     }
 
+    /** True once a write didn't reach the server, so remote data may be behind this device. */
+    @Volatile
+    var hasFailedWrites = false
+        private set
+
+    /** Loads a whole collection, or returns null when any part of it couldn't be loaded. */
     private suspend inline fun <reified T> fetchCollection(
         uid: String,
         collection: String,
         idToken: String?
-    ): List<T> {
+    ): List<T>? {
         return try {
-            val url = "$FIRESTORE_BASE/users/$uid/$collection?pageSize=300"
-            val response = client.get(url) {
-                if (!idToken.isNullOrBlank()) {
-                    header("Authorization", "Bearer $idToken")
+            val items = mutableListOf<T>()
+            var pageToken: String? = null
+            do {
+                val pageParam = pageToken?.let { "&pageToken=${it.encodeURLParameter()}" }.orEmpty()
+                val response = client.get("$FIRESTORE_BASE/users/$uid/$collection?pageSize=300$pageParam") {
+                    if (!idToken.isNullOrBlank()) {
+                        header("Authorization", "Bearer $idToken")
+                    }
                 }
-            }
-            if (!response.status.isSuccess()) return emptyList()
-            val text = response.bodyAsText()
-            val root = json.parseToJsonElement(text) as? JsonObject ?: return emptyList()
-            val documents = root["documents"] as? JsonArray ?: return emptyList()
-            documents.mapNotNull { doc ->
-                if (doc is JsonObject) decodeFirestoreDoc<T>(doc) else null
-            }
+                if (!response.status.isSuccess()) return null
+                val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+                (root["documents"] as? JsonArray)?.forEach { doc ->
+                    if (doc is JsonObject) decodeFirestoreDoc<T>(doc)?.let { items.add(it) }
+                }
+                pageToken = (root["nextPageToken"] as? JsonPrimitive)?.content?.ifEmpty { null }
+            } while (pageToken != null)
+            items
         } catch (_: Exception) {
-            emptyList()
+            null
         }
     }
 
@@ -455,14 +524,16 @@ class FirestoreBackend(
             val payload = buildJsonObject {
                 put("fields", fields)
             }
-            client.patch(url) {
+            val response = client.patch(url) {
                 contentType(ContentType.Application.Json)
                 if (!idToken.isNullOrBlank()) {
                     header("Authorization", "Bearer $idToken")
                 }
                 setBody(payload)
             }
+            if (!response.status.isSuccess()) hasFailedWrites = true
         } catch (_: Exception) {
+            hasFailedWrites = true
         }
     }
 
@@ -474,12 +545,14 @@ class FirestoreBackend(
     ) {
         try {
             val url = "$FIRESTORE_BASE/users/$uid/$collection/$id"
-            client.delete(url) {
+            val response = client.delete(url) {
                 if (!idToken.isNullOrBlank()) {
                     header("Authorization", "Bearer $idToken")
                 }
             }
+            if (!response.status.isSuccess()) hasFailedWrites = true
         } catch (_: Exception) {
+            hasFailedWrites = true
         }
     }
 

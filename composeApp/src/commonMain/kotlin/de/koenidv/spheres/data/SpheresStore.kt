@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -69,6 +70,7 @@ sealed interface PaywallReason {
     data object ConnectionsLimit : PaywallReason
     data object SpheresLimit : PaywallReason
     data class EventGraceEnded(val eventName: String? = null) : PaywallReason
+    data object Assistant : PaywallReason
     data object Settings : PaywallReason
 }
 
@@ -97,6 +99,7 @@ sealed interface SheetState {
         val mode: LogMode,
         val personIds: List<String> = listOf(personId),
     ) : SheetState
+    data object Assistant : SheetState
     data class Paywall(
         val reason: PaywallReason = PaywallReason.Settings,
         val returnTo: SheetState? = null,
@@ -132,6 +135,11 @@ data class AppState(
     val showUserLocation: Boolean = false,
     val userLocation: UserLocation? = null,
     val isLocatingUser: Boolean = false,
+    /** Null until loaded. */
+    val assistantAccess: AssistantAccess? = null,
+    /** The access token, if it was created on this device and is still the current one. */
+    val assistantToken: String? = null,
+    val assistantBusy: Boolean = false,
     val sheet: SheetState? = null,
     val toast: ToastData? = null,
 )
@@ -293,10 +301,10 @@ object SpheresStore {
                 async { backend.fetchEntitlement(uid, token) }
             } else null
             RemoteSyncSnapshot(
-                spheres = spheresDeferred.await(),
-                events = eventsDeferred.await(),
-                people = peopleDeferred.await(),
-                entries = entriesDeferred.await(),
+                spheres = spheresDeferred.await() ?: state.value.spheres,
+                events = eventsDeferred.await() ?: state.value.events,
+                people = peopleDeferred.await() ?: state.value.people,
+                entries = entriesDeferred.await() ?: state.value.entries,
                 entitlement = entitlementDeferred?.await(),
             )
         }
@@ -350,6 +358,111 @@ object SpheresStore {
             _state.update { it.copy(user = activeUser, authReady = true) }
         }
         syncPhoneCalls()
+    }
+
+    private var refreshJob: Job? = null
+
+    /** Picks up changes made elsewhere, such as by a connected assistant, when the app comes back to the foreground. */
+    fun refreshFromRemote() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = scope.launch {
+            val before = state.value
+            val uid = before.user?.uid ?: return@launch
+            if (!before.dataReady) return@launch
+            val token = refreshSessionToken()
+            // Changes that never reached the server would be reverted by loading its state
+            if (backend.hasFailedWrites) return@launch
+            coroutineScope {
+                val spheresDeferred = async { backend.fetchSpheres(uid, token) }
+                val eventsDeferred = async { backend.fetchEvents(uid, token) }
+                val peopleDeferred = async { backend.fetchPeople(uid, token) }
+                val entriesDeferred = async { backend.fetchEntries(uid, token) }
+                val spheres = sortSpheres(spheresDeferred.await() ?: return@coroutineScope)
+                val events = sortEvents(eventsDeferred.await() ?: return@coroutineScope)
+                val people = normalizePeople(peopleDeferred.await() ?: return@coroutineScope)
+                val entries = entriesDeferred.await() ?: return@coroutineScope
+                var applied = false
+                _state.update {
+                    // Skip when something was edited here meanwhile; the next refresh catches up
+                    applied = it.user?.uid == uid && !backend.hasFailedWrites &&
+                        it.spheres === before.spheres && it.events === before.events &&
+                        it.people === before.people && it.entries === before.entries
+                    if (applied) it.copy(spheres = spheres, events = events, people = people, entries = entries) else it
+                }
+                if (applied) {
+                    persistLocalData(uid, spheres, events, people, entries)
+                    syncReminderSchedule(people, entries)
+                }
+            }
+        }
+    }
+
+    /** The server only keeps a hash, so the token itself is remembered here, next to the login. */
+    @Serializable
+    private data class SavedAssistantToken(val token: String, val createdAt: Long? = null)
+
+    private fun assistantTokenKey(uid: String) = "assistant_token_$uid"
+
+    private fun savedAssistantToken(uid: String): SavedAssistantToken? =
+        PlatformStorage.getString(assistantTokenKey(uid))?.takeIf { it.isNotBlank() }?.let {
+            try {
+                json.decodeFromString<SavedAssistantToken>(it)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    private fun launchAssistantChange(block: suspend (uid: String, idToken: String) -> Unit) {
+        val uid = state.value.user?.uid ?: return
+        if (state.value.assistantBusy) return
+        _state.update { it.copy(assistantBusy = true) }
+        // Not tied to the sheet: closing it early must not lose a token that was just created
+        scope.launch {
+            try {
+                refreshSessionToken()?.let { block(uid, it) }
+            } finally {
+                _state.update { it.copy(assistantBusy = false) }
+            }
+        }
+    }
+
+    private fun showAssistantAccess(uid: String, access: AssistantAccess, token: String?) {
+        _state.update {
+            if (it.user?.uid == uid) it.copy(assistantAccess = access, assistantToken = token) else it
+        }
+    }
+
+    fun refreshAssistantAccess() = launchAssistantChange { uid, idToken ->
+        val access = backend.fetchAssistantAccess(idToken) ?: return@launchAssistantChange
+        // Another device may have replaced the token since
+        val saved = savedAssistantToken(uid)
+            ?.takeIf { access.connected && (it.createdAt == null || it.createdAt == access.createdAt) }
+        if (saved == null) PlatformStorage.putString(assistantTokenKey(uid), null)
+        showAssistantAccess(uid, access, saved?.token)
+    }
+
+    fun createAssistantToken() = launchAssistantChange { uid, idToken ->
+        val token = backend.createAssistantToken(idToken, TimeZone.currentSystemDefault().id)
+        if (token == null) {
+            showToast("Couldn't create an access token")
+            return@launchAssistantChange
+        }
+        val access = backend.fetchAssistantAccess(idToken) ?: AssistantAccess(connected = true)
+        PlatformStorage.putString(
+            assistantTokenKey(uid),
+            json.encodeToString(SavedAssistantToken(token, access.createdAt))
+        )
+        showAssistantAccess(uid, access, token)
+    }
+
+    fun revokeAssistantToken() = launchAssistantChange { uid, idToken ->
+        if (backend.revokeAssistantToken(idToken)) {
+            PlatformStorage.putString(assistantTokenKey(uid), null)
+            showAssistantAccess(uid, AssistantAccess(), null)
+            showToast("Assistant access turned off")
+        } else {
+            showToast("Couldn't turn off access")
+        }
     }
 
     private data class RemoteSyncSnapshot(
@@ -461,6 +574,7 @@ object SpheresStore {
     }
 
     fun signOut() {
+        state.value.user?.let { PlatformStorage.putString(assistantTokenKey(it.uid), null) }
         PlatformStorage.putString("auth_user", null)
         _state.update {
             it.copy(
@@ -473,6 +587,8 @@ object SpheresStore {
                 isUnlimited = !BuildFlags.PAYWALL_ENABLED,
                 isPurchasing = false,
                 pendingTransfer = null,
+                assistantAccess = null,
+                assistantToken = null,
                 sheet = null,
             )
         }
@@ -495,6 +611,14 @@ object SpheresStore {
             is SheetState.SphereEdit -> {
                 if (sheet.sphereId == null && !canCreateSphere(current.spheres.size, current.isUnlimited)) {
                     SheetState.Paywall(reason = PaywallReason.SpheresLimit, returnTo = sheet)
+                } else {
+                    sheet
+                }
+            }
+            is SheetState.Assistant -> {
+                // An existing connection stays reachable, so it can still be turned off
+                if (!current.isUnlimited && current.assistantAccess?.connected != true) {
+                    SheetState.Paywall(reason = PaywallReason.Assistant, returnTo = sheet)
                 } else {
                     sheet
                 }

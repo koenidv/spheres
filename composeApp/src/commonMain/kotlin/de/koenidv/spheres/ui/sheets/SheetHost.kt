@@ -43,6 +43,7 @@ fun SheetHost(
         is SheetState.MissingLocations -> "Missing location"
         is SheetState.PickPerson -> if (activeSheet.then == LogMode.NOTE) "Note about…" else "Interaction with…"
         is SheetState.LinkContact -> "Link ${activeSheet.contactName}"
+        is SheetState.Assistant -> "AI assistant"
         else -> null
     }
 
@@ -78,6 +79,7 @@ fun SheetHost(
                 is SheetState.LinkContact -> LinkContactPickPersonSheet(sheet = current)
                 is SheetState.Log -> LogSheet(sheet = current)
                 is SheetState.Paywall -> UnlockSheet(sheet = current)
+                is SheetState.Assistant -> AssistantSheet()
                 null -> Unit
             }
         }

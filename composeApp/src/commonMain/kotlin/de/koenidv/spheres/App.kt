@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,6 +84,9 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.koenidv.spheres.ui.components.EmptyState
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.LocalDetailPaneDepth
@@ -382,8 +386,28 @@ private fun Skeleton(location: String) {
 
 @Composable
 private fun Shell() {
+    RefreshOnReturn()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         ShellContent(windowClassFor(maxWidth))
+    }
+}
+
+/** Reloads remote data when the app returns from the background; a cold start already syncs. */
+@Composable
+private fun RefreshOnReturn() {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        var wasStopped = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                wasStopped = true
+            } else if (event == Lifecycle.Event.ON_START && wasStopped) {
+                wasStopped = false
+                SpheresStore.refreshFromRemote()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 }
 

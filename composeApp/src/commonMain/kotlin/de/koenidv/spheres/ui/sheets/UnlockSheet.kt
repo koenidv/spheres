@@ -192,6 +192,8 @@ fun UnlockSheet(
                 Pair("${spheres.size} / $FREE_SPHERES_LIMIT SPHERES", MonthlyPurple)
             is PaywallReason.EventGraceEnded ->
                 Pair("EVENT FLOW COMPLETE", Amber)
+            PaywallReason.Assistant ->
+                Pair("AI ASSISTANT", MonthlyPurple)
             PaywallReason.Settings ->
                 Pair("SPHERES UNLIMITED", parseHexColor("#3fbf9f"))
         }
@@ -201,6 +203,7 @@ fun UnlockSheet(
         PaywallReason.ConnectionsLimit -> "Your circle is growing"
         PaywallReason.SpheresLimit -> "More worlds to gather"
         is PaywallReason.EventGraceEnded -> "Keep the momentum going"
+        PaywallReason.Assistant -> "Let your assistant help"
         PaywallReason.Settings -> "Keep everyone close"
     }
 
@@ -211,6 +214,8 @@ fun UnlockSheet(
             "You've filled all $FREE_SPHERES_LIMIT free spheres. Unlock unlimited spheres once to organize every circle of your life."
         is PaywallReason.EventGraceEnded ->
             "The 24-hour flow window for ${reason.eventName ?: "this event"} has wrapped up. Unlock Unlimited once to keep adding everyone you meet."
+        PaywallReason.Assistant ->
+            "Unlock Spheres Unlimited once to connect Claude, OpenClaw and other AI assistants that look things up and log check-ins for you."
         PaywallReason.Settings ->
             "One tiny purchase. No subscriptions, no recurring fees — just unlimited space for the people in your life."
     }
@@ -282,6 +287,12 @@ fun UnlockSheet(
                     tint = MonthlyPurple,
                     title = "Unlimited spheres & events",
                     subtitle = "Create as many circles, cities, clubs, and gatherings as life brings"
+                )
+                PerkRow(
+                    icon = IconName.CHAT,
+                    tint = Amber,
+                    title = "Connect your AI assistant",
+                    subtitle = "Let Claude, OpenClaw and others look things up and log check-ins"
                 )
                 PerkRow(
                     icon = IconName.HEART,
