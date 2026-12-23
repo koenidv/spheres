@@ -44,6 +44,7 @@ val AVATAR_HAIRS = listOf(
 private val EYE = Color(0xFF1A1A1A)
 private val MOUTH = Color(0xFF8A3A3A)
 private val GLASS = Color(0xFF1F1F1F)
+private val LENS = Color(0xFFDCEBF5)
 private val CHEEK = Color(0xFFF4A3A3)
 
 enum class HairStyle(val id: String, val label: String) {
@@ -241,9 +242,12 @@ private fun buildAvatarGrid(traits: ResolvedAvatarTraits, shirt: Color): AvatarG
             px(g, 4, intArrayOf(3, 4, 5, 6, 7, 8), GLASS)
         }
         GlassesStyle.GLASSES -> {
-            fill(g, 4, 3, 8, GLASS)
-            px(g, 5, intArrayOf(3, 5, 6, 8), GLASS)
-            px(g, 5, intArrayOf(4, 7), EYE)
+            // Clear lenses around the eyes; only bridge and temples are dark,
+            // since a full dark rim merges with the eyes and reads as shades.
+            px(g, 4, intArrayOf(3, 4, 7, 8), LENS)
+            px(g, 5, intArrayOf(3, 8), LENS)
+            px(g, 6, intArrayOf(3, 4, 7, 8), LENS)
+            px(g, 4, intArrayOf(2, 5, 6, 9), GLASS)
         }
         GlassesStyle.NONE -> Unit
     }
