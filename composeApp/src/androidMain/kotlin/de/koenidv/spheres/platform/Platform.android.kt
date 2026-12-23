@@ -120,6 +120,7 @@ import de.koenidv.spheres.R
 import de.koenidv.spheres.domain.DEFAULT_UNLIMITED_PRICE
 import de.koenidv.spheres.domain.UNLIMITED_PRODUCT_ID
 import de.koenidv.spheres.domain.UNLIMITED_PURCHASE_OPTION_ID
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1528,9 +1529,16 @@ actual fun StatusBarEffect(colorHex: Long, dimmed: Boolean) {
     }
 }
 
+actual val hasSystemBackGesture: Boolean = true
+
 @Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
-    androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
+actual fun PlatformPredictiveBackHandler(
+    enabled: Boolean,
+    onBack: suspend (progress: kotlinx.coroutines.flow.Flow<Float>) -> Unit
+) {
+    androidx.activity.compose.PredictiveBackHandler(enabled = enabled) { events ->
+        onBack(events.map { it.progress.coerceIn(0f, 1f) })
+    }
 }
 
 actual object PlatformBilling {

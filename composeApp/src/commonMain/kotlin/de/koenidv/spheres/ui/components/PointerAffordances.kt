@@ -38,7 +38,9 @@ val LocalPersonOrder = compositionLocalOf<PersonOrder?> { null }
 fun PublishPersonOrder(ids: List<String>) {
     val order = LocalPersonOrder.current ?: return
     val token = remember { Any() }
+    val active = LocalScreenActive.current
     SideEffect {
+        if (!active) return@SideEffect
         order.ids = ids
         order.owner = token
     }

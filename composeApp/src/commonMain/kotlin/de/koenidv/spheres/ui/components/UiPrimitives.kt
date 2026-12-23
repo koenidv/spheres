@@ -346,7 +346,10 @@ fun Modifier.autoFocus(enabled: Boolean = true, delayMs: Long = 100L): Modifier 
     if (!enabled) return@composed this
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(enabled) {
+    // A screen that a back gesture merely previews must not grab focus or open the IME
+    val active = LocalScreenActive.current
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
         if (delayMs > 0L) delay(delayMs)
         focusRequester.requestFocus()
         keyboard?.show()

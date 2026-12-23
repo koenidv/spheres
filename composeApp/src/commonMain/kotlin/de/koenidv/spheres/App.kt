@@ -3,12 +3,17 @@ package de.koenidv.spheres
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -50,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +80,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
@@ -95,9 +102,11 @@ import de.koenidv.spheres.ui.components.LocalSelectedPersonId
 import de.koenidv.spheres.ui.components.LocalSelectedRoute
 import de.koenidv.spheres.ui.components.LocalOpenPersonMenu
 import de.koenidv.spheres.ui.components.LocalPersonOrder
+import de.koenidv.spheres.ui.components.LocalScreenActive
 import de.koenidv.spheres.ui.components.PersonMenuHost
 import de.koenidv.spheres.ui.components.PersonMenuTarget
 import de.koenidv.spheres.ui.components.PersonOrder
+import de.koenidv.spheres.ui.components.PredictiveBackEasing
 import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.data.LogMode
 import de.koenidv.spheres.data.SheetState
@@ -106,8 +115,9 @@ import de.koenidv.spheres.domain.DueStatus
 import de.koenidv.spheres.domain.dueInfo
 import de.koenidv.spheres.domain.entriesByPerson
 import de.koenidv.spheres.platform.PlatformAnalytics
-import de.koenidv.spheres.platform.PlatformBackHandler
+import de.koenidv.spheres.platform.PlatformPredictiveBackHandler
 import de.koenidv.spheres.platform.StatusBarEffect
+import de.koenidv.spheres.platform.hasSystemBackGesture
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.ui.components.ShortcutsDialog
 import de.koenidv.spheres.platform.currentTimeMillis
@@ -140,7 +150,9 @@ import de.koenidv.spheres.ui.sheets.SheetHost
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SpheresTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 private val TABS = listOf("/", "/due", "/spheres", "/map")
@@ -152,7 +164,29 @@ private fun depth(path: String, flat: Boolean = false): Int =
     if (isTab(path, flat)) 0 else path.split("/").filter { it.isNotEmpty() }.size
 
 private enum class NavKind { TAB, PUSH, POP }
-private data class NavDir(val kind: NavKind, val sign: Int)
+// seeking: a back gesture drives the transition, so it has to track the finger linearly
+private data class NavDir(val kind: NavKind, val sign: Int, val seeking: Boolean = false)
+
+// How much of the screen transition a full back gesture reveals before it is committed
+private const val BackSeekRange = 0.35f
+
+private class PaneBack {
+    val progress = Animatable(0f)
+    var inDetail by mutableStateOf(true)
+}
+
+private val LocalPaneBack = staticCompositionLocalOf { PaneBack() }
+
+/** Nudges the pane that a back gesture is about to change. */
+@Composable
+private fun Modifier.paneBackPeek(isDetail: Boolean): Modifier {
+    val back = LocalPaneBack.current
+    return graphicsLayer {
+        val p = if (back.inDetail == isDetail) back.progress.value else 0f
+        translationX = 48.dp.toPx() * p
+        alpha = 1f - 0.3f * p
+    }
+}
 
 private fun navDirection(from: String, to: String, flat: Boolean = false): NavDir {
     val d = depth(to, flat) - depth(from, flat)
@@ -462,7 +496,34 @@ private fun ShellContent(windowClass: WindowClass) {
     val detailStack = if (paneMode && hasPane(primaryPath, large)) backStack.drop(primaryIdx + 1) else emptyList()
     val navPath = if (paneMode) primaryPath else currentPath
     // On LARGE the spheres list, a sphere and an event share one layout, so picking one must not re-enter the screen
-    val navKey = if (large && isSpheresFlow(navPath)) "/spheres" else navPath
+    val navKeyOf: (String) -> String = { if (large && isSpheresFlow(it)) "/spheres" else it }
+    val navKey = navKeyOf(navPath)
+
+    val navTransition = remember(state.dataReady) { SeekableTransitionState(navKey) }
+    var seekingBack by remember { mutableStateOf(false) }
+    val paneBack = remember { PaneBack() }
+    val backScope = rememberCoroutineScope()
+    LaunchedEffect(navTransition, navKey, seekingBack) {
+        when {
+            // The gesture owns the transition until it is committed or cancelled
+            seekingBack -> Unit
+            navTransition.targetState == navKey && navTransition.currentState != navKey ->
+                navTransition.animateTo(navKey, spring(stiffness = 520f, dampingRatio = 1f))
+            navTransition.targetState != navKey && navTransition.currentState == navKey && lastNavDir.seeking -> {
+                coroutineScope {
+                    animate(
+                        initialValue = navTransition.fraction,
+                        targetValue = 0f,
+                        animationSpec = spring(stiffness = 550f, dampingRatio = 1f)
+                    ) { value, _ ->
+                        if (value > 0f) launch { navTransition.seekTo(value.coerceAtMost(1f)) }
+                    }
+                }
+                navTransition.snapTo(navKey)
+            }
+            else -> navTransition.animateTo(navKey)
+        }
+    }
 
     val pop: () -> Unit = {
         lastNavDir = NavDir(NavKind.POP, -1)
@@ -530,10 +591,39 @@ private fun ShellContent(windowClass: WindowClass) {
         }
     }
 
-    PlatformBackHandler(
+    PlatformPredictiveBackHandler(
         enabled = state.sheet == null && (backStack.size > 1 || currentPath != "/")
-    ) {
-        if (backStack.size > 1) pop() else navigate("/")
+    ) { events ->
+        val targetStack = if (backStack.size > 1) backStack.dropLast(1) else listOf("/")
+        val targetIdx = primaryIndex(targetStack)
+        val targetPath = if (paneMode) targetStack[targetIdx] else targetStack.last()
+        val targetKey = navKeyOf(targetPath)
+        val dir = (if (backStack.size > 1) NavDir(NavKind.POP, -1) else tabDir("/")).copy(seeking = true)
+        val changesScreen = state.dataReady && targetKey != navKey
+        try {
+            events.conflate().collect { raw ->
+                val progress = PredictiveBackEasing.transform(raw)
+                if (changesScreen) {
+                    if (!seekingBack) {
+                        lastNavDir = dir
+                        frozenPrimary[targetKey] = targetPath
+                        frozenDetail[targetKey] =
+                            if (paneMode && hasPane(targetPath, large)) targetStack.drop(targetIdx + 1) else emptyList()
+                        seekingBack = true
+                    }
+                    navTransition.seekTo(progress * BackSeekRange, targetKey)
+                } else {
+                    paneBack.inDetail = detailStack.isNotEmpty()
+                    paneBack.progress.snapTo(progress)
+                }
+            }
+            if (backStack.size > 1) pop() else navigate("/")
+            // The transition is already under way with the seeking spec
+            if (seekingBack) lastNavDir = dir
+        } finally {
+            seekingBack = false
+            backScope.launch { paneBack.progress.animateTo(0f, spring(stiffness = 550f, dampingRatio = 1f)) }
+        }
     }
 
     val selectTab: (BottomNavTab) -> Unit = { tab ->
@@ -692,16 +782,20 @@ private fun ShellContent(windowClass: WindowClass) {
             LocalWindowClass provides windowClass,
             LocalBottomChromeInset provides bottomInset,
             LocalPersonOrder provides personOrder,
+            LocalPaneBack provides paneBack,
             LocalOpenPersonMenu provides { personMenu = it }
         ) {
             val screens: @Composable () -> Unit = {
             if (state.dataReady) {
-                AnimatedContent(
-                    targetState = navKey,
+                rememberTransition(navTransition, label = "Screens").AnimatedContent(
                     transitionSpec = {
                         val dir = lastNavDir
-                        val pushPopSpringInt = spring<IntOffset>(stiffness = 520f, dampingRatio = 0.96f)
-                        val pushPopSpringFloat = spring<Float>(stiffness = 520f, dampingRatio = 0.96f)
+                        val pushPopSpringInt: FiniteAnimationSpec<IntOffset> =
+                            if (dir.seeking) tween(300, easing = LinearEasing)
+                            else spring(stiffness = 520f, dampingRatio = 0.96f)
+                        val pushPopSpringFloat: FiniteAnimationSpec<Float> =
+                            if (dir.seeking) tween(300, easing = LinearEasing)
+                            else spring(stiffness = 520f, dampingRatio = 0.96f)
                         when (dir.kind) {
                             NavKind.PUSH -> {
                                 (
@@ -740,18 +834,24 @@ private fun ShellContent(windowClass: WindowClass) {
                                 }
                             }
                             NavKind.TAB -> {
-                                val tabSpring = spring<IntOffset>(stiffness = 560f, dampingRatio = 0.95f)
+                                val tabSpring: FiniteAnimationSpec<IntOffset> =
+                                    if (dir.seeking) tween(300, easing = LinearEasing)
+                                    else spring(stiffness = 560f, dampingRatio = 0.95f)
+                                val fadeInSpec: FiniteAnimationSpec<Float> =
+                                    if (dir.seeking) tween(300, easing = LinearEasing) else tween(160)
+                                val fadeOutSpec: FiniteAnimationSpec<Float> =
+                                    if (dir.seeking) tween(300, easing = LinearEasing) else tween(120)
                                 val offsetPx = with(density) { (36.dp * dir.sign).roundToPx() }
                                 (
                                     slideInHorizontally(
                                         initialOffsetX = { offsetPx },
                                         animationSpec = tabSpring
-                                    ) + fadeIn(tween(160))
+                                    ) + fadeIn(fadeInSpec)
                                 ) togetherWith (
                                     slideOutHorizontally(
                                         targetOffsetX = { -offsetPx },
                                         animationSpec = tabSpring
-                                    ) + fadeOut(tween(120))
+                                    ) + fadeOut(fadeOutSpec)
                                 )
                             }
                         }
@@ -766,7 +866,7 @@ private fun ShellContent(windowClass: WindowClass) {
                     val scope = rememberCoroutineScope()
                     val viewConfig = LocalViewConfiguration.current
 
-                    val swipeModifier = if (isDetail && windowClass.isCompact) {
+                    val swipeModifier = if (isDetail && windowClass.isCompact && !hasSystemBackGesture) {
                         Modifier
                             .onSizeChanged { screenWidthPx = it.width.toFloat() }
                             .offset { IntOffset(swipeBackOffset.value.roundToInt(), 0) }
@@ -858,6 +958,7 @@ private fun ShellContent(windowClass: WindowClass) {
                                 Modifier.fillMaxSize()
                             }
                         ) {
+                        CompositionLocalProvider(LocalScreenActive provides (loc == navKey)) {
                         if (paned) {
                             PaneLayout(
                                 primary = locPrimary,
@@ -869,6 +970,7 @@ private fun ShellContent(windowClass: WindowClass) {
                             )
                         } else {
                             RouteContent(loc, navigate)
+                        }
                         }
                         }
                     }
@@ -1021,7 +1123,7 @@ private fun DetailPane(
                 (fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 24 })
                     .togetherWith(fadeOut(tween(100)))
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().paneBackPeek(isDetail = true),
             label = "DetailPane"
         ) { path ->
             if (path == null) {
@@ -1098,7 +1200,7 @@ private fun SphereColumn(selected: String, onNavigate: (String) -> Unit) {
             (fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 24 })
                 .togetherWith(fadeOut(tween(100)))
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().paneBackPeek(isDetail = false),
         label = "SphereColumn"
     ) { path ->
         Box(modifier = Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {

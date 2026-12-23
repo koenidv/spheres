@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import de.koenidv.spheres.platform.PlatformBackHandler
 import de.koenidv.spheres.platform.cropSquareAvatarJpeg
 import de.koenidv.spheres.platform.decodeImageBitmap
 import de.koenidv.spheres.platform.haptic
@@ -125,7 +124,7 @@ fun PhotoCropDialog(
         onDismissRequest = { if (!cropping) onCancel() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        PlatformBackHandler(enabled = !cropping, onBack = onCancel)
+        val backProgress = rememberPredictiveBack(enabled = !cropping, onBack = onCancel)
 
         var zoom by remember(sourceBytes) { mutableFloatStateOf(1f) }
         var offsetX by remember(sourceBytes) { mutableFloatStateOf(0f) }
@@ -134,6 +133,7 @@ fun PhotoCropDialog(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .predictiveBackShrink(backProgress)
                 .background(Color(0xFF0E0E0E))
         ) {
             Row(

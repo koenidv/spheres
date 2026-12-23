@@ -286,5 +286,10 @@ actual fun rememberPhotoPickerLauncher(onPicked: (ByteArray) -> Unit): () -> Uni
 @Composable
 actual fun StatusBarEffect(colorHex: Long, dimmed: Boolean) {}
 
+actual val hasSystemBackGesture: Boolean = false
+
 @Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
+actual fun PlatformPredictiveBackHandler(
+    enabled: Boolean,
+    onBack: suspend (progress: kotlinx.coroutines.flow.Flow<Float>) -> Unit
+) {}

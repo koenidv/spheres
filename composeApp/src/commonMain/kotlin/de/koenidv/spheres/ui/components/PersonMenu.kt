@@ -49,7 +49,6 @@ import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.intervalInfo
-import de.koenidv.spheres.platform.PlatformBackHandler
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
@@ -95,7 +94,7 @@ fun PersonMenu(
         activePhotoUrl = photoUrl
     }
 
-    PlatformBackHandler(enabled = target != null, onBack = onClose)
+    val backProgress = rememberPredictiveBack(enabled = target != null, onBack = onClose)
 
     AnimatedVisibility(
         visible = target != null,
@@ -130,6 +129,7 @@ fun PersonMenu(
                             enter = fadeIn(tween(150)),
                             exit = fadeOut(tween(130))
                         )
+                        .predictiveBackScrim(backProgress)
                         .background(Scrim.copy(alpha = 0.7f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -194,6 +194,7 @@ fun PersonMenu(
                                     animationSpec = tween(120)
                                 )
                         )
+                        .predictiveBackShrink(backProgress, TransformOrigin(0.5f, if (below) 0f else 1f))
                 ) {
                     PixelPanel(
                         tone = PanelTone.WHITE,

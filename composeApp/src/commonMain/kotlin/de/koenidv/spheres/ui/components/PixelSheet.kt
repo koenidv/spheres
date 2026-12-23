@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.sp
-import de.koenidv.spheres.platform.PlatformBackHandler
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.Scrim
@@ -81,13 +81,15 @@ fun PixelSheet(
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    PlatformBackHandler(enabled = open, onBack = onClose)
+    val backProgress = rememberPredictiveBack(enabled = open, onBack = onClose)
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
     var currentDragOffset by remember { mutableFloatStateOf(0f) }
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+    // A back gesture pulls the sheet down part of the way, on top of any drag
+    val sheetOffset = { dragOffset.value.coerceAtLeast(0f) + backProgress.value * sheetHeightPx * 0.2f }
     val scrollState = rememberScrollState()
 
     val focusManager = LocalFocusManager.current
@@ -181,6 +183,7 @@ fun PixelSheet(
             title = title,
             scrollable = scrollable,
             scrollState = scrollState,
+            backProgress = backProgress,
             content = content
         )
         return
@@ -204,7 +207,7 @@ fun PixelSheet(
                     )
                     .graphicsLayer {
                         val dragFraction = if (sheetHeightPx > 0f) {
-                            (dragOffset.value / sheetHeightPx).coerceIn(0f, 1f)
+                            (sheetOffset() / sheetHeightPx).coerceIn(0f, 1f)
                         } else 0f
                         alpha = 1f - dragFraction
                     }
@@ -238,7 +241,7 @@ fun PixelSheet(
                                 animationSpec = tween(220, easing = FastOutLinearInEasing)
                             )
                         )
-                        .offset { IntOffset(0, dragOffset.value.coerceAtLeast(0f).roundToInt()) }
+                        .offset { IntOffset(0, sheetOffset().roundToInt()) }
                         .clip(SheetClipShape)
                         .background(Color.White)
                         .clickable(
@@ -331,6 +334,7 @@ private fun PixelDialog(
     title: String?,
     scrollable: Boolean,
     scrollState: ScrollState,
+    backProgress: State<Float>,
     content: @Composable ColumnScope.() -> Unit
 ) {
     AnimatedVisibility(
@@ -346,6 +350,7 @@ private fun PixelDialog(
                         enter = fadeIn(tween(220, easing = FastOutSlowInEasing)),
                         exit = fadeOut(tween(180, easing = FastOutLinearInEasing))
                     )
+                    .predictiveBackScrim(backProgress)
                     .background(Scrim.copy(alpha = 0.7f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -376,6 +381,7 @@ private fun PixelDialog(
                             ),
                             exit = fadeOut(tween(120))
                         )
+                        .predictiveBackShrink(backProgress)
                         .clip(SteppedPolygonShape(steps = 3))
                         .background(Color.White)
                         .clickable(

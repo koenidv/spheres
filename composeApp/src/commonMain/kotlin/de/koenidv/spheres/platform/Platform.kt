@@ -3,6 +3,7 @@ package de.koenidv.spheres.platform
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import de.koenidv.spheres.domain.Birthday
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -152,8 +153,18 @@ expect fun rememberPhotoPickerLauncher(onPicked: (ByteArray) -> Unit): () -> Uni
 @Composable
 expect fun StatusBarEffect(colorHex: Long, dimmed: Boolean)
 
+/** True where the OS owns the edge swipe and reports it through [PlatformPredictiveBackHandler]. */
+expect val hasSystemBackGesture: Boolean
+
+/**
+ * Handles system back. [onBack] must collect the flow of gesture progress (0..1): it completes when
+ * back is committed (right away for a button press) and is cancelled when the gesture is aborted.
+ */
 @Composable
-expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
+expect fun PlatformPredictiveBackHandler(
+    enabled: Boolean = true,
+    onBack: suspend (progress: Flow<Float>) -> Unit
+)
 
 enum class NotificationActionType { CHECKIN, SNOOZE }
 

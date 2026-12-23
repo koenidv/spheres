@@ -44,7 +44,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.koenidv.spheres.platform.PlatformBackHandler
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
@@ -88,7 +87,7 @@ fun AnchoredPopupMenu(
         activeOptions = options
     }
 
-    PlatformBackHandler(enabled = anchor != null, onBack = onClose)
+    val backProgress = rememberPredictiveBack(enabled = anchor != null, onBack = onClose)
 
     AnimatedVisibility(
         visible = anchor != null,
@@ -106,6 +105,7 @@ fun AnchoredPopupMenu(
                             enter = fadeIn(tween(150)),
                             exit = fadeOut(tween(130))
                         )
+                        .predictiveBackScrim(backProgress)
                         .background(Scrim.copy(alpha = 0.7f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -149,6 +149,7 @@ fun AnchoredPopupMenu(
                                     animationSpec = tween(120)
                                 )
                         )
+                        .predictiveBackShrink(backProgress, TransformOrigin(0.5f, 0f))
                 ) {
                     PixelPanel(
                         tone = PanelTone.WHITE,
