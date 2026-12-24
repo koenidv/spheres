@@ -1,5 +1,7 @@
 package de.koenidv.spheres.platform
 
+import kotlinx.coroutines.flow.map
+import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -831,13 +833,21 @@ actual fun StatusBarEffect(colorHex: Long, dimmed: Boolean) {
     }
 }
 
-actual val hasSystemBackGesture: Boolean = false
+actual val hasSystemBackGesture: Boolean = true
 
+actual val backLeavesTabs: Boolean = false
+
+/** The swipe from the screen edge. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 actual fun PlatformPredictiveBackHandler(
     enabled: Boolean,
     onBack: suspend (progress: kotlinx.coroutines.flow.Flow<Float>) -> Unit
-) {}
+) {
+    PredictiveBackHandler(enabled = enabled) { events ->
+        onBack(events.map { it.progress.coerceIn(0f, 1f) })
+    }
+}
 
 private fun getRootViewController(): UIViewController? {
     val app = UIApplication.sharedApplication

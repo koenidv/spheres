@@ -157,6 +157,9 @@ expect fun StatusBarEffect(colorHex: Long, dimmed: Boolean)
 /** True where the OS owns the edge swipe and reports it through [PlatformPredictiveBackHandler]. */
 expect val hasSystemBackGesture: Boolean
 
+/** Whether back on another tab returns to the first one. iOS only swipes back out of screens that were opened. */
+expect val backLeavesTabs: Boolean
+
 /**
  * Handles system back. [onBack] must collect the flow of gesture progress (0..1): it completes when
  * back is committed (right away for a button press) and is cancelled when the gesture is aborted.

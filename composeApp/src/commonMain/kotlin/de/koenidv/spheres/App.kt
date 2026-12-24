@@ -117,6 +117,7 @@ import de.koenidv.spheres.domain.entriesByPerson
 import de.koenidv.spheres.platform.PlatformAnalytics
 import de.koenidv.spheres.platform.PlatformPredictiveBackHandler
 import de.koenidv.spheres.platform.StatusBarEffect
+import de.koenidv.spheres.platform.backLeavesTabs
 import de.koenidv.spheres.platform.hasSystemBackGesture
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.ui.components.ShortcutsDialog
@@ -592,7 +593,7 @@ private fun ShellContent(windowClass: WindowClass) {
     }
 
     PlatformPredictiveBackHandler(
-        enabled = state.sheet == null && (backStack.size > 1 || currentPath != "/")
+        enabled = state.sheet == null && (backStack.size > 1 || (backLeavesTabs && currentPath != "/"))
     ) { events ->
         val targetStack = if (backStack.size > 1) backStack.dropLast(1) else listOf("/")
         val targetIdx = primaryIndex(targetStack)

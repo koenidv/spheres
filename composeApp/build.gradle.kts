@@ -118,6 +118,7 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            implementation(libs.compose.ui.backhandler)
         }
         val wasmJsMain by getting {
             dependencies {

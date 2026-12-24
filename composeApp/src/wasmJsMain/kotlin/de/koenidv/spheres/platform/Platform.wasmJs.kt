@@ -288,6 +288,8 @@ actual fun StatusBarEffect(colorHex: Long, dimmed: Boolean) {}
 
 actual val hasSystemBackGesture: Boolean = false
 
+actual val backLeavesTabs: Boolean = true
+
 @Composable
 actual fun PlatformPredictiveBackHandler(
     enabled: Boolean,
