@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.theme
 
+import kotlin.math.abs
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
@@ -23,7 +25,7 @@ val CardBg = Color(0xFFF6F6F6)
 val FieldBg = Color(0xFFF3F3F3)
 val Scrim = Color(0xFFC1C1C1)
 val WeeklyPink = Color(0xFFEB78B0)
-val BiweeklyCoral = Color(0xFFE36F73)
+val BiweeklyOrange = Color(0xFFEC7B4A)
 val MonthlyPurple = Color(0xFF9D7CE7)
 val Coral = Color(0xFFE36F73)
 val Amber = Color(0xFFF0A83C)
@@ -76,6 +78,34 @@ fun mixColors(a: Color, b: Color, amountA: Float): Color {
 
 fun tintColor(color: Color, pct: Int = 20): Color {
     return mixColors(color, Color.White, pct / 100f)
+}
+
+/** A [fill] and the [text] colour that is easy to read on it. */
+class LabelColors(val fill: Color, val text: Color)
+
+/**
+ * Pale colours keep dark text. Strong ones get white text on a deeper shade of the same hue, dark enough
+ * for small text, because black on a saturated colour looks muddy.
+ */
+fun labelColors(color: Color): LabelColors {
+    if (color.luminance() > 0.45f) return LabelColors(color, Ink)
+    val high = maxOf(color.red, color.green, color.blue)
+    val low = minOf(color.red, color.green, color.blue)
+    val range = high - low
+    var lightness = (high + low) / 2f
+    val saturation = if (range == 0f) 0f else range / (1f - abs(2f * lightness - 1f))
+    val hue = when {
+        range == 0f -> 0f
+        high == color.red -> ((color.green - color.blue) / range + 6f) % 6f
+        high == color.green -> (color.blue - color.red) / range + 2f
+        else -> (color.red - color.green) / range + 4f
+    } * 60f
+    var fill = color
+    while (1.05f / (fill.luminance() + 0.05f) < 4.5f && lightness > 0.1f) {
+        lightness -= 0.01f
+        fill = Color.hsl(hue, saturation.coerceIn(0f, 1f), lightness)
+    }
+    return LabelColors(fill, Color.White)
 }
 
 private class AppFonts(val pixel: FontFamily, val sans: FontFamily)

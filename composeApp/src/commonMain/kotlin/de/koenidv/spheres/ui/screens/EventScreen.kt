@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.saveOnLeave
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
@@ -153,6 +155,7 @@ fun EventScreen(
     val isJustCreated = remember(event.id) {
         currentTimeMillis() - event.createdAt < 5000L && event.name.startsWith("Event · ")
     }
+    val focusManager = LocalFocusManager.current
     var isRenaming by remember(event.id) { mutableStateOf(isJustCreated) }
     var renameDraft by remember(event.id, event.name) {
         mutableStateOf(if (isJustCreated) "" else event.name)
@@ -230,17 +233,18 @@ fun EventScreen(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(
-                                    onDone = {
+                                    onDone = { focusManager.clearFocus() }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color.Transparent)
+                                    .saveOnLeave {
                                         val v = renameDraft.trim()
                                         if (v.isNotBlank() && v != event.name) {
                                             SpheresStore.updateEvent(event.id, name = v)
                                         }
                                         isRenaming = false
                                     }
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Color.Transparent)
                                     .autoFocus(delayMs = if (isJustCreated) 150L else 0L),
                                 decorationBox = { innerTextField ->
                                     Box {
@@ -293,7 +297,7 @@ fun EventScreen(
                         )
                         for (s in mineSpheres) {
                             val c = parseHexColor(s.color)
-                            SpherePill(label = s.name, color = tintColor(c, 60))
+                            SpherePill(label = s.name, color = c)
                         }
                     }
                 }

@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.saveOnLeave
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
@@ -225,6 +227,7 @@ fun PersonScreen(
         return
     }
 
+    val focusManager = LocalFocusManager.current
     var isRenaming by remember { mutableStateOf(false) }
     var renameDraft by remember(person.name) {
         mutableStateOf(TextFieldValue(person.name, TextRange(person.name.length)))
@@ -297,8 +300,10 @@ fun PersonScreen(
                     PixelIconButton(
                         icon = IconName.EDIT,
                         onClick = {
-                            renameDraft = TextFieldValue(person.name, TextRange(person.name.length))
-                            isRenaming = true
+                            if (!isRenaming) {
+                                renameDraft = TextFieldValue(person.name, TextRange(person.name.length))
+                                isRenaming = true
+                            }
                         }
                     )
                 }
@@ -365,18 +370,19 @@ fun PersonScreen(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(
-                            onDone = {
+                            onDone = { focusManager.clearFocus() }
+                        ),
+                        modifier = Modifier
+                            .offset(y = (-36).dp)
+                            .fillMaxWidth(0.8f)
+                            .background(Color.Transparent)
+                            .saveOnLeave {
                                 val v = renameDraft.text.trim()
                                 if (v.isNotBlank() && v != person.name) {
                                     SpheresStore.updatePerson(person.id) { it.copy(name = v) }
                                 }
                                 isRenaming = false
                             }
-                        ),
-                        modifier = Modifier
-                            .offset(y = (-36).dp)
-                            .fillMaxWidth(0.8f)
-                            .background(Color.Transparent)
                             .autoFocus(delayMs = 0L)
                     )
                 } else {

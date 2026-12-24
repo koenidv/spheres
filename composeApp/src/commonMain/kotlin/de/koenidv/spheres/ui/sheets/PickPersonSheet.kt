@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.AnimatedVisibility
@@ -8,10 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -248,24 +246,23 @@ private fun PersonPickerList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(PxClipShape)
-                        .background(rowBg)
-                        .combinedClickable(
-                            onClick = {
-                                if (inSelectionMode) {
-                                    haptic()
-                                    togglePerson(person.id)
-                                } else {
-                                    onSelect(person)
-                                }
-                            },
+                        .pixelClickable(
+                            shape = PxClipShape,
+                            fill = rowBg,
                             onLongClick = if (allowMultiSelect) {
                                 {
                                     haptic()
                                     togglePerson(person.id)
                                 }
                             } else null
-                        )
+                        ) {
+                            if (inSelectionMode) {
+                                haptic()
+                                togglePerson(person.id)
+                            } else {
+                                onSelect(person)
+                            }
+                        }
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

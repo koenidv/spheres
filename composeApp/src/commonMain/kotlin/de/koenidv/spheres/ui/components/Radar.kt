@@ -1,5 +1,10 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.ui.theme.labelColors
+import de.koenidv.spheres.ui.theme.mixColors
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.State
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.LinearEasing
@@ -7,9 +12,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,9 +54,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -93,7 +94,7 @@ private const val SPHERE_GAP = 20f
 private const val MIN_BAND = 140f
 private const val TOP_PAD = 20f
 private const val BOTTOM_PAD = 140f
-private const val HIDDEN_ROW = 48f
+private const val ADD_ROW = 48f
 private const val FILL_EXTRA = 4000f
 
 private fun snap(n: Float): Float = round(n / STEP) * STEP
@@ -169,39 +170,105 @@ private class RadarMorph {
     var from: RadarLayout? = null
 }
 
-data class ArcPaths(val strokePath: Path, val fillPath: Path)
+/** A flat piece of a pixel arc from [x0] to [x1], [y] below the top of the arc. All in dp. */
+class ArcRun(val x0: Float, val x1: Float, val y: Float)
 
-fun buildArcPaths(layout: RadarLayout, arcTop: Float, canvasHeightDp: Float, density: Float): ArcPaths {
-    val stroke = Path()
-    val fill = Path()
+fun arcRuns(layout: RadarLayout): List<ArcRun> {
     val cx = layout.cx
-    val width = layout.width
-    val radius = layout.radius
-    val h = canvasHeightDp - arcTop
     val b0 = floor(-cx / STEP).toInt()
-    val b1 = ceil((width - cx) / STEP).toInt()
-
-    var lastY = -1f
+    val b1 = ceil((layout.width - cx) / STEP).toInt()
+    val runs = mutableListOf<ArcRun>()
     for (b in b0 until b1) {
-        val x0 = max(0f, cx + b * STEP) * density
-        val x1 = min(width, cx + (b + 1) * STEP) * density
-        val y = (arcOffset(radius, cx, cx + b * STEP + 1f) + 1f) * density
-        if (lastY < 0f) {
-            stroke.moveTo(x0, y)
-            fill.moveTo(x0, y)
-        } else if (y != lastY) {
-            stroke.lineTo(x0, y)
-            fill.lineTo(x0, y)
-        }
-        stroke.lineTo(x1, y)
-        fill.lineTo(x1, y)
+        val x0 = max(0f, cx + b * STEP)
+        val x1 = min(layout.width, cx + (b + 1) * STEP)
+        val y = arcOffset(layout.radius, cx, cx + b * STEP + 1f) + 1f
+        val last = runs.lastOrNull()
+        if (last != null && last.y == y) runs[runs.lastIndex] = ArcRun(last.x0, x1, y) else runs.add(ArcRun(x0, x1, y))
+    }
+    return runs
+}
+
+/**
+ * Fills a band from its arc at [top] down to [bottom] (in px) and draws the arc's line. Plain rectangles,
+ * because one stepped path over the whole page is slow to fill.
+ */
+private fun DrawScope.drawBand(runs: List<ArcRun>, top: Float, bottom: Float, fill: Color, line: Color) {
+    if (runs.isEmpty()) return
+    val stroke = 1.dp.toPx()
+    val flat = round(top + runs.maxOf { it.y } * density)
+    if (bottom > flat) drawRect(fill, Offset(0f, flat), Size(size.width, bottom - flat))
+    var lastY = Float.NaN
+    for (run in runs) {
+        val x0 = round(run.x0 * density)
+        val x1 = round(run.x1 * density)
+        val y = round(top + run.y * density)
+        if (flat > y) drawRect(fill, Offset(x0, y), Size(x1 - x0, flat - y))
+        if (!lastY.isNaN()) drawRect(line, Offset(x0 - stroke / 2f, min(y, lastY) - stroke / 2f), Size(stroke, abs(y - lastY) + stroke))
         lastY = y
     }
-    fill.lineTo(width * density, (h + FILL_EXTRA) * density)
-    fill.lineTo(0f, (h + FILL_EXTRA) * density)
-    fill.close()
+    for (run in runs) {
+        val x0 = round(run.x0 * density)
+        drawRect(line, Offset(x0, round(top + run.y * density) - stroke / 2f), Size(round(run.x1 * density) - x0, stroke))
+    }
+}
 
-    return ArcPaths(stroke, fill)
+/** A dashed pixel frame that starts and ends each side with a dash, leaving out [corner] at the corners. */
+private fun DrawScope.drawDashedFrame(color: Color, stroke: Float, corner: Float = 0f) {
+    fun dashes(length: Float, draw: (start: Float, length: Float) -> Unit) {
+        val count = max(1, round((length / 4.dp.toPx() + 1f) / 2f).toInt())
+        val dash = length / (count * 2 - 1)
+        for (i in 0 until count) draw(corner + i * 2 * dash, dash)
+    }
+    dashes(size.width - corner * 2) { x, w ->
+        drawRect(color, Offset(x, 0f), Size(w, stroke))
+        drawRect(color, Offset(x, size.height - stroke), Size(w, stroke))
+    }
+    dashes(size.height - corner * 2) { y, h ->
+        drawRect(color, Offset(0f, y), Size(stroke, h))
+        drawRect(color, Offset(size.width - stroke, y), Size(stroke, h))
+    }
+}
+
+private fun DrawScope.drawNotchedRect(color: Color, topLeft: Offset, size: Size, notch: Float) {
+    drawRect(color, Offset(topLeft.x + notch, topLeft.y), Size(size.width - notch * 2, size.height))
+    drawRect(color, Offset(topLeft.x, topLeft.y + notch), Size(size.width, size.height - notch * 2))
+}
+
+/** The plaque on top of a ring: how often, and how many people that is. */
+@Composable
+private fun RadarTag(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
+    val sans = SansFontFamily()
+    val colors = remember(color) { labelColors(color) }
+    Row(
+        modifier = modifier
+            .drawBehind {
+                val px = 2.dp.toPx()
+                // White rim, so the plaque stands off the ring it sits on
+                drawNotchedRect(Color.White, Offset.Zero, size, px * 2)
+                val w = size.width - px * 2
+                val h = size.height - px * 2
+                drawNotchedRect(mixColors(colors.fill, Ink, 0.7f), Offset(px, px), Size(w, h), px)
+                drawNotchedRect(colors.fill, Offset(px, px), Size(w, h - px), px)
+                drawRect(mixColors(colors.fill, Color.White, 0.7f), Offset(px * 2, px), Size(w - px * 2, px))
+            }
+            .padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, color = colors.text),
+            maxLines = 1
+        )
+        Text(
+            text = count.toString(),
+            style = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, color = if (colors.text == Color.White) colors.fill else Ink),
+            maxLines = 1,
+            modifier = Modifier
+                .drawBehind { drawNotchedRect(Color.White, Offset.Zero, size, 2.dp.toPx()) }
+                .padding(horizontal = 6.dp, vertical = 1.dp)
+        )
+    }
 }
 
 enum class DueStatus {
@@ -277,22 +344,13 @@ private fun DrawScope.drawSelectionRing(progress: Float, leaveBadgeRoom: Boolean
 fun firstName(name: String): String = name.trim().split("\\s+".toRegex()).firstOrNull() ?: name
 
 @Composable
-fun RadarBadge(status: DueStatus, modifier: Modifier = Modifier) {
+fun RadarBadge(status: DueStatus, bounce: State<Float>, modifier: Modifier = Modifier) {
     when (status) {
         DueStatus.OVERDUE -> {
-            val infiniteTransition = rememberInfiniteTransition()
-            val bounceY by infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = -2f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(600, easing = LinearEasing),
-                    repeatMode = RepeatMode.Reverse
-                )
-            )
             Canvas(
                 modifier = modifier
                     .size(18.dp)
-                    .offset(y = bounceY.dp)
+                    .graphicsLayer { translationY = bounce.value.dp.toPx() }
             ) {
                 val step = size.width / 9f
                 drawRect(Color.White, Offset(step, 0f), Size(7 * step, step))
@@ -335,15 +393,16 @@ fun Radar(
     intervals: List<RadarInterval> = DEFAULT_RADAR_INTERVALS,
     scrollOffsetDp: () -> Float = { 0f },
     viewportHeightDp: Float = Float.MAX_VALUE,
+    animated: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val selectedId = LocalSelectedPersonId.current
     val density = LocalDensity.current.density
     val scrollBucket by remember(scrollOffsetDp, viewportHeightDp) {
-        derivedStateOf { (scrollOffsetDp() / 160f).toInt() }
+        derivedStateOf { (scrollOffsetDp() / CELL_H).toInt() }
     }
-    val visTopDp = scrollBucket * 160f - 240f
-    val visBottomDp = scrollBucket * 160f + viewportHeightDp + 240f
+    val visTopDp = scrollBucket * CELL_H - 240f
+    val visBottomDp = scrollBucket * CELL_H + viewportHeightDp + 240f
 
     val bandsWithPeople = remember(people, intervals) {
         val map = intervals.associateWith { interval ->
@@ -362,6 +421,20 @@ fun Radar(
 
     val shownBands = bandsWithPeople.first
     val hiddenIntervals = bandsWithPeople.second
+
+    // One bounce for all badges. It only moves their layers, and rests while something covers the radar.
+    val bounce = remember { mutableFloatStateOf(0f) }
+    val bouncing = animated && people.any { it.status == DueStatus.OVERDUE }
+    LaunchedEffect(bouncing) {
+        if (bouncing) {
+            animate(
+                initialValue = 0f,
+                targetValue = -2f,
+                animationSpec = infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse)
+            ) { v, _ -> bounce.floatValue = v }
+        }
+    }
+    var addRowDp by remember { mutableFloatStateOf(ADD_ROW) }
 
     val targetWidthDp = LocalRadarTargetWidth.current?.value
     val morph = remember { mutableFloatStateOf(1f) }
@@ -393,7 +466,7 @@ fun Radar(
             }
         }
 
-        val minContentHeightDp = (layout?.height ?: 400f) + (if (hiddenIntervals.isNotEmpty()) HIDDEN_ROW else 0f)
+        val minContentHeightDp = (layout?.height ?: 400f) + (if (hiddenIntervals.isNotEmpty()) addRowDp else 0f)
         val totalHeightDp = max(minHeightDp, minContentHeightDp)
 
         Box(
@@ -426,28 +499,16 @@ fun Radar(
                     }
                 }
 
-                shownBands.forEachIndexed { si, (band, _) ->
-                    val bl = layout.bands[si]
-                    val color = parseHexColor(band.colorHex)
-                    val arcPaths = remember(arcLayout, bl.arcTop, totalHeightDp, density) {
-                        buildArcPaths(arcLayout, bl.arcTop, totalHeightDp, density)
+                val runs = remember(arcLayout) { arcRuns(arcLayout) }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val dip = (runs.maxOfOrNull { it.y } ?: 0f).dp.toPx()
+                    shownBands.forEachIndexed { si, (band, _) ->
+                        val color = parseHexColor(band.colorHex)
+                        // The next band covers everything below its own arc
+                        val bottom = if (si < shownBands.lastIndex) arcTopPx(si + 1) + dip else size.height + FILL_EXTRA.dp.toPx()
+                        drawBand(runs, arcTopPx(si).toFloat(), bottom, tintColor(color, 20), color)
                     }
-                    val canvasTop = minOf(bl.arcTop, fromBand(si)?.arcTop ?: bl.arcTop)
-
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset { IntOffset(0, arcTopPx(si)) }
-                            .height((totalHeightDp - canvasTop).dp)
-                    ) {
-                            drawPath(path = arcPaths.fillPath, color = tintColor(color, 20))
-                            drawPath(
-                                path = arcPaths.strokePath,
-                                color = color,
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
-                    }
+                }
 
                     shownBands.forEachIndexed { si, (band, personList) ->
                         val bl = layout.bands[si]
@@ -457,10 +518,14 @@ fun Radar(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .offset { IntOffset(0, arcTopPx(si) - 11.dp.roundToPx()) },
+                                    // Centred on the line, whatever the text size
+                                    .layout { measurable, constraints ->
+                                        val tag = measurable.measure(constraints)
+                                        layout(tag.width, tag.height) { tag.place(0, arcTopPx(si) - tag.height / 2) }
+                                    },
                                 contentAlignment = Alignment.TopCenter
                             ) {
-                                SpherePill(label = band.label, color = color)
+                                RadarTag(label = band.label, count = personList.size, color = color)
                             }
 
                             bl.cells.forEach { c ->
@@ -494,22 +559,7 @@ fun Radar(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Canvas(modifier = Modifier.fillMaxSize()) {
-                                                        val dash = 4.dp.toPx()
-                                                        val strokeW = 2.dp.toPx()
-                                                        var x = 0f
-                                                        while (x < size.width) {
-                                                            val segW = min(dash, size.width - x)
-                                                            drawRect(color, Offset(x, 0f), Size(segW, strokeW))
-                                                            drawRect(color, Offset(x, size.height - strokeW), Size(segW, strokeW))
-                                                            x += dash * 2f
-                                                        }
-                                                        var y = 0f
-                                                        while (y < size.height) {
-                                                            val segH = min(dash, size.height - y)
-                                                            drawRect(color, Offset(0f, y), Size(strokeW, segH))
-                                                            drawRect(color, Offset(size.width - strokeW, y), Size(strokeW, segH))
-                                                            y += dash * 2f
-                                                        }
+                                                        drawDashedFrame(color, 2.dp.toPx())
                                                     }
                                                     PixelIcon(name = IconName.PLUS, size = 24.dp, tint = color)
                                                 }
@@ -571,100 +621,18 @@ fun Radar(
                                                 .padding(top = 2.dp),
                                             contentAlignment = Alignment.TopCenter
                                         ) {
-                                            if (hovered) {
-                                                RadarTooltip(
-                                                    name = person.name,
-                                                    detail = "${statusLabel(person.status)} · ${band.label}"
-                                                )
-                                            }
-                                            val selection by animateFloatAsState(
-                                                targetValue = if (person.id == selectedId) 1f else 0f,
-                                                animationSpec = spring(stiffness = 520f, dampingRatio = 0.7f),
-                                                label = "RadarSelection"
+                                            RadarPersonContent(
+                                                person = person,
+                                                band = band,
+                                                hovered = hovered,
+                                                selected = person.id == selectedId,
+                                                dimmed = selectedId != null && person.id != selectedId,
+                                                bounce = bounce
                                             )
-                                            val dim by animateFloatAsState(
-                                                targetValue = if (selectedId != null && person.id != selectedId) 0.55f else 1f,
-                                                animationSpec = tween(220),
-                                                label = "RadarDim"
-                                            )
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(RADAR_AVATAR_SIZE)
-                                                        .drawBehind {
-                                                            if (selection > 0.01f) {
-                                                                drawSelectionRing(
-                                                                    progress = selection,
-                                                                    leaveBadgeRoom = person.status != DueStatus.OK
-                                                                )
-                                                            }
-                                                        }
-                                                ) {
-                                                    Box(Modifier.graphicsLayer { alpha = dim }) {
-                                                        AvatarRender(
-                                                            name = person.name,
-                                                            colorHex = band.colorHex,
-                                                            config = person.avatar,
-                                                            photoUrl = person.photoUrl,
-                                                            size = RADAR_AVATAR_SIZE
-                                                        )
-                                                    }
-                                                    if (person.status != DueStatus.OK) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .align(Alignment.TopEnd)
-                                                                .offset(x = 4.dp, y = (-4).dp)
-                                                                .graphicsLayer { alpha = dim }
-                                                        ) {
-                                                            RadarBadge(status = person.status)
-                                                        }
-                                                    }
-                                                }
-
-                                        Box(modifier = Modifier.padding(top = 4.dp).graphicsLayer { alpha = dim }) {
-                                            HealthBar(score = person.score)
-                                        }
-
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(top = 4.dp, start = 4.dp, end = 4.dp)
-                                                .graphicsLayer { alpha = dim },
-                                            verticalAlignment = Alignment.Bottom,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = firstName(person.name),
-                                                style = TextStyle(
-                                                    fontFamily = SansFontFamily(),
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 12.sp,
-                                                    lineHeight = 16.sp,
-                                                    color = Ink
-                                                ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            val mark = when (person.quality) {
-                                                Quality.GOOD -> "++"
-                                                Quality.AMAZING -> "+++"
-                                                else -> null
-                                            }
-                                            if (mark != null) {
-                                                Text(
-                                                    text = mark,
-                                                    style = TextStyle(
-                                                        fontFamily = SansFontFamily(),
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontSize = 10.sp,
-                                                        color = color
-                                                    )
-                                                )
-                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                         }
                     }
 
@@ -674,45 +642,34 @@ fun Radar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .offset(y = (contentBottom + 8f).dp)
+                                .onSizeChanged { addRowDp = it.height / density + 12f }
                                 .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             hiddenIntervals.forEach { interval ->
                                 val color = parseHexColor(interval.colorHex)
-                                Box(
+                                Row(
                                     modifier = Modifier
-                                        .height(28.dp)
-                                        .pixelClickable(PxClipShape, Color.White.copy(alpha = 0.7f)) { onAddClick(interval.days) }
+                                        .heightIn(min = 40.dp)
+                                        .pixelClickable(PxClipShape, tintColor(color, 12)) { onAddClick(interval.days) }
+                                        .drawBehind { drawDashedFrame(color, 2.dp.toPx(), corner = 4.dp.toPx()) }
+                                        .padding(start = 12.dp, end = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Canvas(modifier = Modifier.matchParentSize()) {
-                                        val dash = 4.dp.toPx()
-                                        val strokeH = 1.dp.toPx()
-                                        var x = 0f
-                                        while (x < size.width) {
-                                            val segW = min(dash, size.width - x)
-                                            drawRect(color, Offset(x, 0f), Size(segW, strokeH))
-                                            drawRect(color, Offset(x, size.height - strokeH), Size(segW, strokeH))
-                                            x += dash * 2f
-                                        }
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .heightIn(min = 28.dp)
-                                            .padding(horizontal = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        PixelIcon(name = IconName.PLUS, size = 12.dp, tint = color)
-                                        Text(
-                                            text = interval.label,
-                                            style = TextStyle(
-                                                fontFamily = SansFontFamily(),
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 12.sp,
-                                                color = Ink.copy(alpha = 0.6f)
-                                            )
-                                        )
-                                    }
+                                    PixelIcon(name = IconName.PLUS, size = 16.dp, tint = color)
+                                    Text(
+                                        text = interval.label,
+                                        style = TextStyle(
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 14.sp,
+                                            lineHeight = 18.sp,
+                                            color = Ink
+                                        ),
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -720,6 +677,99 @@ fun Radar(
                 }
             }
         }
+    }
+
+/** Everything inside a person's cell. Its own function so that scrolling skips the people already on screen. */
+@Composable
+private fun RadarPersonContent(
+    person: RadarPerson,
+    band: RadarInterval,
+    hovered: Boolean,
+    selected: Boolean,
+    dimmed: Boolean,
+    bounce: State<Float>,
+) {
+    if (hovered) {
+        RadarTooltip(name = person.name, detail = "${statusLabel(person.status)} · ${band.label}")
+    }
+    val selection by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(stiffness = 520f, dampingRatio = 0.7f),
+        label = "RadarSelection"
+    )
+    val dim by animateFloatAsState(
+        targetValue = if (dimmed) 0.55f else 1f,
+        animationSpec = tween(220),
+        label = "RadarDim"
+    )
+    Column(
+        modifier = Modifier.graphicsLayer { alpha = dim },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(RADAR_AVATAR_SIZE)
+                .drawBehind {
+                    if (selection > 0.01f) {
+                        drawSelectionRing(progress = selection, leaveBadgeRoom = person.status != DueStatus.OK)
+                    }
+                }
+        ) {
+            AvatarRender(
+                name = person.name,
+                colorHex = band.colorHex,
+                config = person.avatar,
+                photoUrl = person.photoUrl,
+                size = RADAR_AVATAR_SIZE
+            )
+            if (person.status != DueStatus.OK) {
+                RadarBadge(
+                    status = person.status,
+                    bounce = bounce,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp)
+                )
+            }
+        }
+
+        // The plusses hang off the bar rather than the name, which needs the full width
+        val plusses = when (person.quality) {
+            Quality.GOOD -> 2
+            Quality.AMAZING -> 3
+            else -> 0
+        }
+        val plusColor = remember(band.colorHex) {
+            val label = labelColors(parseHexColor(band.colorHex))
+            if (label.text == Color.White) label.fill else mixColors(label.fill, Ink, 0.8f)
+        }
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .drawBehind {
+                    val u = max(1f, round(2.dp.toPx()))
+                    val top = round(size.height / 2f - u * 1.5f)
+                    for (i in 0 until plusses) {
+                        val x = round(size.width + 3.dp.toPx()) + i * (u * 3 + 1.dp.toPx())
+                        drawRect(plusColor, Offset(x, top + u), Size(u * 3, u))
+                        drawRect(plusColor, Offset(x + u, top), Size(u, u * 3))
+                    }
+                }
+        ) {
+            HealthBar(score = person.score)
+        }
+
+        Text(
+            text = firstName(person.name),
+            style = TextStyle(
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Ink
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp)
+        )
     }
 }
 
@@ -741,19 +791,10 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
 
         if (layout != null) {
             val totalHeightDp = max(viewportHeightDp, layout.height)
-            layout.bands.forEachIndexed { i, b ->
-                val arcPaths = remember(layout, b.arcTop, totalHeightDp, density) {
-                    buildArcPaths(layout, b.arcTop, totalHeightDp, density)
-                }
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .offset(y = b.arcTop.dp)
-                        .height((totalHeightDp - b.arcTop).dp)
-                        .clipToBounds()
-                ) {
-                    drawPath(path = arcPaths.fillPath, color = SKELETON_BANDS[i % SKELETON_BANDS.size])
-                    drawPath(path = arcPaths.strokePath, color = Color(0xFFE0E0E0), style = Stroke(1.dp.toPx()))
+            val runs = remember(layout) { arcRuns(layout) }
+            Canvas(modifier = Modifier.fillMaxWidth().height(totalHeightDp.dp)) {
+                layout.bands.forEachIndexed { i, b ->
+                    drawBand(runs, b.arcTop.dp.toPx(), size.height, SKELETON_BANDS[i % SKELETON_BANDS.size], Color(0xFFE0E0E0))
                 }
             }
 

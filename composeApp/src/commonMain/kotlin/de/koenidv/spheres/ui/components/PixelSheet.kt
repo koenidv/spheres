@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -48,7 +49,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,7 +60,6 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
@@ -69,7 +68,6 @@ import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.Scrim
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -98,6 +96,9 @@ fun PixelSheet(
     LaunchedEffect(open) {
         if (!open) {
             focusManager.clearFocus(force = true)
+            keyboard?.hide()
+            // A keyboard that was only just opening can miss the first request
+            delay(300)
             keyboard?.hide()
         }
     }
@@ -241,9 +242,9 @@ fun PixelSheet(
                                 animationSpec = tween(220, easing = FastOutLinearInEasing)
                             )
                         )
-                        .offset { IntOffset(0, sheetOffset().roundToInt()) }
-                        .clip(SheetClipShape)
-                        .background(Color.White)
+                        // Moves the finished sheet instead of laying it out again
+                        .graphicsLayer { translationY = sheetOffset() }
+                        .pixelFill(SheetClipShape, Color.White)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -318,7 +319,10 @@ fun PixelSheet(
                             .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
                             .padding(horizontal = 24.dp)
                             .padding(bottom = 20.dp),
-                        content = content
+                        content = {
+                            // So that fields in a closing sheet don't take focus and bring the keyboard back
+                            CompositionLocalProvider(LocalScreenActive provides open) { content() }
+                        }
                     )
                 }
             }
@@ -382,8 +386,7 @@ private fun PixelDialog(
                             exit = fadeOut(tween(120))
                         )
                         .predictiveBackShrink(backProgress)
-                        .clip(SteppedPolygonShape(steps = 3))
-                        .background(Color.White)
+                        .pixelFill(PanelClipShape, Color.White)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -416,7 +419,10 @@ private fun PixelDialog(
                             .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
                             .padding(horizontal = 24.dp)
                             .padding(bottom = 20.dp),
-                        content = content
+                        content = {
+                            // So that fields in a closing sheet don't take focus and bring the keyboard back
+                            CompositionLocalProvider(LocalScreenActive provides open) { content() }
+                        }
                     )
                 }
             }

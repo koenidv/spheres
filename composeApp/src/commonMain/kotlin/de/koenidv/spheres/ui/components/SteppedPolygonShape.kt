@@ -1,7 +1,8 @@
 package de.koenidv.spheres.ui.components
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -117,7 +118,7 @@ val SheetClipShape = SteppedPolygonShape(steps = 3, topOnly = true)
  */
 fun Modifier.pixelFill(shape: SteppedPolygonShape, color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
     // The rectangles overlap, which would show in a see-through colour
-    if (color.alpha < 1f || shape.topOnly) {
+    if (color.alpha < 1f) {
         drawOutline(shape.createOutline(size, layoutDirection, this), color)
         return@drawBehind
     }
@@ -127,7 +128,7 @@ fun Modifier.pixelFill(shape: SteppedPolygonShape, color: Color): Modifier = if 
         val x = inset + k * s
         val y = inset + (shape.steps - k) * s
         val w = size.width - 2 * x
-        val h = size.height - 2 * y
+        val h = size.height - y - if (shape.topOnly) inset else y
         if (w > 0f && h > 0f) drawRect(color, Offset(x, y), Size(w, h))
     }
 }
@@ -136,8 +137,14 @@ fun Modifier.pixelFill(shape: SteppedPolygonShape, color: Color): Modifier = if 
  * A clickable [shape], filled with [fill]. Only the touch ripple needs the stepped corners clipped, so the
  * clip is only there while it shows (see [pixelFill]).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Modifier.pixelClickable(shape: SteppedPolygonShape, fill: Color = Color.Transparent, onClick: () -> Unit): Modifier {
+fun Modifier.pixelClickable(
+    shape: SteppedPolygonShape,
+    fill: Color = Color.Transparent,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     var touched by remember { mutableStateOf(false) }
@@ -151,5 +158,5 @@ fun Modifier.pixelClickable(shape: SteppedPolygonShape, fill: Color = Color.Tran
     return this
         .then(if (touched) Modifier.clip(shape) else Modifier)
         .pixelFill(shape, fill)
-        .clickable(source, LocalIndication.current, onClick = onClick)
+        .combinedClickable(source, LocalIndication.current, onLongClick = onLongClick, onClick = onClick)
 }

@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.autoFocus
+import de.koenidv.spheres.ui.components.saveOnLeave
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
@@ -140,6 +143,7 @@ fun SphereScreen(
 
     var isAddingMembers by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
     var isRenaming by remember { mutableStateOf(false) }
     var renameDraft by remember(sphere.name) { mutableStateOf(sphere.name) }
 
@@ -214,17 +218,19 @@ fun SphereScreen(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(
-                                onDone = {
+                                onDone = { focusManager.clearFocus() }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.Transparent)
+                                .saveOnLeave {
                                     val v = renameDraft.trim()
                                     if (v.isNotBlank() && v != sphere.name) {
                                         SpheresStore.updateSphere(sphere.id, name = v)
                                     }
                                     isRenaming = false
                                 }
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color.Transparent)
+                                .autoFocus(delayMs = 0L)
                         )
                     } else {
                         Text(

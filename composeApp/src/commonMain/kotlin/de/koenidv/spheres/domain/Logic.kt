@@ -53,7 +53,7 @@ data class IntervalSpec(val days: Int, val label: String, val color: String)
 
 val INTERVALS: List<IntervalSpec> = listOf(
     IntervalSpec(7, "Weekly", "#eb78b0"),
-    IntervalSpec(14, "2 Weekly", "#e36f73"),
+    IntervalSpec(14, "2 Weekly", "#ec7b4a"),
     IntervalSpec(30, "Monthly", "#9d7ce7"),
     IntervalSpec(90, "Quarterly", "#5b9cf0"),
     IntervalSpec(180, "Half-yearly", "#3fbf9f"),

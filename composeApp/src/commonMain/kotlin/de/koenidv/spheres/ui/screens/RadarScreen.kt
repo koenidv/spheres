@@ -253,6 +253,7 @@ fun RadarScreen(
                 minHeightDp = minRadarHeightDp,
                 scrollOffsetDp = { scrollState.value / density },
                 viewportHeightDp = viewportHeightDp,
+                animated = state.sheet == null && menuTarget == null,
                 modifier = Modifier.fillMaxWidth()
             )
         }

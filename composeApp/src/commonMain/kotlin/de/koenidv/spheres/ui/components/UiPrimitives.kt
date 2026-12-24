@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.ui.theme.labelColors
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -357,6 +360,28 @@ fun Modifier.autoFocus(enabled: Boolean = true, delayMs: Long = 100L): Modifier 
     this.focusRequester(focusRequester)
 }
 
+/**
+ * For fields without a save button: calls [save] once the field loses focus or goes away, so an edit isn't
+ * lost when leaving the screen while still typing.
+ */
+@Composable
+fun Modifier.saveOnLeave(save: () -> Unit): Modifier {
+    val currentSave by rememberUpdatedState(save)
+    // 0: not focused yet, 1: editing, 2: saved
+    val step = remember { intArrayOf(0) }
+    DisposableEffect(Unit) {
+        onDispose { if (step[0] == 1) currentSave() }
+    }
+    return onFocusChanged {
+        if (it.isFocused) {
+            step[0] = 1
+        } else if (step[0] == 1) {
+            step[0] = 2
+            currentSave()
+        }
+    }
+}
+
 @Composable
 fun rememberLiveNow(intervalMs: Long = 60_000L): Long {
     var now by remember { mutableLongStateOf(currentTimeMillis()) }
@@ -650,13 +675,14 @@ fun SpherePill(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val colors = remember(color) { labelColors(color) }
     val pillMod = modifier
         .heightIn(min = 24.dp)
         .then(
-            if (onClick != null) Modifier.pixelClickable(PxClipShape, color, onClick)
-            else Modifier.pixelFill(PxClipShape, color)
+            if (onClick != null) Modifier.pixelClickable(PxClipShape, colors.fill, onClick = onClick)
+            else Modifier.pixelFill(PxClipShape, colors.fill)
         )
-        .padding(horizontal = 6.dp)
+        .padding(horizontal = 8.dp)
 
     Box(
         modifier = pillMod,
@@ -667,9 +693,9 @@ fun SpherePill(
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 lineHeight = 24.sp,
-                color = Ink
+                color = colors.text
             )
         )
     }
