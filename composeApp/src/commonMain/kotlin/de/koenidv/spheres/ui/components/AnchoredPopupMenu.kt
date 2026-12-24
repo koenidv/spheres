@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -46,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.Scrim
 
 data class PopupAnchor(
@@ -170,8 +171,9 @@ fun AnchoredPopupMenu(
                             Text(
                                 text = activeTitle,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 15.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
                                     color = Muted
                                 ),
                                 modifier = Modifier.padding(bottom = 6.dp)
@@ -207,8 +209,9 @@ fun AnchoredPopupMenu(
                                     Text(
                                         text = option.label,
                                         style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontSize = 16.sp,
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 15.sp,
                                             color = Ink
                                         ),
                                         maxLines = 1,

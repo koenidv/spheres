@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,7 +57,6 @@ import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.MonthlyPurple
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.WeeklyPink
 import de.koenidv.spheres.ui.theme.parseHexColor
@@ -256,7 +256,7 @@ private fun InfoRow(icon: IconName, tint: Color, title: String, subtitle: String
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 17.sp, lineHeight = 22.sp, color = Ink)
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp, color = Ink)
             )
             Text(
                 text = subtitle,
@@ -281,7 +281,7 @@ private fun StatusLine(access: AssistantAccess) {
         Box(modifier = Modifier.size(8.dp).background(if (used != null) ConnectedGreen else Amber))
         Text(
             text = if (used != null) "Connected · last used ${relativeDays(used)}" else "Waiting for your assistant",
-            style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 16.sp, color = Ink)
+            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Ink)
         )
     }
 }
@@ -362,7 +362,7 @@ private fun CopyField(label: String, value: String, shown: String = value, hint:
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(PxClipShape)
                 .background(FieldBg)
                 .clickable(onClickLabel = "Copy ${label.lowercase()}") { copy(value) }
@@ -380,8 +380,9 @@ private fun CopyField(label: String, value: String, shown: String = value, hint:
             Text(
                 text = if (copied) "Copied" else "Copy",
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 15.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
                     color = if (copied) ConnectedGreen else Muted
                 )
             )
@@ -414,7 +415,7 @@ private fun rememberCopy(): Pair<Boolean, (String) -> Unit> {
 private fun TextAction(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .height(40.dp)
+            .heightIn(min = 40.dp)
             .clip(PxClipShape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -423,8 +424,9 @@ private fun TextAction(text: String, color: Color, enabled: Boolean, onClick: ()
         Text(
             text = text,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 15.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
                 color = color.copy(alpha = if (enabled) 0.85f else 0.4f)
             )
         )

@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,7 +44,6 @@ import de.koenidv.spheres.ui.theme.Coral
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 
 private val InactiveTint = Color(0xFF9A9A9A)
@@ -164,8 +165,9 @@ private fun RailItem(
                     Text(
                         text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 11.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp,
                             lineHeight = 11.sp,
                             color = Color.White
                         )
@@ -173,9 +175,9 @@ private fun RailItem(
                 }
             }
         }
-        Text(
+        FitText(
             text = label,
-            style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 12.sp, color = color),
+            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = color),
             modifier = Modifier.padding(top = 4.dp)
         )
     }
@@ -208,7 +210,7 @@ fun NavSidebar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .heightIn(min = 44.dp)
                     .clip(PxClipShape)
                     .background(if (searchSelected) CardBg else FieldBg)
                     .hoverHighlight()
@@ -224,7 +226,7 @@ fun NavSidebar(
                 PixelIcon(name = IconName.SEARCH, size = 20.dp, tint = Muted)
                 Text(
                     text = "Search",
-                    style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 16.sp, color = Muted),
+                    style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Muted),
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -240,7 +242,7 @@ fun NavSidebar(
             PixelShell(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
                     .clickable(interactionSource = addInteraction, indication = null, onClick = onAddClick),
                 fill = Ink,
                 shadow = Color(0xFF8A8A8A),
@@ -254,7 +256,7 @@ fun NavSidebar(
                     PixelIcon(name = IconName.PLUS, size = 20.dp, tint = Color.White)
                     Text(
                         text = "New",
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 18.sp, color = Color.White)
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.White)
                     )
                 }
             }
@@ -267,9 +269,9 @@ fun NavSidebar(
                     onClick = { onTabSelect(tab) }
                 ) { color ->
                     PixelIcon(name = tab.icon, size = 24.dp, tint = color)
-                    Text(
+                    FitText(
                         text = tab.label,
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 16.sp, color = color),
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = color),
                         modifier = Modifier.weight(1f)
                     )
                     if (tab == BottomNavTab.DUE && overdueCount > 0) {
@@ -282,8 +284,9 @@ fun NavSidebar(
                             Text(
                                 text = if (overdueCount > 99) "99+" else overdueCount.toString(),
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 11.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
                                     lineHeight = 11.sp,
                                     color = Color.White
                                 )
@@ -302,7 +305,7 @@ fun NavSidebar(
                 if (spheres.isNotEmpty()) {
                     Text(
                         text = "Spheres",
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 14.sp, color = Muted),
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Muted),
                         modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp)
                     )
                     spheres.forEach { sphere ->
@@ -319,7 +322,7 @@ fun NavSidebar(
                             )
                             Text(
                                 text = sphere.name,
-                                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 16.sp, color = color),
+                                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = color),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -333,7 +336,7 @@ fun NavSidebar(
                 PixelIcon(name = IconName.SETTINGS, size = 24.dp, tint = color)
                 Text(
                     text = "Settings",
-                    style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 16.sp, color = color)
+                    style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = color)
                 )
             }
         }

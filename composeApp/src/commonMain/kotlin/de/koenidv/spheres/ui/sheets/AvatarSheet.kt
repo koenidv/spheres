@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +62,6 @@ import de.koenidv.spheres.ui.theme.DangerText
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import kotlinx.coroutines.launch
@@ -275,8 +276,9 @@ fun AvatarEditor(
                             Text(
                                 text = "Tap to pick",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 13.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
                                     color = Muted
                                 )
                             )
@@ -292,7 +294,7 @@ fun AvatarEditor(
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(32.dp)
+                            .heightIn(min = 32.dp)
                             .clip(PxClipShape)
                             .background(FieldBg)
                             .clickable(enabled = !saving) {
@@ -311,8 +313,9 @@ fun AvatarEditor(
                         Text(
                             text = "Shuffle",
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 14.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
                                 color = Ink
                             )
                         )
@@ -321,7 +324,7 @@ fun AvatarEditor(
                     if (isModifiedPixel) {
                         Row(
                             modifier = Modifier
-                                .height(32.dp)
+                                .heightIn(min = 32.dp)
                                 .clip(PxClipShape)
                                 .background(FieldBg)
                                 .clickable(enabled = !saving) {
@@ -337,8 +340,9 @@ fun AvatarEditor(
                             Text(
                                 text = "Reset",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 14.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
                                     color = Ink.copy(alpha = 0.7f)
                                 )
                             )
@@ -570,7 +574,7 @@ private fun ModeTab(
 ) {
     Row(
         modifier = modifier
-            .height(36.dp)
+            .heightIn(min = 36.dp)
             .clip(PxClipShape)
             .background(if (selected) Ink else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
@@ -590,8 +594,9 @@ private fun ModeTab(
             Text(
                 text = label,
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 15.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
                     color = if (selected) Color.White else Ink.copy(alpha = 0.65f)
                 )
             )
@@ -630,7 +635,7 @@ private fun OptionChip(
 ) {
     Box(
         modifier = modifier
-            .height(34.dp)
+            .heightIn(min = 34.dp)
             .clip(PxClipShape)
             .background(if (selected) Ink else FieldBg)
             .clickable(enabled = enabled, onClick = onClick)
@@ -640,8 +645,9 @@ private fun OptionChip(
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 14.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
                 color = if (selected) Color.White else Ink.copy(alpha = 0.78f)
             )
         )

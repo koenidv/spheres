@@ -1,5 +1,10 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -162,9 +167,9 @@ fun PixelButton(
         ButtonSize.LG -> 56.dp
     }
     val fontSize = when (size) {
-        ButtonSize.SM -> 16.sp
-        ButtonSize.MD -> 18.sp
-        ButtonSize.LG -> 20.sp
+        ButtonSize.SM -> 14.sp
+        ButtonSize.MD -> 16.sp
+        ButtonSize.LG -> 17.sp
     }
     val iconSize = if (size == ButtonSize.SM) 16.dp else 20.dp
     val hPad = when (size) {
@@ -177,7 +182,7 @@ fun PixelButton(
 
     val buttonMod = modifier
         .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
-        .height(height)
+        .heightIn(min = height)
         .clickable(
             interactionSource = interactionSource,
             indication = null,
@@ -194,7 +199,7 @@ fun PixelButton(
     ) {
         CompositionLocalProvider(LocalContentColor provides textColor) {
             Row(
-                modifier = Modifier.padding(horizontal = hPad),
+                modifier = Modifier.padding(horizontal = hPad, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(gap)
             ) {
@@ -202,11 +207,11 @@ fun PixelButton(
                     PixelIcon(name = icon, size = iconSize, tint = textColor)
                 }
                 if (text != null) {
-                    Text(
+                    FitText(
                         text = text,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontWeight = FontWeight.Medium,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = fontSize,
                             color = textColor
                         )
@@ -267,7 +272,7 @@ fun Chip(
 
     PixelShell(
         modifier = modifier
-            .height(32.dp)
+            .heightIn(min = 32.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -287,11 +292,12 @@ fun Chip(
                 if (icon != null) {
                     PixelIcon(name = icon, size = 14.dp, tint = textColor)
                 }
-                Text(
+                FitText(
                     text = label,
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 14.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
                         color = textColor
                     )
                 )
@@ -312,9 +318,10 @@ fun Field(
             Text(
                 text = label.uppercase(),
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 14.sp,
-                    letterSpacing = 0.05.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.6.sp,
                     color = Muted
                 ),
                 modifier = Modifier.padding(bottom = 6.dp)
@@ -393,7 +400,7 @@ fun DatePickerField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .pixelClickable(PxClipShape, FieldBg) { openPicker() }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -431,7 +438,7 @@ fun PixelTextInput(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .pixelFill(PxClipShape, FieldBg)
             .padding(horizontal = 16.dp),
         singleLine = singleLine,
@@ -626,8 +633,8 @@ fun CardLabel(
             text = title.uppercase(),
             style = TextStyle(
                 fontFamily = PixelFontFamily(),
-                fontSize = 14.sp,
-                letterSpacing = 0.05.sp,
+                fontSize = 18.sp,
+                letterSpacing = 0.5.sp,
                 color = Ink.copy(alpha = 0.6f)
             ),
             modifier = Modifier.weight(1f)
@@ -644,7 +651,7 @@ fun SpherePill(
     onClick: (() -> Unit)? = null
 ) {
     val pillMod = modifier
-        .height(24.dp)
+        .heightIn(min = 24.dp)
         .then(
             if (onClick != null) Modifier.pixelClickable(PxClipShape, color, onClick)
             else Modifier.pixelFill(PxClipShape, color)
@@ -658,8 +665,9 @@ fun SpherePill(
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 16.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
                 lineHeight = 24.sp,
                 color = Ink
             )
@@ -731,7 +739,7 @@ fun Strong(
     Text(
         text = text,
         style = TextStyle(
-            fontFamily = PixelFontFamily(),
+            fontFamily = SansFontFamily(),
             fontWeight = FontWeight.Bold,
             color = Ink
         ),
@@ -813,32 +821,37 @@ fun ToastHost(
             Row(
                 modifier = Modifier
                     .pixelFill(PxClipShape, Ink)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(start = 20.dp, end = if (currentToast.undo != null) 8.dp else 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = currentToast.text,
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 16.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
                         color = Color.White
-                    )
+                    ),
+                    // Wraps in what the undo button leaves over, never the other way round
+                    modifier = Modifier.weight(1f, fill = false).padding(vertical = 12.dp)
                 )
                 if (currentToast.undo != null) {
                     Text(
                         text = "UNDO",
+                        maxLines = 1,
+                        softWrap = false,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
+                            fontFamily = SansFontFamily(),
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                            letterSpacing = 0.05.sp,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.2.sp,
                             color = Color(0xFFF6B4D4)
                         ),
                         modifier = Modifier.clickable {
                             currentToast.undo.invoke()
                             onDismiss()
-                        }
+                        }.padding(horizontal = 12.dp, vertical = 12.dp)
                     )
                 }
             }
@@ -848,6 +861,10 @@ fun ToastHost(
 
 data class SegmentedOption<T>(val value: T, val label: String)
 
+/**
+ * Equal segments as long as every label fits. With longer labels or a larger system text size the
+ * width is shared out by label length instead, and if that isn't enough all labels shrink together.
+ */
 @Composable
 fun <T> Segmented(
     options: List<SegmentedOption<T>>,
@@ -855,39 +872,47 @@ fun <T> Segmented(
     onChange: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+    val density = LocalDensity.current
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .pixelFill(PxClipShape, FieldBg)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(4.dp)
     ) {
-        options.forEach { opt ->
-            val on = opt.value == value
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .pixelClickable(PxClipShape, if (on) Color(0xFFE2E2E2) else FieldBg) { onChange(opt.value) }
-            ) {
-                if (on) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .pixelFill(PxClipInShape, Color.White)
-                    )
-                }
+        val gap = 4.dp
+        val labelPad = 6.dp
+        val labels = options.map { measurer.measure(it.label, style, softWrap = false, maxLines = 1, density = density).size.width.toFloat() }
+        val room = with(density) { (maxWidth - gap * (options.size - 1) - labelPad * 2 * options.size).toPx() }.coerceAtLeast(1f)
+        val equal = labels.all { it <= room / options.size }
+        // A little spare, as glyph widths don't scale down perfectly evenly
+        val scale = if (equal) 1f else (room / labels.sum() * 0.98f).coerceIn(MIN_LABEL_SCALE / density.fontScale.coerceAtLeast(1f), 1f)
+        val pad = with(density) { labelPad.toPx() } * 2
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            options.forEachIndexed { i, opt ->
+                val on = opt.value == value
                 Box(
-                    modifier = Modifier.matchParentSize(),
+                    modifier = Modifier
+                        .weight(if (equal) 1f else labels[i] * scale + pad)
+                        .heightIn(min = 36.dp)
+                        .pixelClickable(PxClipShape, if (on) Color(0xFFE2E2E2) else FieldBg) { onChange(opt.value) },
                     contentAlignment = Alignment.Center
                 ) {
+                    if (on) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pixelFill(PxClipInShape, Color.White)
+                        )
+                    }
                     Text(
                         text = opt.label,
-                        style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 15.sp,
-                            color = if (on) Ink else Ink.copy(alpha = 0.55f)
-                        )
+                        style = style.copy(fontSize = style.fontSize * scale, color = if (on) Ink else Ink.copy(alpha = 0.55f)),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 6.dp)
                     )
                 }
             }
@@ -924,7 +949,7 @@ fun QualityPicker(
                 PixelShell(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .heightIn(min = 44.dp),
                     fill = if (on) Ink else FieldBg,
                     shadow = if (on) Color(0xFF8A8A8A) else Color(0xFFD9D9D9),
                     lift = 4.dp,
@@ -944,8 +969,9 @@ fun QualityPicker(
                 Text(
                     text = q.label,
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 12.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
                         color = if (on) Ink else Muted
                     )
                 )

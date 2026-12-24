@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.domain.systemTimeZone
@@ -315,7 +316,7 @@ fun EventScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .clip(PxClipShape)
                         .background(FieldBg)
                         .then(
@@ -422,9 +423,9 @@ fun EventScreen(
                             Text(
                                 text = parsed.name,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
+                                    fontFamily = SansFontFamily(),
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
+                                    fontSize = 15.sp,
                                     color = Ink
                                 )
                             )
@@ -494,8 +495,9 @@ fun EventScreen(
                                     Text(
                                         text = "EVENT FLOW PROTECTED · $remainingLabel",
                                         style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontSize = 13.sp,
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
                                             color = Ink
                                         ),
                                         modifier = Modifier.weight(1f),
@@ -511,8 +513,9 @@ fun EventScreen(
                                         Text(
                                             text = "Unlock · ${state.unlimitedPrice}",
                                             style = TextStyle(
-                                                fontFamily = PixelFontFamily(),
-                                                fontSize = 12.sp,
+                                                fontFamily = SansFontFamily(),
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.sp,
                                                 color = Color.White
                                             )
                                         )
@@ -559,8 +562,9 @@ fun EventScreen(
                                             "Free limit reached (${people.size}/$FREE_CONNECTIONS_LIMIT)"
                                         },
                                         style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontSize = 16.sp,
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 15.sp,
                                             color = Ink
                                         )
                                     )
@@ -585,8 +589,9 @@ fun EventScreen(
                                     Text(
                                         text = "Unlock",
                                         style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontSize = 13.sp,
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
                                             color = Color.White
                                         )
                                     )
@@ -671,8 +676,9 @@ private fun EventRow(
                         Text(
                             text = person.name,
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 17.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
                                 lineHeight = 24.sp,
                                 color = Ink
                             ),
@@ -785,7 +791,7 @@ private fun RemindControl(person: Person, accent: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(32.dp),
+            .heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -801,8 +807,9 @@ private fun RemindControl(person: Person, accent: Color) {
             Text(
                 text = label,
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 14.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                     color = if (at != null) Ink else Muted
                 ),
                 maxLines = 1,
@@ -820,7 +827,7 @@ private fun RemindControl(person: Person, accent: Color) {
                 val on = days == r.days
                 Box(
                     modifier = Modifier
-                        .height(30.dp)
+                        .heightIn(min = 30.dp)
                         .pixelClickable(PxClipShape, if (on) accent else tintColor(accent, 14)) {
                             SpheresStore.setFollowUp(person.id, if (on) null else r.days)
                         }
@@ -830,8 +837,9 @@ private fun RemindControl(person: Person, accent: Color) {
                     Text(
                         text = r.label,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 13.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
                             color = Ink
                         )
                     )

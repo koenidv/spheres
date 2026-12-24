@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -28,7 +30,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -96,8 +97,9 @@ fun SwipeRow(
                     Text(
                         text = action.label,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 15.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
                             color = fgColor
                         ),
                         modifier = Modifier.padding(start = 8.dp)

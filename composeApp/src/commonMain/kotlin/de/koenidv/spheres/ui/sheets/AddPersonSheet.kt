@@ -358,7 +358,7 @@ fun AddPersonSheet(
                     currentBatch.forEach { c ->
                         Row(
                             modifier = Modifier
-                                .height(40.dp)
+                                .heightIn(min = 40.dp)
                                 .pixelClickable(PxClipShape, FieldBg) {
                                     val rest = currentBatch.filter { it != c }
                                     batch = rest.ifEmpty { null }
@@ -375,8 +375,9 @@ fun AddPersonSheet(
                             Text(
                                 text = c.name,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 15.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
                                     color = Ink
                                 )
                             )
@@ -622,7 +623,7 @@ fun AddPersonSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .pixelClickable(PxClipShape, FieldBg) { openBirthdayPicker() }
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -725,7 +726,7 @@ private fun PixelChip(
     val bg = if (selected) color else tintColor(color, 22)
     Box(
         modifier = Modifier
-            .height(36.dp)
+            .heightIn(min = 36.dp)
             .clip(PxClipShape)
             .background(bg)
             .clickable(onClick = onClick)
@@ -735,9 +736,9 @@ private fun PixelChip(
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
                 color = Ink
             )
         )

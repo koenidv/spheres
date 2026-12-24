@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -48,7 +50,6 @@ import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.WorldMask
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.theme.Ink
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -420,8 +421,9 @@ fun MapPin(
                         Text(
                             text = if (people.size > 99) "99+" else people.size.toString(),
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 12.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp,
                                 lineHeight = 14.sp,
                                 color = Color.White
                             )

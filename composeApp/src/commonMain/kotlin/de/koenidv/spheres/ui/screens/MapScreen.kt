@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -504,7 +505,7 @@ private fun SelectionCard(
                         text = p.name,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 18.sp, color = Ink)
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
                     )
                     p.locationLabel()?.let {
                         Text(
@@ -538,7 +539,7 @@ private fun EmptyMapCard(hasPeople: Boolean, modifier: Modifier = Modifier) {
             PixelIcon(name = IconName.PIN, size = 18.dp, tint = Ink)
             Text(
                 text = "Nobody on the map yet",
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 18.sp, color = Ink)
+                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 20.sp, color = Ink)
             )
         }
         Text(
@@ -615,7 +616,7 @@ private fun UserLocationOverlay(
                         text = "You are here",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 18.sp, color = Ink)
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
                     )
                     Text(
                         text = "Updated when you open the map",
@@ -641,7 +642,7 @@ private fun UserLocationOverlay(
                     Text(
                         text = "Hide",
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 14.sp, color = Ink)
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Ink)
                     )
                 }
             }

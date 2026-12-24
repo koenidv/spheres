@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,7 +87,7 @@ private fun KeyCap(text: String) {
     ) {
         Text(
             text = text,
-            style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 15.sp, color = Ink)
+            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Ink)
         )
     }
 }
@@ -124,7 +125,7 @@ fun ShortcutsDialog(onClose: () -> Unit) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = group.title.uppercase(),
-                            style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 13.sp, letterSpacing = 1.sp, color = Muted)
+                            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.6.sp, color = Muted)
                         )
                         group.rows.forEach { row ->
                             Row(

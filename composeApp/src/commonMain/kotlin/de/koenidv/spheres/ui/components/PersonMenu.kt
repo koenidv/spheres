@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.ui.theme.SansFontFamily
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -22,7 +26,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -51,7 +54,6 @@ import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.Scrim
 
 data class PersonMenuTarget(
@@ -210,8 +212,9 @@ fun PersonMenu(
                             Text(
                                 text = activeName,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 16.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 15.sp,
                                     color = Muted
                                 ),
                                 maxLines = 1,
@@ -280,7 +283,7 @@ private fun MenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .hoverHighlight()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -293,8 +296,9 @@ private fun MenuItem(
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 16.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
                 color = Ink
             ),
             modifier = Modifier.padding(start = 12.dp)

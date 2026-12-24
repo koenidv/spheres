@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.personContextMenu
@@ -325,7 +327,7 @@ fun PeopleScreen(
                         if (hasActiveFilters) {
                             Box(
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .heightIn(min = 36.dp)
                                     .pixelClickable(PxClipShape) {
                                         sphereFilter = null
                                         eventFilter = null
@@ -423,8 +425,9 @@ fun PeopleScreen(
                                 Text(
                                     text = p.name,
                                     style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 18.sp,
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 16.sp,
                                         lineHeight = 24.sp,
                                         color = Ink
                                     ),
@@ -523,7 +526,7 @@ private fun FilterButton(
 
     Row(
         modifier = Modifier
-            .height(36.dp)
+            .heightIn(min = 36.dp)
             .onGloballyPositioned { coords = it }
             .pixelClickable(PxClipShape, bg) { coords?.let(onOpen) }
             .padding(horizontal = 12.dp),
@@ -533,8 +536,9 @@ private fun FilterButton(
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 14.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
                 color = fg
             ),
             maxLines = 1,

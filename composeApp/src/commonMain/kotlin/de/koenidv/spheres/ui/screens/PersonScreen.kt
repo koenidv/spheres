@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.domain.systemTimeZone
@@ -482,9 +483,9 @@ fun PersonScreen(
                         Text(
                             text = "${e.name} · ${formatDay(e.date)}",
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
+                                fontFamily = SansFontFamily(),
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = Ink,
                                 textDecoration = TextDecoration.Underline
                             ),
@@ -535,17 +536,18 @@ fun PersonScreen(
                             Text(
                                 text = "Recent catch-ups: ",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 14.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
                                     color = Muted
                                 )
                             )
                             Text(
                                 text = "${rq.quality.label} ${rq.quality.symbol}",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
                                     color = Ink
                                 )
                             )
@@ -602,8 +604,9 @@ fun PersonScreen(
                         Text(
                             text = "Follow-up reminder ${followUpIn(person.followUpAt!!)}",
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 15.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
                                 color = Ink
                             ),
                             modifier = Modifier.weight(1f)
@@ -617,9 +620,10 @@ fun PersonScreen(
                         Text(
                             text = "REMIND ME",
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 13.sp,
-                                letterSpacing = 0.05.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                letterSpacing = 0.6.sp,
                                 color = Muted
                             )
                         )
@@ -1243,8 +1247,9 @@ private fun DetailsCard(person: Person) {
                         Text(
                             text = f.label,
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 15.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
                                 lineHeight = 24.sp,
                                 color = Muted
                             ),
@@ -1424,8 +1429,9 @@ private fun TimelineCard(entries: List<Entry>) {
                                 Text(
                                     text = "$label · $rel$qualityPart",
                                     style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 14.sp,
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp,
                                         lineHeight = 20.sp,
                                         color = Muted
                                     )

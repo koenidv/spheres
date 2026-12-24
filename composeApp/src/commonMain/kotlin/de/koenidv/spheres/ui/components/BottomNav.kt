@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.ui.theme.Coral
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Line
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 
 enum class BottomNavTab(val label: String, val icon: IconName) {
     RADAR("Radar", IconName.RADAR),
@@ -174,8 +175,9 @@ internal fun NavTabItem(
                     Text(
                         text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 11.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp,
                             lineHeight = 11.sp,
                             color = Color.White
                         )
@@ -183,11 +185,13 @@ internal fun NavTabItem(
                 }
             }
         }
-        Text(
+        FitText(
             text = tab.label,
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 12.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                    lineHeight = 14.sp,
                 color = color
             ),
             modifier = Modifier.padding(top = 4.dp)

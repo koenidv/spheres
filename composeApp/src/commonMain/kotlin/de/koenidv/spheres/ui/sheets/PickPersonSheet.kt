@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -63,7 +64,6 @@ import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.components.autoFocus
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
@@ -216,8 +216,9 @@ private fun PersonPickerList(
                         Text(
                             text = firstName(sp.name),
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 13.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
                                 color = Ink
                             ),
                             maxLines = 1
@@ -277,8 +278,9 @@ private fun PersonPickerList(
                     Text(
                         text = person.name,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 18.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
                             color = Ink
                         ),
                         modifier = Modifier.weight(1f),
@@ -288,8 +290,9 @@ private fun PersonPickerList(
                     Text(
                         text = info.label,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 14.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
                             color = Muted
                         )
                     )

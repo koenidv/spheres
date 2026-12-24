@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -121,8 +122,8 @@ private fun LocalDate.toNoonMillis(tz: TimeZone): Long =
 @Immutable
 private class PickerStyles(pixel: FontFamily, sans: FontFamily) {
     val title = TextStyle(fontFamily = pixel, fontSize = 20.sp, lineHeight = 24.sp, color = Ink)
-    val day = TextStyle(fontFamily = pixel, fontSize = 18.sp)
-    val year = TextStyle(fontFamily = pixel, fontSize = 17.sp)
+    val day = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+    val year = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
     val weekday = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 12.sp)
     val summary = TextStyle(
         fontFamily = sans,
@@ -342,7 +343,7 @@ private fun PickerHeader(
     )
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -545,7 +546,7 @@ private fun YearCell(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .heightIn(min = 40.dp)
             .pixelFill(PxClipShape, if (selected) Ink else FieldBg)
             .semantics { this.selected = selected }
             .clickable(

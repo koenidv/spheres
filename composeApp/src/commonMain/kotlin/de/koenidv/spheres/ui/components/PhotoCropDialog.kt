@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -174,7 +175,7 @@ fun PhotoCropDialog(
                 val canReset = zoom > 1.02f || kotlin.math.abs(offsetX) > 2f || kotlin.math.abs(offsetY) > 2f
                 Box(
                     modifier = Modifier
-                        .height(34.dp)
+                        .heightIn(min = 34.dp)
                         .clip(PxClipShape)
                         .background(if (canReset) Color.White.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable(enabled = canReset && !cropping) {
@@ -189,8 +190,9 @@ fun PhotoCropDialog(
                     Text(
                         text = if (canReset) "Reset" else "",
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 14.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
                             color = Color.White
                         )
                     )
@@ -461,7 +463,7 @@ private fun CropActionButton(
         lift = 3.dp,
         isPressed = pressed && enabled,
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -479,8 +481,9 @@ private fun CropActionButton(
             Text(
                 text = text,
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 18.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                     color = textColor
                 )
             )

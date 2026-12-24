@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -164,7 +165,7 @@ fun UnlockSheet(
 
             Box(
                 modifier = Modifier
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .clip(PxClipShape)
                     .clickable(enabled = !isPurchasing) { SpheresStore.dismissTransferPrompt() }
                     .padding(horizontal = 16.dp),
@@ -173,8 +174,9 @@ fun UnlockSheet(
                 Text(
                     text = "Cancel",
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 15.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
                         color = Muted
                     )
                 )
@@ -323,7 +325,7 @@ fun UnlockSheet(
         ) {
             Box(
                 modifier = Modifier
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .clip(PxClipShape)
                     .clickable(enabled = !isPurchasing) { SpheresStore.restorePurchases() }
                     .padding(horizontal = 16.dp),
@@ -332,8 +334,9 @@ fun UnlockSheet(
                 Text(
                     text = "Restore purchase",
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 15.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
                         color = if (isPurchasing) Muted.copy(alpha = 0.4f) else Ink
                     )
                 )
@@ -341,7 +344,7 @@ fun UnlockSheet(
 
             Box(
                 modifier = Modifier
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .clip(PxClipShape)
                     .clickable(enabled = !isPurchasing) { SpheresStore.closeSheet() }
                     .padding(horizontal = 16.dp),
@@ -350,8 +353,9 @@ fun UnlockSheet(
                 Text(
                     text = "Not now",
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 15.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
                         color = Muted
                     )
                 )
@@ -396,9 +400,9 @@ private fun PerkRow(
             Text(
                 text = title,
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
                     lineHeight = 20.sp,
                     color = Ink
                 )

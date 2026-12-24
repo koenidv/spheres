@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.ui.theme.SansFontFamily
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -72,7 +74,6 @@ import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.INTERVALS
 import de.koenidv.spheres.domain.Quality
 import de.koenidv.spheres.ui.theme.Ink
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
 import kotlin.math.abs
@@ -243,12 +244,12 @@ private fun RadarTooltip(name: String, detail: String) {
         ) {
             Text(
                 text = name,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 13.sp, lineHeight = 16.sp, color = Color.White),
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, color = Color.White),
                 maxLines = 1
             )
             Text(
                 text = detail,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 12.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.7f)),
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, color = Color.White.copy(alpha = 0.7f)),
                 maxLines = 1
             )
         }
@@ -515,8 +516,9 @@ fun Radar(
                                                 Text(
                                                     text = "Add",
                                                     style = TextStyle(
-                                                        fontFamily = PixelFontFamily(),
-                                                        fontSize = 13.sp,
+                                                        fontFamily = SansFontFamily(),
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 12.sp,
                                                         lineHeight = 16.sp,
                                                         color = Ink.copy(alpha = 0.4f)
                                                     ),
@@ -633,8 +635,9 @@ fun Radar(
                                             Text(
                                                 text = firstName(person.name),
                                                 style = TextStyle(
-                                                    fontFamily = PixelFontFamily(),
-                                                    fontSize = 13.sp,
+                                                    fontFamily = SansFontFamily(),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 12.sp,
                                                     lineHeight = 16.sp,
                                                     color = Ink
                                                 ),
@@ -650,9 +653,9 @@ fun Radar(
                                                 Text(
                                                     text = mark,
                                                     style = TextStyle(
-                                                        fontFamily = PixelFontFamily(),
+                                                        fontFamily = SansFontFamily(),
                                                         fontWeight = FontWeight.SemiBold,
-                                                        fontSize = 11.sp,
+                                                        fontSize = 10.sp,
                                                         color = color
                                                     )
                                                 )
@@ -694,7 +697,7 @@ fun Radar(
                                     }
                                     Row(
                                         modifier = Modifier
-                                            .height(28.dp)
+                                            .heightIn(min = 28.dp)
                                             .padding(horizontal = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -703,8 +706,9 @@ fun Radar(
                                         Text(
                                             text = interval.label,
                                             style = TextStyle(
-                                                fontFamily = PixelFontFamily(),
-                                                fontSize = 13.sp,
+                                                fontFamily = SansFontFamily(),
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp,
                                                 color = Ink.copy(alpha = 0.6f)
                                             )
                                         )

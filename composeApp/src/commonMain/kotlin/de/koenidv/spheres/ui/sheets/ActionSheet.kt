@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,8 +102,9 @@ fun ActionSheet(
                             Text(
                                 text = "Interaction",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 18.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
                                     lineHeight = 24.sp,
                                     color = Ink
                                 )
@@ -137,8 +140,9 @@ fun ActionSheet(
                             Text(
                                 text = "Note",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 18.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
                                     lineHeight = 24.sp,
                                     color = Ink
                                 )
@@ -164,8 +168,8 @@ fun ActionSheet(
                 text = "QUICK LOG",
                 style = TextStyle(
                     fontFamily = PixelFontFamily(),
-                    fontSize = 14.sp,
-                    letterSpacing = 0.05.sp,
+                    fontSize = 18.sp,
+                    letterSpacing = 0.5.sp,
                     color = Muted
                 ),
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -201,8 +205,9 @@ fun ActionSheet(
                         Text(
                             text = firstName(person.name),
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 14.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
                                 lineHeight = 20.sp,
                                 color = Ink,
                                 textAlign = TextAlign.Center
@@ -258,7 +263,7 @@ fun ActionSheet(
         ) {
             Box(
                 modifier = Modifier
-                    .height(44.dp)
+                    .heightIn(min = 44.dp)
                     .clickable { SpheresStore.closeSheet() }
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center
@@ -266,8 +271,9 @@ fun ActionSheet(
                 Text(
                     text = "Cancel",
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 16.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
                         color = Muted
                     )
                 )
@@ -288,7 +294,7 @@ private fun ActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -298,8 +304,9 @@ private fun ActionRow(
             Text(
                 text = label,
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 18.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                     color = Ink
                 ),
                 modifier = Modifier.weight(1f)
@@ -314,8 +321,9 @@ private fun ActionRow(
                     Text(
                         text = badge,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 12.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
                             color = if (badgeAlert) Ink else Muted
                         )
                     )

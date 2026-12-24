@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.domain.systemTimeZone
@@ -259,8 +261,9 @@ fun DueScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontSize = 15.sp,
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.sp,
                                             color = Ink
                                         ),
                                         modifier = Modifier.weight(1f)
@@ -613,15 +616,16 @@ fun DueScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .height(40.dp)
+                            .heightIn(min = 40.dp)
                             .pixelClickable(PxClipShape, FieldBg) { showAllSuggestions = !showAllSuggestions },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (showAllSuggestions) "Show fewer" else "Show ${suggestions.size - 4} more",
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 15.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
                                 color = Ink
                             )
                         )
@@ -645,8 +649,8 @@ private fun SectionHeader(title: String, count: Int) {
             text = title.uppercase(),
             style = TextStyle(
                 fontFamily = PixelFontFamily(),
-                fontSize = 14.sp,
-                letterSpacing = 0.05.sp,
+                fontSize = 18.sp,
+                letterSpacing = 0.5.sp,
                 color = Muted
             )
         )
@@ -658,8 +662,9 @@ private fun SectionHeader(title: String, count: Int) {
             Text(
                 text = count.toString(),
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 12.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
                     color = Ink.copy(alpha = 0.6f)
                 )
             )
@@ -714,8 +719,9 @@ private fun DueRow(
                             Text(
                                 text = person.name,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 18.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
                                     lineHeight = 24.sp,
                                     color = Ink
                                 ),
@@ -790,8 +796,9 @@ private fun SuggestionRow(
                             Text(
                                 text = person.name,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 18.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
                                     lineHeight = 24.sp,
                                     color = Ink
                                 ),
@@ -847,7 +854,7 @@ private fun SuggestionRow(
                             val c = parseHexColor(x.color)
                             Box(
                                 modifier = Modifier
-                                    .height(20.dp)
+                                    .heightIn(min = 20.dp)
                                     .pixelFill(PxClipShape, tintColor(c, 60))
                                     .padding(horizontal = 8.dp),
                                 contentAlignment = Alignment.Center
@@ -855,8 +862,9 @@ private fun SuggestionRow(
                                 Text(
                                     text = "${x.name} · ${formatDay(x.date)}",
                                     style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 12.sp,
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
                                         color = Ink
                                     )
                                 )
@@ -866,7 +874,7 @@ private fun SuggestionRow(
                             val c = parseHexColor(x.color)
                             Box(
                                 modifier = Modifier
-                                    .height(20.dp)
+                                    .heightIn(min = 20.dp)
                                     .pixelFill(PxClipShape, tintColor(c, 60))
                                     .padding(horizontal = 8.dp),
                                 contentAlignment = Alignment.Center
@@ -874,8 +882,9 @@ private fun SuggestionRow(
                                 Text(
                                     text = x.name,
                                     style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 12.sp,
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
                                         color = Ink
                                     )
                                 )

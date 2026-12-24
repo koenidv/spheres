@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
@@ -67,7 +68,6 @@ import de.koenidv.spheres.ui.components.autoFocus
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import kotlinx.coroutines.delay
 
@@ -357,7 +357,7 @@ private fun LocationPreview(person: Person, place: PlaceResult) {
                 text = place.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 28.sp, color = Ink)
             )
             val sub = listOfNotNull(
                 place.city.takeIf { place.kind == PlaceKind.ADDRESS },
@@ -429,7 +429,7 @@ fun MissingLocationsSheet() {
                                 text = person.name,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 18.sp, color = Ink)
+                                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
                             )
                             Text(
                                 text = person.city?.takeIf { it.isNotBlank() } ?: info.label,

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.domain.systemTimeZone
@@ -115,8 +116,9 @@ private fun UsageBarRow(
             Text(
                 text = "$count / $limit",
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 13.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
                     color = if (count >= limit) WeeklyPink else Ink
                 )
             )
@@ -261,7 +263,7 @@ fun SettingsScreen(
                                         style = TextStyle(
                                             fontFamily = PixelFontFamily(),
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 18.sp,
+                                            fontSize = 20.sp,
                                             lineHeight = 22.sp,
                                             color = Ink
                                         )
@@ -303,7 +305,7 @@ fun SettingsScreen(
                                         style = TextStyle(
                                             fontFamily = PixelFontFamily(),
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 19.sp,
+                                            fontSize = 20.sp,
                                             lineHeight = 24.sp,
                                             color = Ink
                                         ),
@@ -354,7 +356,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(34.dp)
+                                        .heightIn(min = 34.dp)
                                         .clip(PxClipShape)
                                         .clickable(enabled = !state.isPurchasing) { SpheresStore.restorePurchases() },
                                     contentAlignment = Alignment.Center
@@ -362,8 +364,9 @@ fun SettingsScreen(
                                     Text(
                                         text = "Restore purchase",
                                         style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontSize = 14.sp,
+                                            fontFamily = SansFontFamily(),
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
                                             color = if (state.isPurchasing) Muted.copy(alpha = 0.4f) else Ink.copy(alpha = 0.78f)
                                         )
                                     )
@@ -464,8 +467,9 @@ fun SettingsScreen(
                             Text(
                                 text = if (deleting) "Deleting account…" else "Delete account",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 15.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
                                     color = DangerText.copy(alpha = if (deleting) 0.5f else 0.85f)
                                 ),
                                 modifier = Modifier
@@ -659,8 +663,9 @@ fun SettingsScreen(
                     Text(
                         text = "Spheres by Florian",
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 14.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
                             color = Muted
                         )
                     )

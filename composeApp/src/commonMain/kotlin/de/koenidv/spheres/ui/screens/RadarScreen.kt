@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.ui.theme.SansFontFamily
+import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +58,6 @@ import de.koenidv.spheres.ui.components.rememberLiveNow
 import de.koenidv.spheres.ui.components.ScreenHeader
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 
 @Composable
@@ -186,7 +188,7 @@ fun RadarScreen(
                     val allSelected = filterSphereId == null
                     Box(
                         modifier = Modifier
-                            .height(32.dp)
+                            .heightIn(min = 32.dp)
                             .pixelClickable(PxClipShape, if (allSelected) Ink else FieldBg) { filterSphereId = null }
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center
@@ -194,8 +196,9 @@ fun RadarScreen(
                         Text(
                             text = "All",
                             style = TextStyle(
-                                fontFamily = PixelFontFamily(),
-                                fontSize = 14.sp,
+                                fontFamily = SansFontFamily(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
                                 color = if (allSelected) Color.White else Ink.copy(alpha = 0.7f)
                             )
                         )
@@ -206,7 +209,7 @@ fun RadarScreen(
                         val color = parseHexColor(s.color)
                         Row(
                             modifier = Modifier
-                                .height(32.dp)
+                                .heightIn(min = 32.dp)
                                 .pixelClickable(PxClipShape, if (on) Ink else FieldBg) { filterSphereId = s.id }
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -220,8 +223,9 @@ fun RadarScreen(
                             Text(
                                 text = s.name,
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 14.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
                                     color = if (on) Color.White else Ink.copy(alpha = 0.7f)
                                 )
                             )

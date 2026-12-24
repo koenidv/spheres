@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.ui.components.personContextMenu
@@ -351,8 +352,9 @@ fun SphereScreen(
                                         Text(
                                             text = p.name,
                                             style = TextStyle(
-                                                fontFamily = PixelFontFamily(),
-                                                fontSize = 18.sp,
+                                                fontFamily = SansFontFamily(),
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 16.sp,
                                                 lineHeight = 24.sp,
                                                 color = Ink
                                             ),
@@ -392,8 +394,8 @@ fun SphereScreen(
                         text = "EVENTS",
                         style = TextStyle(
                             fontFamily = PixelFontFamily(),
-                            fontSize = 14.sp,
-                            letterSpacing = 0.05.sp,
+                            fontSize = 18.sp,
+                            letterSpacing = 0.5.sp,
                             color = Muted
                         )
                     )
@@ -450,8 +452,9 @@ fun SphereScreen(
                                         Text(
                                             text = e.name,
                                             style = TextStyle(
-                                                fontFamily = PixelFontFamily(),
-                                                fontSize = 18.sp,
+                                                fontFamily = SansFontFamily(),
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 16.sp,
                                                 lineHeight = 24.sp,
                                                 color = Ink
                                             ),

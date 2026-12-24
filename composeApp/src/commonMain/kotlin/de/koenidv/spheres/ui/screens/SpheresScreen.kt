@@ -207,8 +207,9 @@ fun SpheresScreen(
                             Text(
                                 text = "Start",
                                 style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 16.sp,
+                                    fontFamily = SansFontFamily(),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 15.sp,
                                     color = Color.White
                                 )
                             )
@@ -241,8 +242,9 @@ fun SpheresScreen(
                                 Text(
                                     text = "Continue ${e.name}",
                                     style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 16.sp,
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp,
                                         lineHeight = 24.sp,
                                         color = Ink
                                     ),
@@ -280,8 +282,8 @@ fun SpheresScreen(
                         text = if (state.isUnlimited) "SPHERES" else "SPHERES · ${spheres.size}/$FREE_SPHERES_LIMIT",
                         style = TextStyle(
                             fontFamily = PixelFontFamily(),
-                            fontSize = 14.sp,
-                            letterSpacing = 0.05.sp,
+                            fontSize = 18.sp,
+                            letterSpacing = 0.5.sp,
                             color = Muted
                         ),
                         modifier = Modifier.weight(1f),
@@ -355,8 +357,8 @@ fun SpheresScreen(
                     text = "EVENTS",
                     style = TextStyle(
                         fontFamily = PixelFontFamily(),
-                        fontSize = 14.sp,
-                        letterSpacing = 0.05.sp,
+                        fontSize = 18.sp,
+                        letterSpacing = 0.5.sp,
                         color = Muted
                     )
                 )
@@ -440,8 +442,9 @@ private fun AvatarStack(people: List<Person>, max: Int = 4) {
             Text(
                 text = "+${people.size - shown.size}",
                 style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 14.sp,
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                     color = Ink.copy(alpha = 0.6f)
                 ),
                 modifier = Modifier.padding(start = 4.dp)
@@ -454,7 +457,7 @@ private fun AvatarStack(people: List<Person>, max: Int = 4) {
 private fun CountPill(count: Int) {
     Row(
         modifier = Modifier
-            .height(24.dp)
+            .heightIn(min = 24.dp)
             .pixelFill(PxClipShape, Color.White)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -464,8 +467,9 @@ private fun CountPill(count: Int) {
         Text(
             text = count.toString(),
             style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 14.sp,
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
                 color = Ink
             )
         )
@@ -586,8 +590,9 @@ private fun SphereCard(
                     Text(
                         text = sphere.name,
                         style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 18.sp,
+                            fontFamily = SansFontFamily(),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
                             lineHeight = 22.sp,
                             color = Ink
                         ),
@@ -649,8 +654,9 @@ private fun EventCard(
                 Text(
                     text = event.name,
                     style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 18.sp,
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
                         lineHeight = 22.sp,
                         color = Ink
                     ),
@@ -676,7 +682,7 @@ private fun EventCard(
                             val c = parseHexColor(t.color)
                             Box(
                                 modifier = Modifier
-                                    .height(20.dp)
+                                    .heightIn(min = 20.dp)
                                     .pixelFill(PxClipShape, tintColor(c, 60))
                                     .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
@@ -684,8 +690,9 @@ private fun EventCard(
                                 Text(
                                     text = t.name,
                                     style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 12.sp,
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
                                         color = Ink
                                     )
                                 )
