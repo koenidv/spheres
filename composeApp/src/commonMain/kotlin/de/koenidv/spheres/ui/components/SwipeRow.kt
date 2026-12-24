@@ -22,10 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import de.koenidv.spheres.platform.Haptic
+import de.koenidv.spheres.platform.haptic
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -54,7 +54,6 @@ fun SwipeRow(
     content: @Composable () -> Unit
 ) {
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
     val thresholdPx = with(density) { THRESHOLD.toPx() }
@@ -145,7 +144,7 @@ fun SwipeRow(
                             if (nextArmed != armed) {
                                 armed = nextArmed
                                 if (nextArmed) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptic(Haptic.THRESHOLD)
                                 }
                             }
                         }

@@ -115,6 +115,9 @@ import platform.UIKit.UIImageRenderingMode
 import platform.UIKit.UIImageSymbolConfiguration
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
+import platform.UIKit.UINotificationFeedbackGenerator
+import platform.UIKit.UINotificationFeedbackType
+import platform.UIKit.UISelectionFeedbackGenerator
 import platform.UIKit.UIStatusBarStyleDarkContent
 import platform.UIKit.UIStatusBarStyleLightContent
 import platform.UIKit.UIViewController
@@ -148,15 +151,17 @@ import platform.posix.memcpy
 
 actual val isWebPlatform: Boolean = false
 
-actual fun haptic(durationMs: Int) {
-    val style = when {
-        durationMs > 20 -> UIImpactFeedbackStyle.UIImpactFeedbackStyleHeavy
-        durationMs > 10 -> UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium
-        else -> UIImpactFeedbackStyle.UIImpactFeedbackStyleLight
+// Kept around, a new generator can play too late
+private val selectionFeedback by lazy { UISelectionFeedbackGenerator() }
+private val impactFeedback by lazy { UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium) }
+private val resultFeedback by lazy { UINotificationFeedbackGenerator() }
+
+actual fun haptic(kind: Haptic) {
+    when (kind) {
+        Haptic.SELECT -> selectionFeedback.selectionChanged()
+        Haptic.THRESHOLD -> impactFeedback.impactOccurred()
+        Haptic.SUCCESS -> resultFeedback.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
     }
-    val generator = UIImpactFeedbackGenerator(style)
-    generator.prepare()
-    generator.impactOccurred()
 }
 
 actual fun currentTimeMillis(): Long {
@@ -400,7 +405,7 @@ actual object PlatformNotifications {
         )
         val snoozeAction = UNNotificationAction.actionWithIdentifier(
             identifier = ACTION_SNOOZE,
-            title = "Snooze 3d",
+            title = "Wait 3 days",
             options = UNNotificationActionOptionNone
         )
         val category = UNNotificationCategory.categoryWithIdentifier(
@@ -949,7 +954,7 @@ actual object PlatformBilling {
                     SKPaymentTransactionState.SKPaymentTransactionStateFailed -> {
                         val err = tx.error
                         val cancelled = err?.code == SKErrorCode.SKErrorPaymentCancelled.value
-                        val message = err?.localizedDescription ?: "Purchase could not be completed."
+                        val message = err?.localizedDescription ?: "The purchase didn't go through. Try again?"
                         queue.finishTransaction(tx)
                         if (txProductId == pendingPurchaseProductId) {
                             dispatch_async(dispatch_get_main_queue()) {
@@ -1130,13 +1135,13 @@ actual object PlatformBilling {
             val rootVc = getRootViewController()
             if (rootVc == null) {
                 if (cont.isActive) {
-                    cont.resume(PurchaseOutcome.Error("Purchase dialog could not be presented."))
+                    cont.resume(PurchaseOutcome.Error("Couldn't open the purchase. Try again?"))
                 }
                 return@dispatch_async
             }
             val alert = UIAlertController.alertControllerWithTitle(
                 title = "Spheres Unlimited",
-                message = "One-Time Purchase · $priceLabel\n\nUnlock unlimited connections and spheres forever across all your devices.",
+                message = "One-Time Purchase · $priceLabel\n\nRoom for everyone, forever, on all your devices.",
                 preferredStyle = UIAlertControllerStyleAlert
             )
             alert.addAction(

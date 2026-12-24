@@ -1,7 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -41,8 +41,8 @@ fun SheetHost(
         is SheetState.AvatarEdit -> "Avatar"
         is SheetState.LocationEdit -> "Location"
         is SheetState.MissingLocations -> "Missing location"
-        is SheetState.PickPerson -> if (activeSheet.then == LogMode.NOTE) "Note about…" else "Interaction with…"
-        is SheetState.LinkContact -> "Link ${activeSheet.contactName}"
+        is SheetState.PickPerson -> if (activeSheet.then == LogMode.NOTE) "A note about…" else "Who was it?"
+        is SheetState.LinkContact -> "Who is ${activeSheet.contactName}?"
         is SheetState.Assistant -> "AI assistant"
         else -> null
     }
@@ -59,12 +59,19 @@ fun SheetHost(
             targetState = activeSheet,
             contentKey = { it?.let { s -> s::class } },
             transitionSpec = {
-                (fadeIn(tween(140)) togetherWith fadeOut(tween(110))).using(
-                    SizeTransform(clip = false)
-                )
+                // The size is animated below, once is enough
+                (fadeIn(tween(140)) togetherWith fadeOut(tween(110))).using(null)
             },
             modifier = Modifier
                 .fillMaxWidth()
+                // While the keyboard opens there's less room than the animation wants. Compose would center what
+                // doesn't fit, so the top slid out of view and came back.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(0, (placeable.measuredHeight - placeable.height) / 2)
+                    }
+                }
                 .animateContentSize(spring(stiffness = 500f, dampingRatio = 0.92f))
         ) { current ->
             when (current) {

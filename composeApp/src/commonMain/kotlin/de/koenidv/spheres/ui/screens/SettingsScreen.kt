@@ -174,7 +174,7 @@ fun SettingsScreen(
                     if (granted) {
                         SpheresStore.setPhoneIntegrationEnabled(true)
                     } else {
-                        SpheresStore.showToast("Notification access was not allowed")
+                        SpheresStore.showToast("No problem, calls won't be counted")
                     }
                 }
             }
@@ -270,7 +270,7 @@ fun SettingsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "Thank you for supporting Spheres! Unlimited connections & spheres are unlocked forever.",
+                                        text = "Thank you! You have room for everyone, forever.",
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontSize = 13.sp,
@@ -318,7 +318,7 @@ fun SettingsScreen(
                                 }
 
                                 Text(
-                                    text = "Keep everyone who matters close. Pay once for unlimited connections & spheres forever — no subscription.",
+                                    text = "Room for everyone who matters. Pay once, keep it forever.",
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 14.sp,
@@ -425,7 +425,7 @@ fun SettingsScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "Export JSON",
+                                                text = "Download my data",
                                                 style = TextStyle(
                                                     fontFamily = SansFontFamily(),
                                                     fontSize = 14.sp,
@@ -506,9 +506,9 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = if (notificationsSupported) {
-                                    "Nudge for due connections, follow-ups and birthdays"
+                                    "Remind me of people and birthdays"
                                 } else {
-                                    "Notifications are not supported on this device"
+                                    "This device can't show reminders"
                                 },
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
@@ -531,14 +531,14 @@ fun SettingsScreen(
                                     .background(if (notificationsGranted) Ink else Ink.copy(alpha = 0.15f))
                                     .clickable(enabled = notificationsSupported) {
                                         if (notificationsGranted) {
-                                            SpheresStore.showToast("Turn notifications off in system settings.")
+                                            SpheresStore.showToast("You can turn these off in your phone's settings.")
                                         } else {
                                             scope.launch {
                                                 val granted = PlatformNotifications.requestPermission()
                                                 notificationsGranted = granted
                                                 if (granted) SpheresStore.syncReminders()
                                                 SpheresStore.showToast(
-                                                    if (granted) "Reminders enabled" else "Notifications were not allowed"
+                                                    if (granted) "Reminders are on!" else "No problem, no reminders then"
                                                 )
                                             }
                                         }
@@ -556,7 +556,7 @@ fun SettingsScreen(
                         if (notificationsSupported) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Reminders arrive around 9:00 AM on the day someone is due. On Fridays, you're also reminded of everyone overdue for 3 days or more.",
+                                text = "We'll nudge you around 9 in the morning. On Fridays you also hear about everyone who's been waiting a while.",
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontSize = 13.sp,
@@ -570,14 +570,14 @@ fun SettingsScreen(
                 if (phoneSupported) {
                     Card {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            CardLabel(title = "Integrations", icon = IconName.PHONE)
+                            CardLabel(title = "Phone calls", icon = IconName.PHONE)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "Automatically log phone check-ins",
+                                    text = "Count long calls as interactions",
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 15.sp,
@@ -618,7 +618,7 @@ fun SettingsScreen(
                             if (phoneSupported) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Adds check-ins for longer calls. Make sure to link your contacts.",
+                                    text = "Works for people connected to a phone contact.",
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 13.sp,
@@ -693,7 +693,7 @@ private fun DeleteAccountDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
                 style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
             )
             Text(
-                text = "This permanently deletes your account, all connections, notes and photos. It can't be undone.",
+                text = "Your account and all your people, notes and photos will be gone for good. This can't be undone.",
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -728,28 +728,28 @@ private fun PhoneIntegrationDisclosureDialog(onCancel: () -> Unit, onAccept: () 
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Log calls automatically?",
+                text = "Count your calls?",
                 style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
             )
             Text(
-                text = "To add a check-in when you talk to someone for a while, Spheres needs notification access. " +
-                    "Next, Android will open its notification access settings, where you turn on Spheres.",
+                text = "When you talk to someone for a while, Spheres can add an interaction for you. It needs notification access for that. " +
+                    "Android will open those settings next, and you turn on Spheres there.",
                 style = body
             )
             Text(
-                text = "What Spheres reads: only the ongoing-call notification shown by your phone, WhatsApp, " +
-                    "Telegram or other calling apps while a call is running. From it, Spheres uses the caller's " +
+                text = "What Spheres reads: only the notification your phone, WhatsApp, " +
+                    "Telegram or other calling apps show during a call. From it, Spheres uses the caller's " +
                     "name or number, plus when the call started and how long it lasted.",
                 style = body
             )
             Text(
-                text = "What Spheres does not do: it does not read your other notifications or messages, " +
-                    "listen to calls, or read your call history. Call details stay on your device and are " +
-                    "only used to log a check-in for a person you already track.",
+                text = "What Spheres never does: read your other notifications or messages, " +
+                    "listen to calls, or look at your call history. Call details stay on your device and are " +
+                    "only used to add an interaction for someone you already have in Spheres.",
                 style = body
             )
             Text(
-                text = "Only calls over 10 minutes are logged. You can turn this off here, or revoke access any " +
+                text = "Only calls over 10 minutes count. You can turn this off here, or any " +
                     "time in Android's notification access settings.",
                 style = body
             )

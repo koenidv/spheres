@@ -19,6 +19,7 @@ import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.ui.theme.parseHexColor
 import kotlin.random.Random
+import kotlin.math.round
 
 val AVATAR_SKINS = listOf(
     Color(0xFFFFDFC4),
@@ -300,13 +301,14 @@ fun PixelAvatar(
 ) {
     val runs = remember(name, colorHex, config) { getAvatarRuns(name, colorHex, config) }
     Canvas(modifier = modifier.size(size)) {
-        val stepX = this.size.width / 12f
-        val stepY = this.size.height / 12f
+        // Whole pixels, or thin lines show between the squares
+        fun edgeX(i: Int) = round(i * this.size.width / 12f)
+        fun edgeY(i: Int) = round(i * this.size.height / 12f)
         for (r in runs) {
             drawRect(
                 color = r.color,
-                topLeft = Offset(r.x * stepX, r.y * stepY),
-                size = Size(r.w * stepX, stepY)
+                topLeft = Offset(edgeX(r.x), edgeY(r.y)),
+                size = Size(edgeX(r.x + r.w) - edgeX(r.x), edgeY(r.y + 1) - edgeY(r.y))
             )
         }
     }

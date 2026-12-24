@@ -224,11 +224,11 @@ class FirestoreBackend(
             throw e
         } catch (e: Exception) {
             println("Spheres sign-in request failed: ${e::class.simpleName}: ${e.message}")
-            throw Exception("Couldn't reach the sign-in service (${e::class.simpleName}). Check your connection and try again.")
+            throw Exception("Couldn't sign you in. Check your internet and try again.")
         }
     }
 
-    private class SignInRejectedException(val code: String) : Exception("Sign-in was rejected ($code)")
+    private class SignInRejectedException(val code: String) : Exception("Sign-in didn't work. Please try again.")
 
     /** Only the leading code: the rest of Firebase's message can quote the credential. */
     private fun firebaseErrorCode(body: String): String? = try {
@@ -273,7 +273,7 @@ class FirestoreBackend(
             header("Authorization", "Bearer $idToken")
         }
         if (!response.status.isSuccess()) {
-            throw Exception("Could not delete account (${response.status.value})")
+            throw Exception("Couldn't delete your account. Please try again.")
         }
     }
 
@@ -449,12 +449,12 @@ class FirestoreBackend(
                 response.status.isSuccess() -> BillingClaimResult.Claimed
                 else -> {
                     val err = (bodyJson?.get("error") as? JsonPrimitive)?.content
-                        ?: "Could not verify purchase (${response.status.value})"
+                        ?: "Couldn't confirm your purchase. Please try again."
                     BillingClaimResult.Error(err)
                 }
             }
         } catch (e: Exception) {
-            BillingClaimResult.Error(e.message ?: "Network error while verifying purchase")
+            BillingClaimResult.Error(e.message ?: "Couldn't confirm your purchase. Check your internet and try again.")
         }
     }
 

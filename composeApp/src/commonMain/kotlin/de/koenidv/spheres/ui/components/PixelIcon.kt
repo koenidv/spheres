@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import kotlin.math.round
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
@@ -83,17 +84,17 @@ private val GRIDS: Map<IconName, List<String>> = mapOf(
         "............"
     ),
     IconName.PARTY to listOf(
-        "............",
-        ".....##.....",
-        "....#..#....",
-        "....#..#....",
-        "...#.##.#...",
-        "...#....#...",
-        "..#..##..#..",
-        "..#......#..",
-        ".#...##...#.",
-        ".#........#.",
-        "############",
+        "......#.....",
+        ".........#..",
+        "...#..#.....",
+        ".......#..#.",
+        "...#..#.....",
+        "...##....#..",
+        "..#..#..#.#.",
+        "..#...#.....",
+        ".#.....#..#.",
+        ".#..###.....",
+        "####........",
         "............"
     ),
     IconName.PLUS to listOf(
@@ -336,16 +337,16 @@ private val GRIDS: Map<IconName, List<String>> = mapOf(
     ),
     IconName.EDIT to listOf(
         "............",
-        "........##..",
-        ".......#..#.",
-        "......#..#..",
-        ".....#..#...",
-        "....#..#....",
-        "...#..#.....",
-        "..#.##......",
+        ".........##.",
+        "........###.",
+        ".........#..",
+        "......##....",
+        ".....###....",
+        "....###.....",
+        "...###......",
+        "..###.......",
         ".#.#........",
         ".##.........",
-        ".#..........",
         "............"
     ),
     IconName.CLOCK to listOf(
@@ -589,13 +590,13 @@ fun PixelIcon(
 ) {
     val runs = remember(name) { ICON_RUNS[name] ?: emptyList() }
     Canvas(modifier = modifier.size(size)) {
-        val stepX = this.size.width / 12f
-        val stepY = this.size.height / 12f
+        fun edgeX(i: Int) = round(i * this.size.width / 12f)
+        fun edgeY(i: Int) = round(i * this.size.height / 12f)
         for (r in runs) {
             drawRect(
                 color = tint,
-                topLeft = Offset(r.x * stepX, r.y * stepY),
-                size = Size(r.w * stepX, stepY)
+                topLeft = Offset(edgeX(r.x), edgeY(r.y)),
+                size = Size(edgeX(r.x + r.w) - edgeX(r.x), edgeY(r.y + 1) - edgeY(r.y))
             )
         }
     }

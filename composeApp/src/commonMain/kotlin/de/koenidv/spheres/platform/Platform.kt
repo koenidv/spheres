@@ -76,7 +76,19 @@ expect object PlatformBilling {
 /** True in the browser, where plain single-key shortcuts replace the ⌘ combinations. */
 expect val isWebPlatform: Boolean
 
-expect fun haptic(durationMs: Int = 8)
+/** Feedback the system plays in its own way, and only if the user has touch feedback turned on. */
+enum class Haptic {
+    /** Another option was picked. */
+    SELECT,
+
+    /** A drag went far enough to do something when let go. */
+    THRESHOLD,
+
+    /** Something was saved. */
+    SUCCESS,
+}
+
+expect fun haptic(kind: Haptic = Haptic.SELECT)
 expect fun currentTimeMillis(): Long
 expect fun randomUuid(): String
 expect fun sha256Hex(input: String): String

@@ -180,7 +180,9 @@ fun SignInScreen(modifier: Modifier = Modifier) {
             } catch (e: Exception) {
                 val msg = e.message
                 if (msg != null && !msg.contains("cancel", ignoreCase = true)) {
-                    error = msg
+                    println("Spheres sign-in failed: $msg")
+                    // The details only help in the log
+                    error = if (msg.contains("not available")) msg else "Couldn't sign you in. Check your internet and try again."
                 }
             } finally {
                 busyProvider = null

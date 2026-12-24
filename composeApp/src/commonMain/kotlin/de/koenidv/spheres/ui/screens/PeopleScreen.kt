@@ -184,7 +184,7 @@ fun PeopleScreen(
 
     val intervalLabel = when (intervalFilter) {
         null -> "Interval"
-        -1 -> "No interval"
+        -1 -> "No rhythm"
         else -> INTERVALS.firstOrNull { it.days == intervalFilter }?.label ?: "Interval"
     }
     val intervalColor = intervalFilter?.takeIf { it != -1 }?.let { days ->
@@ -359,9 +359,9 @@ fun PeopleScreen(
                         icon = IconName.USERS,
                         title = if (people.isEmpty()) "No people yet" else "No matches",
                         text = if (people.isEmpty()) {
-                            "Add people to keep track of your connections."
+                            "Add the first person you want to stay close to."
                         } else {
-                            "Try another filter or search term."
+                            "Try another name or filter."
                         }
                     )
                 }
@@ -385,7 +385,7 @@ fun PeopleScreen(
                             }
                             parts.add("$status · ${info.label}")
                         } else {
-                            parts.add("Not tracked")
+                            parts.add("No rhythm yet")
                         }
                         if (sphereNames.isNotEmpty()) {
                             parts.add(sphereNames.joinToString(", "))
@@ -394,7 +394,7 @@ fun PeopleScreen(
                             parts.add("${p.eventIds.size} ${if (p.eventIds.size == 1) "event" else "events"}")
                         }
                         if (!hasAnySphere(p, events) && p.eventIds.isEmpty() && p.intervalDays == null) {
-                            "No sphere, event, or interval"
+                            "Brand new here"
                         } else {
                             parts.joinToString(" · ")
                         }
@@ -470,8 +470,8 @@ fun PeopleScreen(
                 PopupMenuOption(e.id, e.name, color = parseHexColor(e.color), selected = eventFilter == e.id)
             }
             FilterKind.INTERVAL -> listOf(
-                PopupMenuOption(null, "All intervals", selected = intervalFilter == null),
-                PopupMenuOption("-1", "No interval", selected = intervalFilter == -1),
+                PopupMenuOption(null, "Any rhythm", selected = intervalFilter == null),
+                PopupMenuOption("-1", "No rhythm", selected = intervalFilter == -1),
             ) + INTERVALS.map { spec ->
                 PopupMenuOption(
                     spec.days.toString(),
@@ -481,7 +481,7 @@ fun PeopleScreen(
                 )
             }
             FilterKind.SCORE -> listOf(
-                PopupMenuOption(null, "All scores", selected = scoreFilter == null),
+                PopupMenuOption(null, "Any score", selected = scoreFilter == null),
                 PopupMenuOption("high", "Strong", color = healthColor(80), selected = scoreFilter == "high"),
                 PopupMenuOption("medium", "Fading", color = healthColor(45), selected = scoreFilter == "medium"),
                 PopupMenuOption("low", "Low", color = healthColor(10), selected = scoreFilter == "low"),

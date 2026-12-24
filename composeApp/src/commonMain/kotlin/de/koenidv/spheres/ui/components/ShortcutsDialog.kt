@@ -39,7 +39,7 @@ private fun shortcutGroups(web: Boolean): List<ShortcutGroup> {
     return if (web) listOf(
         ShortcutGroup("Create", listOf(
             ShortcutRow(listOf("N"), "New connection"),
-            ShortcutRow(listOf("L"), "Log an interaction"),
+            ShortcutRow(listOf("L"), "Log interaction"),
         )),
         ShortcutGroup("Go to", listOf(
             ShortcutRow(listOf("G", "R"), "Radar"),
@@ -52,12 +52,12 @@ private fun shortcutGroups(web: Boolean): List<ShortcutGroup> {
         ShortcutGroup("Navigate", listOf(
             ShortcutRow(listOf("↑", "↓"), "Move through the list"),
             ShortcutRow(listOf("Esc"), "Close, or go back"),
-            ShortcutRow(listOf("?"), "Show this overview"),
+            ShortcutRow(listOf("?"), "Show this list"),
         )),
     ) else listOf(
         ShortcutGroup("Create", listOf(
             ShortcutRow(listOf(mod, "N"), "New connection"),
-            ShortcutRow(listOf(mod, "L"), "Log an interaction"),
+            ShortcutRow(listOf(mod, "L"), "Log interaction"),
         )),
         ShortcutGroup("Go to", listOf(
             ShortcutRow(listOf(mod, "1"), "Radar"),

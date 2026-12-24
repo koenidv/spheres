@@ -87,7 +87,7 @@ fun UnlockSheet(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SpherePill(
-                label = "ALREADY LINKED",
+                label = "FOUND IT",
                 color = tintColor(Amber, 35)
             )
 
@@ -115,7 +115,7 @@ fun UnlockSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Linked to another account",
+                            text = "Unlimited is in another account",
                             style = TextStyle(
                                 fontFamily = PixelFontFamily(),
                                 fontWeight = FontWeight.SemiBold,
@@ -125,7 +125,7 @@ fun UnlockSheet(
                             )
                         )
                         Text(
-                            text = "This Spheres Unlimited purchase is currently linked to another Spheres account. You can sign out and log in with that account instead, or move Unlimited to this account (your other account will return to the free tier).",
+                            text = "You bought Unlimited with a different Spheres account. Switch to that one, or move Unlimited here. Your other account goes back to the free version then.",
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontSize = 14.sp,
@@ -152,7 +152,7 @@ fun UnlockSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             PixelButton(
-                text = "Sign out & switch account",
+                text = "Switch account",
                 icon = IconName.LOGOUT,
                 variant = ButtonVariant.SECONDARY,
                 size = ButtonSize.MD,
@@ -192,7 +192,7 @@ fun UnlockSheet(
             PaywallReason.SpheresLimit ->
                 Pair("${spheres.size} / $FREE_SPHERES_LIMIT SPHERES", MonthlyPurple)
             is PaywallReason.EventGraceEnded ->
-                Pair("EVENT FLOW COMPLETE", Amber)
+                Pair("WHAT A PARTY", Amber)
             PaywallReason.Assistant ->
                 Pair("AI ASSISTANT", MonthlyPurple)
             PaywallReason.Settings ->
@@ -210,15 +210,15 @@ fun UnlockSheet(
 
     val bodyText = when (val reason = sheet.reason) {
         PaywallReason.ConnectionsLimit ->
-            "You're keeping ${people.size} people close. Unlock Spheres Unlimited once to make room for everyone who matters."
+            "You're keeping ${people.size} people close. Make room for everyone who matters!"
         PaywallReason.SpheresLimit ->
-            "You've filled all $FREE_SPHERES_LIMIT free spheres. Unlock unlimited spheres once to organize every circle of your life."
+            "Your $FREE_SPHERES_LIMIT free spheres are full. Make room for every part of your life!"
         is PaywallReason.EventGraceEnded ->
-            "The 24-hour flow window for ${reason.eventName ?: "this event"} has wrapped up. Unlock Unlimited once to keep adding everyone you meet."
+            "The party bonus for ${reason.eventName ?: "this event"} is over. Get Unlimited and keep adding everyone you meet."
         PaywallReason.Assistant ->
-            "Unlock Spheres Unlimited once to connect Claude, OpenClaw and other AI assistants that look things up and log check-ins for you."
+            "Connect Claude, OpenClaw and others. They look things up and log interactions for you."
         PaywallReason.Settings ->
-            "One tiny purchase. No subscriptions, no recurring fees — just unlimited space for the people in your life."
+            "One tiny purchase, room for all the people in your life."
     }
 
     Column(
@@ -280,26 +280,26 @@ fun UnlockSheet(
                 PerkRow(
                     icon = IconName.USERS,
                     tint = WeeklyPink,
-                    title = "Unlimited connections",
-                    subtitle = "No 25-person cap — keep track of every friend, family member & acquaintance"
+                    title = "Room for everyone",
+                    subtitle = "Every friend, cousin and climbing buddy fits in"
                 )
                 PerkRow(
                     icon = IconName.RADAR,
                     tint = MonthlyPurple,
-                    title = "Unlimited spheres & events",
-                    subtitle = "Create as many circles, cities, clubs, and gatherings as life brings"
+                    title = "All your spheres and events",
+                    subtitle = "As many groups and parties as life brings"
                 )
                 PerkRow(
                     icon = IconName.CHAT,
                     tint = Amber,
                     title = "Connect your AI assistant",
-                    subtitle = "Let Claude, OpenClaw and others look things up and log check-ins"
+                    subtitle = "Claude, OpenClaw and others can help out"
                 )
                 PerkRow(
                     icon = IconName.HEART,
                     tint = parseHexColor("#3fbf9f"),
-                    title = "One-time purchase · Yours forever",
-                    subtitle = "Pay $price once — no subscription, synced across all your devices"
+                    title = "Yours forever",
+                    subtitle = "Pay $price once, use it on all your devices"
                 )
             }
         }
@@ -365,7 +365,7 @@ fun UnlockSheet(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Pay once ($price). No subscription. Restore anytime.",
+            text = "Pay $price once. No subscription.",
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontSize = 12.sp,

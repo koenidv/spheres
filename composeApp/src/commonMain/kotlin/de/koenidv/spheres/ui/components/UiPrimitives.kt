@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.theme.labelColors
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberUpdatedState
@@ -67,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.koenidv.spheres.domain.Quality
 import de.koenidv.spheres.domain.formatDay
 import kotlinx.datetime.Instant
 import kotlinx.datetime.toLocalDateTime
@@ -922,7 +922,10 @@ fun <T> Segmented(
                     modifier = Modifier
                         .weight(if (equal) 1f else labels[i] * scale + pad)
                         .heightIn(min = 36.dp)
-                        .pixelClickable(PxClipShape, if (on) Color(0xFFE2E2E2) else FieldBg) { onChange(opt.value) },
+                        .pixelClickable(PxClipShape, if (on) Color(0xFFE2E2E2) else FieldBg) {
+                            if (!on) haptic()
+                            onChange(opt.value)
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     if (on) {
@@ -941,66 +944,6 @@ fun <T> Segmented(
                         modifier = Modifier.padding(vertical = 6.dp)
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun QualityPicker(
-    value: Quality?,
-    onChange: (Quality?) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val qualities = Quality.entries
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        qualities.forEach { q ->
-            val on = value == q
-            val interactionSource = remember { MutableInteractionSource() }
-            val isPressed by interactionSource.collectIsPressedAsState()
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = { onChange(if (on) null else q) }
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                PixelShell(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp),
-                    fill = if (on) Ink else FieldBg,
-                    shadow = if (on) Color(0xFF8A8A8A) else Color(0xFFD9D9D9),
-                    lift = 4.dp,
-                    isPressed = isPressed
-                ) {
-                    Text(
-                        text = q.symbol,
-                        style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 20.sp,
-                            color = if (on) Color.White else Ink.copy(alpha = 0.7f)
-                        )
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = q.label,
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp,
-                        color = if (on) Ink else Muted
-                    )
-                )
             }
         }
     }

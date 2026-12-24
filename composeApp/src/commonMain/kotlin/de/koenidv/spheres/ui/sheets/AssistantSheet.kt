@@ -69,13 +69,13 @@ internal enum class AssistantTarget(val label: String, val action: String, val h
     OPENCLAW(
         "OpenClaw",
         "Copy OpenClaw setup",
-        "Paste it into the terminal where OpenClaw runs, then restart its gateway."
+        "Paste it into the terminal where OpenClaw runs, then restart OpenClaw."
     ),
     CLAUDE(
         "Claude",
         "Open Claude connectors",
-        "Add a custom connector there with the server address below. As sign-in method, pick API key, " +
-            "sent as Authorization: Bearer, and paste the access token."
+        "Add a custom connector with the address below. Choose API key to sign in, " +
+            "sent as Authorization: Bearer, and paste your key."
     ),
     CLAUDE_CODE(
         "Claude Code",
@@ -150,7 +150,7 @@ fun AssistantSheetContent(
     ) {
         when {
             access == null -> {
-                BodyText(if (busy) "Checking the connection…" else "Couldn't check the connection.")
+                BodyText(if (busy) "Just a second…" else "Couldn't reach your assistant settings. Are you online?")
                 if (!busy) {
                     PixelButton(text = "Try again", variant = ButtonVariant.SECONDARY, fullWidth = true, onClick = onRetry)
                 }
@@ -160,13 +160,13 @@ fun AssistantSheetContent(
                 val replace = pending == PendingChange.REPLACE
                 BodyText(
                     if (replace) {
-                        "Your assistant is disconnected until you set it up again with the new token."
+                        "Your old key stops working. Set up your assistant again with the new one."
                     } else {
-                        "Your assistant is disconnected right away. Everything it added stays."
+                        "Your assistant can't get in anymore. Everything it added stays."
                     }
                 )
                 PixelButton(
-                    text = if (replace) "Create new token" else "Turn off access",
+                    text = if (replace) "Get a new key" else "Disconnect",
                     variant = if (replace) ButtonVariant.PRIMARY else ButtonVariant.DANGER,
                     fullWidth = true,
                     onClick = {
@@ -185,15 +185,15 @@ fun AssistantSheetContent(
             !unlocked -> {
                 BodyText(
                     if (access.connected) {
-                        "Your assistant is paused. Connecting one is part of Spheres Unlimited."
+                        "Your assistant is taking a break. It comes with Unlimited."
                     } else {
-                        "Connecting an assistant is part of Spheres Unlimited."
+                        "Connecting an assistant comes with Unlimited."
                     }
                 )
-                PixelButton(text = "See Spheres Unlimited", icon = IconName.SPARKLE, fullWidth = true, onClick = onUnlock)
+                PixelButton(text = "See Unlimited", icon = IconName.SPARKLE, fullWidth = true, onClick = onUnlock)
                 if (access.connected) {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextAction("Turn off access", DangerText, enabled = !busy) { pending = PendingChange.TURN_OFF }
+                        TextAction("Disconnect", DangerText, enabled = !busy) { pending = PendingChange.TURN_OFF }
                     }
                 }
             }
@@ -206,16 +206,16 @@ fun AssistantSheetContent(
                     ConnectionDetails(token)
                 } else {
                     BodyText(
-                        "The access token isn't saved on this device. To see it here, create a new one. " +
-                            "That replaces the current token."
+                        "Your key isn't saved on this phone. Get a new one to see it here. " +
+                            "The old one stops working then."
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    TextAction("New token", Ink, enabled = !busy) { pending = PendingChange.REPLACE }
-                    TextAction("Turn off access", DangerText, enabled = !busy) { pending = PendingChange.TURN_OFF }
+                    TextAction("New key", Ink, enabled = !busy) { pending = PendingChange.REPLACE }
+                    TextAction("Disconnect", DangerText, enabled = !busy) { pending = PendingChange.TURN_OFF }
                 }
             }
         }
@@ -226,9 +226,9 @@ fun AssistantSheetContent(
 private fun Introduction(busy: Boolean, onCreate: () -> Unit) {
     PixelPanel(color = MonthlyPurple, raised = true) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            InfoRow(IconName.SEARCH, MonthlyPurple, "Reads everything", "People, notes, birthdays, places and history")
-            InfoRow(IconName.EDIT, WeeklyPink, "Adds and changes", "Logs check-ins and edits people, spheres and events")
-            InfoRow(IconName.CHAT, Amber, "Shares with its AI provider", "Whatever your assistant reads is sent to the AI it uses")
+            InfoRow(IconName.SEARCH, MonthlyPurple, "Can read everything", "People, notes, birthdays, places and history")
+            InfoRow(IconName.EDIT, WeeklyPink, "Can add and change", "Interactions, people, spheres and events")
+            InfoRow(IconName.CHAT, Amber, "Shares it with its AI", "What your assistant reads goes to the company behind it")
         }
     }
     PixelButton(
@@ -345,12 +345,12 @@ private fun ConnectionDetails(token: String) {
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CopyField(label = "Server address", value = MCP_SERVER_URL)
+        CopyField(label = "Address", value = MCP_SERVER_URL)
         CopyField(
-            label = "Access token",
+            label = "Secret key",
             value = token,
             shown = "${token.take(4)}••••••••${token.takeLast(4)}",
-            hint = "Works like a password. Only share it with your assistant."
+            hint = "Like a password. Only give it to your assistant."
         )
     }
 }

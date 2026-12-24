@@ -94,7 +94,7 @@ import de.koenidv.spheres.ui.theme.tintColor
 private data class MemberRowData(val person: Person, val priority: Double, val entries: List<Entry>?)
 
 private fun statusText(p: Person, entries: List<Entry>?): Pair<String, Color> {
-    val due = dueInfo(p, entries) ?: return Pair("Not tracked", Muted)
+    val due = dueInfo(p, entries) ?: return Pair("No rhythm yet", Muted)
     return if (due.status == DueStatus.OVERDUE) {
         val n = -due.daysLeft
         Pair(if (n > 0) "$n ${if (n == 1) "day" else "days"} overdue" else "due today", DangerText)
@@ -323,7 +323,7 @@ fun SphereScreen(
                     EmptyState(
                         icon = IconName.USERS,
                         title = "No members yet",
-                        text = "Add existing connections or create a new one for this sphere."
+                        text = "Add people you know, or someone new."
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

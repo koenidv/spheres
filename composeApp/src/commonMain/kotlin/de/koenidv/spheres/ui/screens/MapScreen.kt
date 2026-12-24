@@ -229,10 +229,10 @@ fun MapScreen(
 
     val subtitle = when {
         people.isEmpty() -> "Add people to see where they live."
-        located.isEmpty() -> "Add a location to a profile to put someone on the map."
+        located.isEmpty() -> "Tell us where someone lives to put them on the map."
         else -> {
             val base = "${located.size} ${if (located.size == 1) "person" else "people"} on the map"
-            if (missingCount > 0) "$base · $missingCount without a location" else base
+            if (missingCount > 0) "$base, $missingCount still missing" else base
         }
     }
 
@@ -374,7 +374,7 @@ fun MapScreen(
                                         centerOnNextLocation = true
                                         SpheresStore.setShowUserLocation(true, refreshImmediately = true)
                                     } else {
-                                        SpheresStore.showToast("Location permission was not allowed")
+                                        SpheresStore.showToast("No problem, your location stays private")
                                     }
                                 }
                             } else {
@@ -619,7 +619,7 @@ private fun UserLocationOverlay(
                         style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
                     )
                     Text(
-                        text = "Updated when you open the map",
+                        text = "Fresh every time you open the map",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, color = Muted)

@@ -14,7 +14,7 @@
 		<false/>
 	</dict>
 	<key>NSContactsUsageDescription</key>
-	<string>Spheres uses your contacts so you can quickly add connections.</string>
+	<string>Spheres uses your contacts so you can quickly add your people.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Spheres can show your current location on the map.</string>
 	<key>CFBundleURLTypes</key>

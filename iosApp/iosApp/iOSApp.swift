@@ -63,7 +63,7 @@ struct iOSApp: App {
                 Button("Map") { AppShortcuts.shared.fire(id: "map") }
                     .keyboardShortcut("4")
                 Divider()
-                Button("Search Connections") { AppShortcuts.shared.fire(id: "search") }
+                Button("Search People") { AppShortcuts.shared.fire(id: "search") }
                     .keyboardShortcut("f")
                 Button("Settings") { AppShortcuts.shared.fire(id: "settings") }
                     .keyboardShortcut(",")

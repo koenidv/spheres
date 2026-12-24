@@ -73,13 +73,13 @@ fun computeSchedule(
                 id = "catchup:$day",
                 day = day,
                 title = "Time to catch up with ${firstName(due[0].name)}",
-                body = "Send a message, call, or plan a meetup.",
+                body = "A quick message or call will make their day.",
                 personId = due[0].id,
             )
             else -> add(
                 id = "catchup:$day",
                 day = day,
-                title = "${due.size} people to catch up with",
+                title = "${due.size} people would love to hear from you",
                 body = joinNames(due.map { firstName(it.name) }),
             )
         }
@@ -88,7 +88,7 @@ fun computeSchedule(
     for (p in people) {
         val name = firstName(p.name)
         followUpDays[p.id]?.let { day ->
-            add("followup:${p.id}:$day", day, "Follow up with $name", "You asked to be reminded.", p.id)
+            add("followup:${p.id}:$day", day, "Remember $name?", "You wanted to get back to them today.", p.id)
         }
         if (p.birthday != null) {
             val birthday = nextBirthday(p.birthday, now)
@@ -97,7 +97,7 @@ fun computeSchedule(
                 id = "bday:${p.id}:${day.year}",
                 day = day,
                 title = "${name}'s birthday is today",
-                body = if (birthday.turns != null) "Turning ${birthday.turns}. Send your wishes." else "Send your wishes.",
+                body = if (birthday.turns != null) "They turn ${birthday.turns}! Time to send some love." else "Time to send some love.",
             )
             val gifts = p.gifts.filter { !it.done }
             if (gifts.isNotEmpty()) {
@@ -105,7 +105,7 @@ fun computeSchedule(
                     id = "gift:${p.id}:${day.year}",
                     day = day.minus(7, DateTimeUnit.DAY),
                     title = "${name}'s birthday is in a week",
-                    body = "Gift ideas: ${gifts.joinToString(", ") { it.text }}",
+                    body = "Your gift ideas: ${gifts.joinToString(", ") { it.text }}",
                 )
             }
         }

@@ -72,6 +72,7 @@ import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.parseQuickAdd
 import de.koenidv.spheres.domain.wasEventCreatedBeforeLimit
 import de.koenidv.spheres.platform.currentTimeMillis
+import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.EmptyState
@@ -352,7 +353,7 @@ fun EventScreen(
                                 } else if (quickAddInput.isNotBlank()) {
                                     val added = SpheresStore.quickAddToEvent(event.id, quickAddInput)
                                     if (added != null) {
-                                        haptic()
+                                        haptic(Haptic.SUCCESS)
                                         quickAddInput = ""
                                     }
                                 }
@@ -365,7 +366,7 @@ fun EventScreen(
                             if (quickAddInput.isEmpty()) {
                                 Text(
                                     text = if (isHardLimit) {
-                                        "Unlock Unlimited to add more people…"
+                                        "Get Unlimited to add more people"
                                     } else {
                                         "Name, note… e.g. Anna, works at Spotify"
                                     },
@@ -398,7 +399,7 @@ fun EventScreen(
                                 } else {
                                     val added = SpheresStore.quickAddToEvent(event.id, quickAddInput)
                                     if (added != null) {
-                                        haptic()
+                                        haptic(Haptic.SUCCESS)
                                         quickAddInput = ""
                                     }
                                 }
@@ -449,9 +450,9 @@ fun EventScreen(
                     } else {
                         Text(
                             text = if (isHardLimit) {
-                                "Free limit of $FREE_CONNECTIONS_LIMIT connections reached."
+                                "All $FREE_CONNECTIONS_LIMIT free spots are taken."
                             } else {
-                                "Press enter to add. Separate a note with a comma."
+                                "Tip: add a note after a comma."
                             },
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
@@ -497,7 +498,7 @@ fun EventScreen(
                                 ) {
                                     PixelIcon(name = IconName.CLOCK, size = 16.dp, tint = Ink)
                                     Text(
-                                        text = "EVENT FLOW PROTECTED · $remainingLabel",
+                                        text = "KEEP GOING! · $remainingLabel",
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontWeight = FontWeight.SemiBold,
@@ -526,7 +527,7 @@ fun EventScreen(
                                     }
                                 }
                                 Text(
-                                    text = "You've passed $FREE_CONNECTIONS_LIMIT connections — keep adding people freely for ${remainingLabel.removeSuffix(" left")} without interrupting your event.",
+                                    text = "Your $FREE_CONNECTIONS_LIMIT free spots are full, but it's party time! Keep adding people for ${remainingLabel.removeSuffix(" left")}.",
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 13.sp,
@@ -561,9 +562,9 @@ fun EventScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (createdBeforeLimit) {
-                                            "24-hour event flow ended"
+                                            "The party bonus is over"
                                         } else {
-                                            "Free limit reached (${people.size}/$FREE_CONNECTIONS_LIMIT)"
+                                            "Your circle is full (${people.size}/$FREE_CONNECTIONS_LIMIT)"
                                         },
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
@@ -573,7 +574,7 @@ fun EventScreen(
                                         )
                                     )
                                     Text(
-                                        text = "Unlock Unlimited once (${state.unlimitedPrice}) to keep adding everyone you meet.",
+                                        text = "Get Unlimited once (${state.unlimitedPrice}) and add everyone you meet.",
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontSize = 13.sp,
@@ -610,7 +611,7 @@ fun EventScreen(
                 EmptyState(
                     icon = IconName.PARTY,
                     title = "Nobody yet",
-                    text = "Type a name above and hit enter. You can sort out who to keep in touch with later."
+                    text = "Type a name above to add the first person. You can sort them out later."
                 )
             } else {
                 Column(

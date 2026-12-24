@@ -121,10 +121,10 @@ private fun followUpText(ts: Long, now: Long = currentTimeMillis()): Pair<String
     val todayStart = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
     val n = floor((ts - todayStart).toDouble() / DAY).toInt()
     return when {
-        n < 0 -> Pair("Follow up · ${-n} ${if (-n == 1) "day" else "days"} overdue", DangerText)
-        n == 0 -> Pair("Follow up today", DangerText)
-        n == 1 -> Pair("Follow up tomorrow", null)
-        else -> Pair("Follow up in $n days", null)
+        n < 0 -> Pair("Get back to them · ${-n} ${if (-n == 1) "day" else "days"} overdue", DangerText)
+        n == 0 -> Pair("Get back to them today", DangerText)
+        n == 1 -> Pair("Get back to them tomorrow", null)
+        else -> Pair("Get back to them in $n days", null)
     }
 }
 
@@ -202,7 +202,7 @@ fun DueScreen(
 
     val waiting = overdue.size + soon.filter { it.due.status == DueStatus.SOON }.size
     val subtitle = if (waiting == 0) {
-        "Nobody is waiting on you right now."
+        "Nobody's waiting. Enjoy your day!"
     } else {
         "$waiting ${if (waiting == 1) "person would" else "people would"} love to hear from you."
     }
@@ -277,7 +277,7 @@ fun DueScreen(
                                     }
                                 }
                                 Text(
-                                    text = "${prompt.durationMinutes} min call · Link ${prompt.contactName} to a connection to log future calls automatically?",
+                                    text = "You talked for ${prompt.durationMinutes} minutes! Who is ${prompt.contactName}? Pick them once and future calls count by themselves.",
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 14.sp,
@@ -290,7 +290,7 @@ fun DueScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     PixelButton(
-                                        text = "Link connection",
+                                        text = "Pick person",
                                         variant = ButtonVariant.PRIMARY,
                                         size = ButtonSize.SM,
                                         onClick = {
@@ -370,9 +370,9 @@ fun DueScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = if (people.any { it.intervalDays != null }) {
-                                    "Everyone on your radar is in good company. Enjoy the quiet."
+                                    "Your people are happy. Go enjoy your day!"
                                 } else {
-                                    "Pick an interval for a connection and gentle nudges will show up here."
+                                    "Choose how often you want to see someone and we'll nudge you here."
                                 },
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
@@ -763,9 +763,9 @@ private fun SuggestionRow(
     val met = events.filter { person.eventIds.contains(it.id) }
 
     val reasonText = if (sg.reason == SuggestionReason.NEW) {
-        "Added ${relativeDays(person.createdAt)} · never contacted"
+        "Added ${relativeDays(person.createdAt)} · no interaction yet"
     } else {
-        "Last contact ${if (sg.last != null) relativeDays(sg.last) else "a while ago"}"
+        "Last interaction ${if (sg.last != null) relativeDays(sg.last) else "a while ago"}"
     }
 
     SwipeRow(

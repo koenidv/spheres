@@ -49,8 +49,8 @@ data class Fact(
 
 @Serializable
 enum class Quality(val value: String, val symbol: String, val label: String, val weight: Double) {
-    @SerialName("bad") BAD("bad", "-", "Bad", 0.5),
-    @SerialName("regular") REGULAR("regular", "+", "Regular", 1.0),
+    @SerialName("bad") BAD("bad", "-", "Rough", 0.5),
+    @SerialName("regular") REGULAR("regular", "+", "Okay", 1.0),
     @SerialName("good") GOOD("good", "++", "Good", 1.5),
     @SerialName("amazing") AMAZING("amazing", "+++", "Amazing", 2.0);
 

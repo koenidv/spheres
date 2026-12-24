@@ -86,7 +86,7 @@ private fun jsGoogleSignIn(clientId: String, onToken: (String) -> Unit, onError:
 
 actual val isWebPlatform: Boolean = true
 
-actual fun haptic(durationMs: Int) {}
+actual fun haptic(kind: Haptic) {}
 actual fun currentTimeMillis(): Long = jsNow().toLong()
 actual fun randomUuid(): String = jsUuid()
 

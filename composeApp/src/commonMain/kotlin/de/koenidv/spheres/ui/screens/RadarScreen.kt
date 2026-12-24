@@ -120,7 +120,7 @@ fun RadarScreen(
     }
 
     val subtitle = if (tracked.isEmpty()) {
-        "Your radar is empty for now. Tap a + to add the first connection you want to stay in touch with."
+        "It's quiet here! Tap a + to add someone you want to stay close to."
     } else {
         val countText = "You're staying in touch with ${tracked.size} ${if (tracked.size == 1) "person" else "people"}!"
         if (fact != null) {

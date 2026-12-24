@@ -65,7 +65,7 @@ const val UNTRACKED_COLOR = "#8a8a8a"
 data class IntervalInfo(val days: Int?, val label: String, val color: String)
 
 fun intervalInfo(days: Int?): IntervalInfo {
-    if (days == null) return IntervalInfo(null, "Not tracked", UNTRACKED_COLOR)
+    if (days == null) return IntervalInfo(null, "No rhythm yet", UNTRACKED_COLOR)
     val hit = INTERVALS.firstOrNull { it.days == days }
     if (hit != null) return IntervalInfo(hit.days, hit.label, hit.color)
     return IntervalInfo(days, "Every $days days", UNTRACKED_COLOR)

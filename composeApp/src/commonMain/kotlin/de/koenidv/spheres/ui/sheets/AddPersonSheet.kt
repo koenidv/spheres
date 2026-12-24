@@ -57,7 +57,6 @@ import de.koenidv.spheres.domain.epochMillisToBirthday
 import de.koenidv.spheres.domain.formatBirthday
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.platform.PickedContact
-import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.platform.rememberContactPickerLauncher
 import de.koenidv.spheres.ui.components.AvatarRender
 import de.koenidv.spheres.ui.components.rememberDatePicker
@@ -391,7 +390,7 @@ fun AddPersonSheet(
                 }
                 if (skipped > 0) {
                     Text(
-                        text = "$skipped already ${if (skipped == 1) "is a connection" else "are connections"} and ${if (skipped == 1) "was" else "were"} skipped.",
+                        text = "$skipped already here, so we skipped ${if (skipped == 1) "them" else "those"}.",
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 13.sp,
@@ -405,7 +404,7 @@ fun AddPersonSheet(
                     Spacer(modifier = Modifier.height(10.dp))
                     PixelPanel(color = Amber) {
                         Text(
-                            text = "Adding ${currentBatch.size} puts you $over over the $FREE_CONNECTIONS_LIMIT free connections limit. Tap any chip above to trim the list, or unlock Unlimited.",
+                            text = "That's $over more than your $FREE_CONNECTIONS_LIMIT free spots. Tap someone above to leave them out, or get Unlimited.",
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontSize = 13.sp,
@@ -428,7 +427,6 @@ fun AddPersonSheet(
                             .background(Color.White)
                             .border(2.dp, accentColor)
                             .clickable {
-                                haptic()
                                 subView = AddPersonSubView.AVATAR
                             }
                             .padding(4.dp)
@@ -449,7 +447,6 @@ fun AddPersonSheet(
                             .background(Color.White)
                             .border(1.5.dp, accentColor)
                             .clickable {
-                                haptic()
                                 subView = AddPersonSubView.AVATAR
                             },
                         contentAlignment = Alignment.Center
@@ -505,7 +502,6 @@ fun AddPersonSheet(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .pixelClickable(PxClipShape, FieldBg) {
-                            haptic()
                             subView = AddPersonSubView.LOCATION
                         }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -674,7 +670,7 @@ fun AddPersonSheet(
         Spacer(modifier = Modifier.height(4.dp))
         PixelButton(
             text = when {
-                batchExceedsLimit -> "Unlock Unlimited · ${state.unlimitedPrice}"
+                batchExceedsLimit -> "Get Unlimited · ${state.unlimitedPrice}"
                 currentBatch != null -> "Add ${currentBatch.size} ${if (currentBatch.size == 1) "connection" else "connections"}"
                 else -> "Add connection"
             },

@@ -192,7 +192,7 @@ fun arcRuns(layout: RadarLayout): List<ArcRun> {
  * Fills a band from its arc at [top] down to [bottom] (in px) and draws the arc's line. Plain rectangles,
  * because one stepped path over the whole page is slow to fill.
  */
-private fun DrawScope.drawBand(runs: List<ArcRun>, top: Float, bottom: Float, fill: Color, line: Color) {
+internal fun DrawScope.drawBand(runs: List<ArcRun>, top: Float, bottom: Float, fill: Color, line: Color) {
     if (runs.isEmpty()) return
     val stroke = 1.dp.toPx()
     val flat = round(top + runs.maxOf { it.y } * density)

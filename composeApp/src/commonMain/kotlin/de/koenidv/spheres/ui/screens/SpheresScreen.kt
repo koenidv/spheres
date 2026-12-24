@@ -113,7 +113,7 @@ fun SpheresScreen(
         ) {
             ScreenHeader(
                 title = "Spheres",
-                subtitle = "Groups and events — your people, in context."
+                subtitle = "Your groups, parties and people."
             )
 
             Box(
@@ -304,7 +304,7 @@ fun SpheresScreen(
                 if (sortedSpheres.isEmpty()) {
                     PixelPanel {
                         Text(
-                            text = "Spheres like Family or Climbing help you see your people in context.",
+                            text = "Family, climbing crew, old school friends. Make a sphere for each!",
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontSize = 15.sp,
@@ -368,7 +368,7 @@ fun SpheresScreen(
                 if (events.isEmpty()) {
                     PixelPanel {
                         Text(
-                            text = "No events yet. Your meetups and parties will collect here.",
+                            text = "No events yet. Your parties and meetups will show up here.",
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontSize = 15.sp,

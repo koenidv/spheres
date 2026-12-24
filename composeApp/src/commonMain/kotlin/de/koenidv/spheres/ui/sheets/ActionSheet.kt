@@ -110,7 +110,7 @@ fun ActionSheet(
                                 )
                             )
                             Text(
-                                text = "Log a catch-up",
+                                text = "You saw or heard someone",
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontSize = 13.sp,
@@ -165,7 +165,7 @@ fun ActionSheet(
         if (quick.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-                text = "QUICK LOG",
+                text = "JUST TALKED TO…",
                 style = TextStyle(
                     fontFamily = PixelFontFamily(),
                     fontSize = 18.sp,

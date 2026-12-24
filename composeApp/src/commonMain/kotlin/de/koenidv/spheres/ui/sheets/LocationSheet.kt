@@ -202,12 +202,12 @@ fun LocationEditor(
                 if (loading && results.isEmpty()) {
                     Hint("Searching…")
                 } else if (!loading && results.isEmpty() && q.length >= 2) {
-                    Hint("No matches. You can still save it as typed.")
+                    Hint("Can't find that. You can save it anyway.")
                 }
                 ResultRow(
                     icon = IconName.EDIT,
-                    title = "Use “$q” as typed",
-                    subtitle = "Saved as the city, shown on the map once it's found",
+                    title = "Save “$q” anyway",
+                    subtitle = "We'll put it on the map once we find it",
                     onClick = { onSavePlace(q, null, null, null, null) }
                 )
             }
@@ -253,7 +253,7 @@ fun LocationEditor(
             if (hasExistingLocation && !existingLocationLabel.isNullOrBlank()) {
                 Hint("“$existingLocationLabel” isn't on the map yet. Search to pin it down.")
             } else {
-                Hint("A city is enough. Add a street too if you want the pin to be exact.")
+                Hint("A city is plenty. Add a street if you like.")
             }
             if (hasExistingLocation) {
                 PixelButton(

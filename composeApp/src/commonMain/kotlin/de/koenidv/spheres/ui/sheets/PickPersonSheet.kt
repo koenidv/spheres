@@ -163,13 +163,13 @@ private fun PersonPickerList(
         PixelTextInput(
             value = q,
             onValueChange = { q = it },
-            placeholder = "Search connections",
+            placeholder = "Search your people",
             modifier = Modifier.autoFocus()
         )
 
         if (allowMultiSelect && selectedIds.isEmpty() && people.size > 1) {
             Text(
-                text = "Long press to select multiple",
+                text = "Saw a few people? Hold a name to pick more.",
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
                     fontSize = 12.sp,
@@ -251,7 +251,7 @@ private fun PersonPickerList(
                             fill = rowBg,
                             onLongClick = if (allowMultiSelect) {
                                 {
-                                    haptic()
+                                    // The long press itself already gives feedback
                                     togglePerson(person.id)
                                 }
                             } else null

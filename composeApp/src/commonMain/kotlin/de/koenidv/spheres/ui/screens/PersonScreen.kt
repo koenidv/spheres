@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.MoodFace
+import androidx.compose.ui.layout.layout
 import de.koenidv.spheres.ui.components.saveOnLeave
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
@@ -317,6 +319,12 @@ fun PersonScreen(
             ) {
                 Box(
                     modifier = Modifier
+                        // Reaches up between the buttons, and the rest moves up with it
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val up = 40.dp.roundToPx()
+                            layout(placeable.width, placeable.height - up) { placeable.place(0, -up) }
+                        }
                         .offset(y = (-48).dp)
                 ) {
                     Box(
@@ -332,14 +340,14 @@ fun PersonScreen(
                         PersonAvatar(
                             person = person,
                             colorHex = info.color,
-                            size = 96.dp
+                            size = 168.dp
                         )
                     }
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .offset(x = 6.dp, y = 6.dp)
-                            .size(22.dp)
+                            .size(32.dp)
                             .background(Color.White)
                             .border(1.5.dp, accentColor)
                             .clickable {
@@ -349,7 +357,7 @@ fun PersonScreen(
                     ) {
                         PixelIcon(
                             name = IconName.EDIT,
-                            size = 12.dp,
+                            size = 18.dp,
                             tint = accentColor
                         )
                     }
@@ -540,7 +548,7 @@ fun PersonScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Recent catch-ups: ",
+                                text = "Lately: ",
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontWeight = FontWeight.Medium,
@@ -548,8 +556,10 @@ fun PersonScreen(
                                     color = Muted
                                 )
                             )
+                            MoodFace(quality = rq.quality, size = 20.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${rq.quality.label} ${rq.quality.symbol}",
+                                text = rq.quality.label,
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontWeight = FontWeight.SemiBold,
@@ -588,7 +598,7 @@ fun PersonScreen(
                         )
                         if (due != null && due.status != DueStatus.OK) {
                             PixelButton(
-                                text = "Snooze 3 days",
+                                text = "Wait 3 days",
                                 icon = IconName.SNOOZE,
                                 variant = ButtonVariant.SECONDARY,
                                 size = ButtonSize.MD,
@@ -608,7 +618,7 @@ fun PersonScreen(
                 ) {
                     if (person.followUpAt != null) {
                         Text(
-                            text = "Follow-up reminder ${followUpIn(person.followUpAt!!)}",
+                            text = "We'll nudge you ${followUpIn(person.followUpAt!!)}",
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontWeight = FontWeight.Medium,
@@ -669,7 +679,7 @@ fun PersonScreen(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "${if (event != null) "You met ${firstName(person.name)} at ${event.name}. " else ""}How often would you like to reach out? ${firstName(person.name)} will appear on your radar.",
+                                text = "${if (event != null) "You met ${firstName(person.name)} at ${event.name}. " else ""}How often do you want to hear from each other? ${firstName(person.name)} will show up on your radar.",
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontSize = 15.sp,
@@ -728,7 +738,7 @@ fun PersonScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             PixelButton(
-                                text = "Linked: ${person.contactName ?: "Contact"}",
+                                text = "Contact: ${person.contactName ?: "Contact"}",
                                 icon = IconName.PHONE,
                                 variant = ButtonVariant.SECONDARY,
                                 size = ButtonSize.LG,
@@ -742,7 +752,7 @@ fun PersonScreen(
                         }
                     } else {
                         PixelButton(
-                            text = "Link contact",
+                            text = "Connect phone contact",
                             icon = IconName.PHONE,
                             variant = ButtonVariant.SECONDARY,
                             size = ButtonSize.LG,
@@ -813,7 +823,7 @@ fun PersonScreen(
             )
         } + PopupMenuOption(
             key = null,
-            label = "Not tracked",
+            label = "No rhythm",
             color = parseHexColor("#8a8a8a"),
             icon = IconName.MINUS,
             selected = person.intervalDays == null
@@ -991,7 +1001,7 @@ private fun OptInIntervalChips(selectedDays: Int?, onChange: (Int?) -> Unit) {
             )
         }
         Chip(
-            label = "Not tracked",
+            label = "No rhythm",
             selected = selectedDays == null,
             onClick = { onChange(null) }
         )
@@ -1396,7 +1406,7 @@ private fun TimelineCard(entries: List<Entry>) {
 
             if (entries.isEmpty()) {
                 Text(
-                    text = "Nothing logged yet. Interactions and notes will show up here.",
+                    text = "Your story starts here. Interactions and notes will show up below.",
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontSize = 15.sp,
@@ -1458,7 +1468,7 @@ private fun TimelineCard(entries: List<Entry>) {
                             Box(
                                 modifier = Modifier.clickable {
                                     SpheresStore.deleteEntry(e.id)
-                                    SpheresStore.showToast("Entry deleted") {
+                                    SpheresStore.showToast("Deleted") {
                                         SpheresStore.logEntry(
                                             personId = e.personId,
                                             kind = e.kind,

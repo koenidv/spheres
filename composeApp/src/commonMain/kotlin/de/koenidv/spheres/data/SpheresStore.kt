@@ -46,6 +46,7 @@ import de.koenidv.spheres.platform.RestoreOutcome
 import de.koenidv.spheres.platform.UnlinkedCallPrompt
 import de.koenidv.spheres.platform.UserLocation
 import de.koenidv.spheres.platform.currentTimeMillis
+import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.platform.randomUuid
 import de.koenidv.spheres.platform.signInWithAppleNative
@@ -444,7 +445,7 @@ object SpheresStore {
     fun createAssistantToken() = launchAssistantChange { uid, idToken ->
         val token = backend.createAssistantToken(idToken, systemTimeZone().id)
         if (token == null) {
-            showToast("Couldn't create an access token")
+            showToast("That didn't work. Try again?")
             return@launchAssistantChange
         }
         val access = backend.fetchAssistantAccess(idToken) ?: AssistantAccess(connected = true)
@@ -459,9 +460,9 @@ object SpheresStore {
         if (backend.revokeAssistantToken(idToken)) {
             PlatformStorage.putString(assistantTokenKey(uid), null)
             showAssistantAccess(uid, AssistantAccess(), null)
-            showToast("Assistant access turned off")
+            showToast("Your assistant is disconnected")
         } else {
-            showToast("Couldn't turn off access")
+            showToast("Couldn't disconnect. Try again?")
         }
     }
 
@@ -769,11 +770,11 @@ object SpheresStore {
                             purchaseToken = pending.purchaseToken
                         )
                         _state.update { it.copy(isPurchasing = false, sheet = pending.returnTo, pendingTransfer = null) }
-                        showToast("Spheres Unlimited moved to this account!")
+                        showToast("Unlimited now lives in this account!")
                     }
                     BillingClaimResult.OwnedByOther -> {
                         _state.update { it.copy(isPurchasing = false) }
-                        showToast("Could not transfer purchase right now")
+                        showToast("Couldn't move your purchase right now")
                     }
                     is BillingClaimResult.Error -> {
                         _state.update { it.copy(isPurchasing = false) }
@@ -782,7 +783,7 @@ object SpheresStore {
                 }
             } catch (e: Throwable) {
                 _state.update { it.copy(isPurchasing = false) }
-                showToast(e.message ?: "Could not transfer purchase")
+                showToast("Couldn't move your purchase. Try again?")
             }
         }
     }
@@ -796,7 +797,7 @@ object SpheresStore {
         if (state.value.isUnlimited) {
             val returnTo = (state.value.sheet as? SheetState.Paywall)?.returnTo
             _state.update { it.copy(sheet = returnTo) }
-            showToast("Spheres Unlimited is already active")
+            showToast("You already have Unlimited!")
             return
         }
         _state.update { it.copy(isPurchasing = true, pendingTransfer = null) }
@@ -808,7 +809,7 @@ object SpheresStore {
                             platform = outcome.platform,
                             productId = outcome.productId,
                             purchaseToken = outcome.purchaseToken,
-                            successMessage = "Spheres Unlimited unlocked — thank you!",
+                            successMessage = "You have Unlimited now. Thank you!",
                         )
                     }
                     is PurchaseOutcome.Cancelled -> {
@@ -821,7 +822,7 @@ object SpheresStore {
                 }
             } catch (e: Throwable) {
                 _state.update { it.copy(isPurchasing = false) }
-                showToast(e.message ?: "Purchase failed")
+                showToast("The purchase didn't go through. Try again?")
             }
         }
     }
@@ -837,7 +838,7 @@ object SpheresStore {
                             platform = storeRestore.platform,
                             productId = UNLIMITED_PRODUCT_ID,
                             purchaseToken = storeRestore.purchaseToken,
-                            successMessage = "Spheres Unlimited restored!",
+                            successMessage = "Welcome back! Unlimited is on again.",
                         )
                     }
                     RestoreOutcome.NotFound -> {
@@ -851,22 +852,23 @@ object SpheresStore {
                             )
                             val returnTo = (state.value.sheet as? SheetState.Paywall)?.returnTo
                             _state.update { it.copy(isPurchasing = false, sheet = returnTo) }
-                            showToast("Spheres Unlimited restored!")
+                            showToast("Welcome back! Unlimited is on again.")
                         } else {
                             _state.update { it.copy(isPurchasing = false) }
-                            showToast("No previous purchase found")
+                            showToast("No earlier purchase found")
                         }
                     }
                 }
             } catch (_: Throwable) {
                 _state.update { it.copy(isPurchasing = false) }
-                showToast("Could not restore purchases")
+                showToast("Couldn't look up your purchase. Try again?")
             }
         }
     }
 
     fun showToast(text: String, undo: (() -> Unit)? = null) {
-        haptic()
+        // What can be undone was just saved
+        if (undo != null) haptic(Haptic.SUCCESS)
         toastJob?.cancel()
         val id = ++toastCounter
         _state.update { it.copy(toast = ToastData(id, text, undo)) }
@@ -1327,7 +1329,7 @@ object SpheresStore {
             it.copy(snoozedUntil = until, followUpAt = followUp)
         }
         val first = firstName(person?.name ?: "them")
-        showToast("Snoozed $first for ${if (days == 1) "a day" else "$days days"}") {
+        showToast("$first can wait ${if (days == 1) "a day" else "$days days"}") {
             updatePerson(personId) { it.copy(snoozedUntil = prev, followUpAt = prevFollowUp) }
         }
     }
@@ -1336,7 +1338,7 @@ object SpheresStore {
         val person = state.value.people.firstOrNull { it.id == personId }
         updatePerson(personId) { it.copy(dismissedAt = currentTimeMillis()) }
         val first = firstName(person?.name ?: "them")
-        showToast("Dismissed $first") {
+        showToast("Okay, not $first") {
             updatePerson(personId) { it.copy(dismissedAt = null) }
         }
     }
@@ -1359,7 +1361,7 @@ object SpheresStore {
             1 -> "1 day"
             else -> "$days days"
         }
-        showToast("Reminder in $text") {
+        showToast("We'll nudge you in $text") {
             updatePerson(personId) { it.copy(followUpAt = prev) }
         }
     }
@@ -1429,11 +1431,11 @@ object SpheresStore {
             locationJob?.cancel()
             locationJob = null
             _state.update { it.copy(showUserLocation = false, userLocation = null, isLocatingUser = false) }
-            if (!enabled && !silent) showToast("Location hidden from map")
+            if (!enabled && !silent) showToast("You're off the map")
             return
         }
         _state.update { it.copy(showUserLocation = true) }
-        if (!silent) showToast("Location enabled on map")
+        if (!silent) showToast("You're on the map!")
         if (refreshImmediately) refreshUserLocation()
     }
 
@@ -1477,14 +1479,14 @@ object SpheresStore {
             }
             val logged = syncPhoneCalls()
             if (logged > 0) {
-                showToast("Phone integration enabled · logged $logged call${if (logged == 1) "" else "s"}")
+                showToast("Calls count now! Added $logged call${if (logged == 1) "" else "s"}")
             } else {
-                showToast("Phone integration enabled")
+                showToast("Calls count now!")
             }
         } else if (!enabled) {
             // Drop any call details detected on this device.
             PlatformStorage.putString("phone_integration_detected_calls", null)
-            showToast("Phone integration disabled")
+            showToast("Calls no longer count")
         }
     }
 
@@ -1667,6 +1669,6 @@ object SpheresStore {
     fun unlinkContact(personId: String) {
         setLocalContactId(personId, null)
         updatePerson(personId) { it.copy(contactName = null, contactPhoneHashes = emptyList()) }
-        showToast("Contact unlinked")
+        showToast("Contact disconnected")
     }
 }

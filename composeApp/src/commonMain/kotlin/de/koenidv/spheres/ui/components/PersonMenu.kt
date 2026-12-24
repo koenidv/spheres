@@ -233,7 +233,7 @@ fun PersonMenu(
 
                             MenuItem(
                                 icon = IconName.CHAT,
-                                label = "Log interaction…",
+                                label = "Log interaction",
                                 onClick = {
                                     onClose()
                                     onLogInteraction(currentTarget.id)
@@ -242,7 +242,7 @@ fun PersonMenu(
 
                             MenuItem(
                                 icon = IconName.NOTE,
-                                label = "Add note…",
+                                label = "Add a note",
                                 onClick = {
                                     onClose()
                                     onAddNote(currentTarget.id)
@@ -251,7 +251,7 @@ fun PersonMenu(
 
                             MenuItem(
                                 icon = IconName.SNOOZE,
-                                label = "Snooze 3 days",
+                                label = "Wait 3 days",
                                 onClick = {
                                     onClose()
                                     onSnooze(currentTarget.id, 3)

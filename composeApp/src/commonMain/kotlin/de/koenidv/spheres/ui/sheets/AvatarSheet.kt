@@ -166,7 +166,6 @@ fun AvatarEditor(
     var removePhoto by remember(stateKey) { mutableStateOf(false) }
 
     val launchPhotoPicker = rememberPhotoPickerLauncher { bytes ->
-        haptic()
         sourcePhotoBytes = bytes
         cropTargetBytes = bytes
         onErrorTextChange(null)
@@ -450,9 +449,9 @@ fun AvatarEditor(
             ) {
                 Text(
                     text = if (hasActivePhoto) {
-                        "Square-cropped and synced across your devices."
+                        "Looking good! It shows up on all your devices."
                     } else {
-                        "Pick a photo from your library to show instead of the pixel avatar."
+                        "Pick a photo to use instead of the pixel face."
                     },
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
@@ -465,7 +464,7 @@ fun AvatarEditor(
                     val src = sourcePhotoBytes
                     if (src != null) {
                         PixelButton(
-                            text = "Adjust crop",
+                            text = "Adjust photo",
                             icon = IconName.EDIT,
                             variant = ButtonVariant.SECONDARY,
                             size = ButtonSize.MD,
@@ -484,14 +483,13 @@ fun AvatarEditor(
                         onClick = launchPhotoPicker
                     )
                     PixelButton(
-                        text = "Use pixel avatar",
+                        text = "Use pixel face",
                         icon = IconName.TRASH,
                         variant = ButtonVariant.DANGER,
                         size = ButtonSize.MD,
                         fullWidth = true,
                         enabled = !saving,
                         onClick = {
-                            haptic()
                             sourcePhotoBytes = null
                             pickedPhotoBytes = null
                             pickedPhotoBitmap = null

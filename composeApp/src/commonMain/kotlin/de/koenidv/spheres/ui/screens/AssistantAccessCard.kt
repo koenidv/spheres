@@ -36,15 +36,15 @@ fun AssistantAccessCard() {
 
     Card {
         Column(modifier = Modifier.fillMaxWidth()) {
-            CardLabel(title = "MCP Server", icon = IconName.CHAT)
+            CardLabel(title = "AI assistant", icon = IconName.CHAT)
             Text(
-                text = "Allow AI assistants to connect to Spheres, look things up and log check-ins for you",
+                text = "Let your AI assistant look things up and log interactions for you",
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 24.sp, color = Ink)
             )
             val status = when {
-                !state.isUnlimited -> "Part of Spheres Unlimited"
-                connected -> access?.lastUsedAt?.let { "Access is on · last used ${relativeDays(it)}" }
-                    ?: "Access is on · not used yet"
+                !state.isUnlimited -> "Comes with Unlimited"
+                connected -> access?.lastUsedAt?.let { "Connected · last used ${relativeDays(it)}" }
+                    ?: "Connected · waiting for its first visit"
                 else -> null
             }
             if (status != null) {
@@ -56,7 +56,7 @@ fun AssistantAccessCard() {
             }
             Spacer(modifier = Modifier.height(16.dp))
             PixelButton(
-                text = if (connected) "Show connection" else "Connect assistant",
+                text = if (connected) "Manage" else "Connect assistant",
                 variant = ButtonVariant.SECONDARY,
                 fullWidth = true,
                 onClick = { SpheresStore.openSheet(SheetState.Assistant) }

@@ -57,7 +57,7 @@ class RemindersTest {
     @Test
     fun peopleDueOnTheSameDayShareOneNotification() {
         val two = schedule(dueOn(5, "Ada"), dueOn(5, "Ben")).filter { it.at == time(5, 9) }.single()
-        assertEquals("2 people to catch up with", two.title)
+        assertEquals("2 people would love to hear from you", two.title)
         assertEquals("Ada and Ben", two.body)
         assertNull(two.personId)
 
@@ -69,7 +69,7 @@ class RemindersTest {
     @Test
     fun followUpReplacesTheCatchUpOfThatDay() {
         val items = schedule(dueOn(5, "Ada").copy(followUpAt = time(5, 9))).filter { it.at == time(5, 9) }
-        assertEquals(listOf("Follow up with Ada"), items.map { it.title })
+        assertEquals(listOf("Remember Ada?"), items.map { it.title })
     }
 
     @Test
@@ -84,6 +84,6 @@ class RemindersTest {
         val items = schedule(person)
         assertEquals(listOf(time(13, 9), time(20, 9)), items.map { it.at })
         assertEquals(listOf("Ada's birthday is in a week", "Ada's birthday is today"), items.map { it.title })
-        assertEquals("Turning 30. Send your wishes.", items[1].body)
+        assertEquals("They turn 30! Time to send some love.", items[1].body)
     }
 }

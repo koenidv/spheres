@@ -1132,14 +1132,14 @@ private fun DetailPane(
                     if (primary == "/spheres") {
                         EmptyState(
                             icon = IconName.PARTY,
-                            title = "Nothing selected",
-                            text = "Open an event to see it here."
+                            title = "Nothing open yet",
+                            text = "Tap an event to take a look."
                         )
                     } else {
                         EmptyState(
                             icon = IconName.USER,
                             title = "Pick someone",
-                            text = "Open a connection to see their details here."
+                            text = "Tap someone to see their story."
                         )
                     }
                 }
@@ -1210,7 +1210,7 @@ private fun SphereColumn(selected: String, onNavigate: (String) -> Unit) {
                     EmptyState(
                         icon = IconName.USERS,
                         title = "Pick a sphere",
-                        text = "Open a sphere or event to see its people here."
+                        text = "Tap a sphere or event to see who's in it."
                     )
                 }
             } else {

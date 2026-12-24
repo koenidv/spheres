@@ -1,5 +1,6 @@
 package de.koenidv.spheres.platform
 
+import android.view.HapticFeedbackConstants
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
@@ -25,9 +26,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.ContactsContract
 import android.provider.ContactsPickerSessionContract
 import android.provider.Settings
@@ -182,29 +180,22 @@ object AndroidPlatformContext {
 
 actual val isWebPlatform: Boolean = false
 
-actual fun haptic(durationMs: Int) {
-    try {
-        val context = AndroidPlatformContext.applicationContext
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-            vibratorManager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        } ?: return
-
-        if (!vibrator.hasVibrator()) return
-
-        val duration = durationMs.toLong().coerceAtLeast(1L)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val effect = VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE)
-            vibrator.vibrate(effect)
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(duration)
+actual fun haptic(kind: Haptic) {
+    val view = AndroidPlatformContext.currentActivity?.window?.decorView ?: return
+    val sdk = Build.VERSION.SDK_INT
+    view.performHapticFeedback(
+        when (kind) {
+            Haptic.SELECT ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.SEGMENT_TICK
+                else HapticFeedbackConstants.CLOCK_TICK
+            Haptic.THRESHOLD ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                else HapticFeedbackConstants.CONTEXT_CLICK
+            Haptic.SUCCESS ->
+                if (sdk >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+                else HapticFeedbackConstants.VIRTUAL_KEY
         }
-    } catch (_: Throwable) {
-    }
+    )
 }
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
@@ -428,7 +419,7 @@ actual object PlatformLocation {
 
 actual object PlatformNotifications {
     private const val CHANNEL_ID = "spheres_reminders"
-    private const val CHANNEL_NAME = "Spheres Reminders"
+    private const val CHANNEL_NAME = "Reminders"
 
     actual fun isSupported(): Boolean = true
 
@@ -467,7 +458,7 @@ actual object PlatformNotifications {
                     CHANNEL_NAME,
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Spheres catch-up reminders"
+                    description = "People to talk to and birthdays"
                 }
                 manager.createNotificationChannel(channel)
             }
@@ -602,7 +593,7 @@ actual object PlatformNotifications {
                     notificationId = notificationId,
                     personId = item.personId,
                     action = NotificationActionType.SNOOZE,
-                    title = "Snooze 3d",
+                    title = "Wait 3 days",
                     requestCode = (item.id + ":snooze").hashCode()
                 )
             )
@@ -910,7 +901,7 @@ actual suspend fun signInWithGoogleNative(serverClientId: String): String? {
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw Exception(e.message ?: "Google Sign-In failed")
+        throw Exception(e.message ?: "Couldn't sign you in with Google. Try again?")
     }
 }
 
@@ -1562,7 +1553,7 @@ actual object PlatformBilling {
     actual suspend fun purchaseUnlimited(productId: String): PurchaseOutcome {
         pendingPurchaseProductId = productId
         val activity = AndroidPlatformContext.currentActivity
-            ?: return PurchaseOutcome.Error("Purchase UI could not be opened right now.")
+            ?: return PurchaseOutcome.Error("Couldn't open the purchase. Try again?")
 
         val client = ensureClient()
         val connected = client != null && ensureConnected(client)
@@ -1606,7 +1597,7 @@ actual object PlatformBilling {
                             } else if (launchResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
                                 c.resume(PurchaseOutcome.Cancelled)
                             } else {
-                                c.resume(PurchaseOutcome.Error(launchResult.debugMessage.ifBlank { "Google Play unavailable" }))
+                                c.resume(PurchaseOutcome.Error(launchResult.debugMessage.ifBlank { "Can't reach Google Play right now" }))
                             }
                         }
                     }
@@ -1786,7 +1777,7 @@ actual object PlatformBilling {
                     pendingPurchaseContinuation = null
                     if (cont != null && cont.isActive) {
                         if (isPending) {
-                            cont.resume(PurchaseOutcome.Error("Purchase is pending approval in Google Play."))
+                            cont.resume(PurchaseOutcome.Error("Almost there! Google Play is still checking your purchase."))
                         } else {
                             cont.resume(PurchaseOutcome.Cancelled)
                         }
@@ -1811,7 +1802,7 @@ actual object PlatformBilling {
                 if (cont != null && cont.isActive) {
                     cont.resume(
                         PurchaseOutcome.Error(
-                            result.debugMessage.ifBlank { "Purchase could not be completed." }
+                            result.debugMessage.ifBlank { "The purchase didn't go through. Try again?" }
                         )
                     )
                 }
@@ -1828,7 +1819,7 @@ actual object PlatformBilling {
             val dialog = AlertDialog.Builder(activity)
                 .setTitle("Spheres Unlimited")
                 .setMessage(
-                    "One-time purchase · $priceLabel\n\nUnlock unlimited connections and spheres forever across all your devices."
+                    "One-time purchase · $priceLabel\n\nRoom for everyone, forever, on all your devices."
                 )
                 .setPositiveButton("Buy · $priceLabel") { _, _ ->
                     if (cont.isActive) {

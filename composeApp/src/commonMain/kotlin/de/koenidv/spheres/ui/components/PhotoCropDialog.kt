@@ -50,7 +50,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.koenidv.spheres.platform.cropSquareAvatarJpeg
 import de.koenidv.spheres.platform.decodeImageBitmap
-import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
@@ -151,7 +150,6 @@ fun PhotoCropDialog(
                         .clip(PxClipShape)
                         .background(Color.White.copy(alpha = 0.12f))
                         .clickable(enabled = !cropping) {
-                            haptic()
                             onCancel()
                         },
                     contentAlignment = Alignment.Center
@@ -179,7 +177,6 @@ fun PhotoCropDialog(
                         .clip(PxClipShape)
                         .background(if (canReset) Color.White.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable(enabled = canReset && !cropping) {
-                            haptic()
                             zoom = 1f
                             offsetX = 0f
                             offsetY = 0f
@@ -229,7 +226,6 @@ fun PhotoCropDialog(
                             .pointerInput(sourceBytes, containerW, containerH, cropSizePx) {
                                 detectTapGestures(
                                     onDoubleTap = { tap ->
-                                        haptic()
                                         val cx = containerW / 2f
                                         val cy = containerH / 2f
                                         if (zoom > 1.05f) {
@@ -379,7 +375,7 @@ fun PhotoCropDialog(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "Drag to position · Pinch or double-tap to zoom",
+                            text = "Drag to move, pinch to zoom",
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontSize = 13.sp,
@@ -469,7 +465,6 @@ private fun CropActionButton(
                 indication = null,
                 enabled = enabled,
                 onClick = {
-                    haptic()
                     onClick()
                 }
             )
