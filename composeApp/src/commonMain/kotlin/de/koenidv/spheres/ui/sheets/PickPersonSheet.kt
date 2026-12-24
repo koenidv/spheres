@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -197,8 +198,7 @@ private fun PersonPickerList(
                     val spColor = parseHexColor(spInfo.color)
                     Row(
                         modifier = Modifier
-                            .clip(PxClipShape)
-                            .background(tintColor(spColor, 20))
+                            .pixelFill(PxClipShape, tintColor(spColor, 20))
                             .border(1.dp, spColor.copy(alpha = 0.45f), PxClipShape)
                             .clickable {
                                 haptic()
@@ -297,8 +297,7 @@ private fun PersonPickerList(
                         Box(
                             modifier = Modifier
                                 .size(22.dp)
-                                .clip(PxClipShape)
-                                .background(if (isSelected) accent else Ink.copy(alpha = 0.08f))
+                                .pixelFill(PxClipShape, if (isSelected) accent else Ink.copy(alpha = 0.08f))
                                 .border(
                                     width = 1.5.dp,
                                     color = if (isSelected) accent else Ink.copy(alpha = 0.22f),

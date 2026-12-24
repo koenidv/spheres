@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -247,7 +248,7 @@ private fun InfoRow(icon: IconName, tint: Color, title: String, subtitle: String
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            modifier = Modifier.size(36.dp).clip(PxClipShape).background(Color.White),
+            modifier = Modifier.size(36.dp).pixelFill(PxClipShape, Color.White),
             contentAlignment = Alignment.Center
         ) {
             PixelIcon(name = icon, size = 18.dp, tint = tint)

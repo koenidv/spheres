@@ -42,7 +42,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
@@ -680,9 +679,7 @@ fun Radar(
                                 Box(
                                     modifier = Modifier
                                         .height(28.dp)
-                                        .clip(PxClipShape)
-                                        .background(Color.White.copy(alpha = 0.7f))
-                                        .clickable { onAddClick(interval.days) }
+                                        .pixelClickable(PxClipShape, Color.White.copy(alpha = 0.7f)) { onAddClick(interval.days) }
                                 ) {
                                     Canvas(modifier = Modifier.matchParentSize()) {
                                         val dash = 4.dp.toPx()
@@ -766,8 +763,7 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
                     Box(
                         modifier = Modifier
                             .size(80.dp, 24.dp)
-                            .clip(PxClipShape)
-                            .background(Color(0xFFE4E4E4))
+                            .pixelFill(PxClipShape, Color(0xFFE4E4E4))
                     )
                 }
 
@@ -782,8 +778,7 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
                         Box(
                             modifier = Modifier
                                 .size(RADAR_AVATAR_SIZE)
-                                .clip(PxClipShape)
-                                .background(Color(0xFFE4E4E4))
+                                .pixelFill(PxClipShape, Color(0xFFE4E4E4))
                         )
                         Box(
                             modifier = Modifier

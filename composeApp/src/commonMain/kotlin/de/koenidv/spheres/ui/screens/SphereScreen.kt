@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.ui.components.personContextMenu
 import de.koenidv.spheres.ui.components.hoverHighlight
 import androidx.compose.foundation.border
@@ -40,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -291,8 +292,7 @@ fun SphereScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 12.dp)
-                            .clip(PxClipShape)
-                            .background(CardBg)
+                            .pixelFill(PxClipShape, CardBg)
                             .padding(12.dp)
                     ) {
                         PixelTextInput(
@@ -329,12 +329,11 @@ fun SphereScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(PxClipShape)
-                                    .background(CardBg)
+                                    .pixelFill(PxClipShape, CardBg)
                                     .hoverHighlight()
                                     .then(if (LocalSelectedPersonId.current == p.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
                                     .personContextMenu(p.id)
-                                    .clickable { onNavigate("/people/${p.id}") }
+                                    .pixelClickable(PxClipShape) { onNavigate("/people/${p.id}") }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -442,8 +441,7 @@ fun SphereScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(PxClipShape)
-                                            .background(Color.White),
+                                            .pixelFill(PxClipShape, Color.White),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.PARTY, size = 26.dp, tint = eventColor)

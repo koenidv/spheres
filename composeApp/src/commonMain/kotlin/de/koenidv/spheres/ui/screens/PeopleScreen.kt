@@ -1,12 +1,13 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelFill
+import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.personContextMenu
 import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.PublishPersonOrder
 import androidx.compose.foundation.border
 import de.koenidv.spheres.ui.components.LocalSelectedPersonId
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -326,8 +326,7 @@ fun PeopleScreen(
                             Box(
                                 modifier = Modifier
                                     .height(36.dp)
-                                    .clip(PxClipShape)
-                                    .clickable {
+                                    .pixelClickable(PxClipShape) {
                                         sphereFilter = null
                                         eventFilter = null
                                         intervalFilter = null
@@ -402,12 +401,11 @@ fun PeopleScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(PxClipShape)
-                            .background(CardBg)
+                            .pixelFill(PxClipShape, CardBg)
                             .hoverHighlight()
                             .then(if (LocalSelectedPersonId.current == p.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
                             .personContextMenu(p.id)
-                            .clickable { onNavigate("/people/${p.id}") }
+                            .pixelClickable(PxClipShape) { onNavigate("/people/${p.id}") }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -526,10 +524,8 @@ private fun FilterButton(
     Row(
         modifier = Modifier
             .height(36.dp)
-            .clip(PxClipShape)
-            .background(bg)
             .onGloballyPositioned { coords = it }
-            .clickable { coords?.let(onOpen) }
+            .pixelClickable(PxClipShape, bg) { coords?.let(onOpen) }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)

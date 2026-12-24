@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
+import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -82,7 +85,6 @@ import de.koenidv.spheres.ui.theme.tintColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
@@ -123,8 +125,7 @@ private fun UsageBarRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(PxClipShape)
-                .background(Color.White)
+                .pixelFill(PxClipShape, Color.White)
         ) {
             if (fraction > 0f) {
                 Box(
@@ -245,8 +246,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(40.dp)
-                                        .clip(PxClipShape)
-                                        .background(Color.White),
+                                        .pixelFill(PxClipShape, Color.White),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     PixelIcon(
@@ -434,7 +434,7 @@ fun SettingsScreen(
                                             accountMenuOpen = false
                                             val now = currentTimeMillis()
                                             val dateStr = Instant.fromEpochMilliseconds(now)
-                                                .toLocalDateTime(TimeZone.currentSystemDefault())
+                                                .toLocalDateTime(systemTimeZone())
                                                 .date.toString()
                                             val jsonString = SpheresStore.exportData()
                                             shareJsonFile("spheres-$dateStr.json", jsonString)
@@ -544,8 +544,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .offset(x = knobOffset, y = 4.dp)
                                         .size(24.dp)
-                                        .clip(PxClipShape)
-                                        .background(Color.White)
+                                        .pixelFill(PxClipShape, Color.White)
                                 )
                             }
                         }
@@ -594,9 +593,7 @@ fun SettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(width = 56.dp, height = 32.dp)
-                                            .clip(PxClipShape)
-                                            .background(if (phoneEnabled) Ink else Ink.copy(alpha = 0.15f))
-                                            .clickable {
+                                            .pixelClickable(PxClipShape, if (phoneEnabled) Ink else Ink.copy(alpha = 0.15f)) {
                                                 if (phoneEnabled) {
                                                     SpheresStore.setPhoneIntegrationEnabled(false)
                                                 } else {
@@ -608,8 +605,7 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .offset(x = phoneKnobOffset, y = 4.dp)
                                                 .size(24.dp)
-                                                .clip(PxClipShape)
-                                                .background(Color.White)
+                                                .pixelFill(PxClipShape, Color.White)
                                         )
                                     }
                                 }

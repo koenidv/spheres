@@ -157,8 +157,7 @@ private fun RailItem(
                 Box(
                     modifier = Modifier
                         .offset(x = 12.dp, y = (-6).dp)
-                        .clip(PxClipShape)
-                        .background(Coral)
+                        .pixelFill(PxClipShape, Coral)
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -276,8 +275,7 @@ fun NavSidebar(
                     if (tab == BottomNavTab.DUE && overdueCount > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(PxClipShape)
-                                .background(Coral)
+                                .pixelFill(PxClipShape, Coral)
                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -317,8 +315,7 @@ fun NavSidebar(
                             Box(
                                 modifier = Modifier
                                     .size(12.dp)
-                                    .clip(PxClipShape)
-                                    .background(parseHexColor(sphere.color))
+                                    .pixelFill(PxClipShape, parseHexColor(sphere.color))
                             )
                             Text(
                                 text = sphere.name,

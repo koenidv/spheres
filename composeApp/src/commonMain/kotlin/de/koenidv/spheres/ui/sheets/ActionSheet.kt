@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -307,8 +307,7 @@ private fun ActionRow(
             if (badge != null) {
                 Box(
                     modifier = Modifier
-                        .clip(PxClipShape)
-                        .background(if (badgeAlert) tintColor(Amber, 35) else FieldBg)
+                        .pixelFill(PxClipShape, if (badgeAlert) tintColor(Amber, 35) else FieldBg)
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     contentAlignment = Alignment.Center
                 ) {

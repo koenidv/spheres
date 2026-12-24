@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -7,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,8 +104,7 @@ fun UnlockSheet(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(PxClipShape)
-                            .background(Color.White),
+                            .pixelFill(PxClipShape, Color.White),
                         contentAlignment = Alignment.Center
                     ) {
                         PixelIcon(name = IconName.LOCK, size = 20.dp, tint = Amber)
@@ -388,8 +387,7 @@ private fun PerkRow(
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(PxClipShape)
-                .background(Color.White),
+                .pixelFill(PxClipShape, Color.White),
             contentAlignment = Alignment.Center
         ) {
             PixelIcon(name = icon, size = 20.dp, tint = tint)
@@ -460,8 +458,7 @@ private fun ConstellationHero(
         modifier = Modifier
             .fillMaxWidth()
             .height(128.dp)
-            .clip(PanelClipShape)
-            .background(tintColor(accent, 14))
+            .pixelFill(PanelClipShape, tintColor(accent, 14))
     ) {
         val w = maxWidth
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -528,8 +525,7 @@ private fun ConstellationHero(
                 modifier = Modifier
                     .offset(x = left, y = top + (floatY * dir).dp)
                     .size(44.dp)
-                    .clip(PxClipShape)
-                    .background(Color.White)
+                    .pixelFill(PxClipShape, Color.White)
                     .padding(3.dp)
             ) {
                 val p = featured.getOrNull(idx)

@@ -1,12 +1,12 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,7 +46,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -63,7 +62,6 @@ import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.Quality
 import de.koenidv.spheres.domain.formatDay
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.theme.DangerFill
@@ -111,19 +109,14 @@ fun PixelShell(
                 modifier = Modifier
                     .matchParentSize()
                     .padding(top = currentLift)
-                    .clip(PxClipShape)
-                    .background(shadow)
+                    .pixelFill(PxClipShape, shadow)
             )
         }
         Box(
             modifier = Modifier
                 .padding(bottom = lift)
                 .offset(y = faceOffset)
-                .clip(PxClipShape)
-                .then(
-                    if (fill != null) Modifier.background(fill)
-                    else Modifier.background(if (isPressed) Color.Black.copy(alpha = 0.06f) else Color.Transparent)
-                ),
+                .pixelFill(PxClipShape, fill ?: if (isPressed) Color.Black.copy(alpha = 0.06f) else Color.Transparent),
             contentAlignment = Alignment.Center,
             content = content
         )
@@ -395,15 +388,13 @@ fun DatePickerField(
         onDateSelected = onDateSelected
     )
     val year = Instant.fromEpochMilliseconds(dateMillis)
-        .toLocalDateTime(TimeZone.currentSystemDefault()).year
+        .toLocalDateTime(systemTimeZone()).year
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(PxClipShape)
-            .background(FieldBg)
-            .clickable { openPicker() }
+            .pixelClickable(PxClipShape, FieldBg) { openPicker() }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -441,8 +432,7 @@ fun PixelTextInput(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(PxClipShape)
-            .background(FieldBg)
+            .pixelFill(PxClipShape, FieldBg)
             .padding(horizontal = 16.dp),
         singleLine = singleLine,
         enabled = enabled,
@@ -487,8 +477,7 @@ fun PixelTextArea(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .clip(PxClipShape)
-            .background(FieldBg)
+            .pixelFill(PxClipShape, FieldBg)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         minLines = minLines,
         maxLines = maxLines,
@@ -567,8 +556,7 @@ fun PixelPanel(
                 modifier = Modifier
                     .matchParentSize()
                     .padding(top = currentLift)
-                    .clip(PanelClipShape)
-                    .background(shadow)
+                    .pixelFill(PanelClipShape, shadow)
             )
         }
         Box(
@@ -579,14 +567,12 @@ fun PixelPanel(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(PanelClipShape)
-                    .background(edge)
+                    .pixelFill(PanelClipShape, edge)
             )
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(PanelClipInnerShape)
-                    .background(fill)
+                    .pixelFill(PanelClipInnerShape, fill)
             )
             Box(
                 modifier = Modifier
@@ -659,9 +645,10 @@ fun SpherePill(
 ) {
     val pillMod = modifier
         .height(24.dp)
-        .clip(PxClipShape)
-        .background(color)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .then(
+            if (onClick != null) Modifier.pixelClickable(PxClipShape, color, onClick)
+            else Modifier.pixelFill(PxClipShape, color)
+        )
         .padding(horizontal = 6.dp)
 
     Box(
@@ -726,8 +713,7 @@ fun ScreenHeader(
                     .then(
                         if (onSubtitleClick != null) {
                             Modifier
-                                .clip(PxClipShape)
-                                .clickable { onSubtitleClick() }
+                                .pixelClickable(PxClipShape) { onSubtitleClick() }
                         } else {
                             Modifier
                         }
@@ -826,8 +812,7 @@ fun ToastHost(
         if (currentToast != null) {
             Row(
                 modifier = Modifier
-                    .clip(PxClipShape)
-                    .background(Ink)
+                    .pixelFill(PxClipShape, Ink)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -873,8 +858,7 @@ fun <T> Segmented(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PxClipShape)
-            .background(FieldBg)
+            .pixelFill(PxClipShape, FieldBg)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -884,16 +868,13 @@ fun <T> Segmented(
                 modifier = Modifier
                     .weight(1f)
                     .height(36.dp)
-                    .clip(PxClipShape)
-                    .background(if (on) Color(0xFFE2E2E2) else FieldBg)
-                    .clickable { onChange(opt.value) }
+                    .pixelClickable(PxClipShape, if (on) Color(0xFFE2E2E2) else FieldBg) { onChange(opt.value) }
             ) {
                 if (on) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .clip(PxClipInShape)
-                            .background(Color.White)
+                            .pixelFill(PxClipInShape, Color.White)
                     )
                 }
                 Box(

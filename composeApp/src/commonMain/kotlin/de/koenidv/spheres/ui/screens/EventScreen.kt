@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
+import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -91,7 +94,6 @@ import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.round
@@ -105,7 +107,7 @@ private val REMIND = listOf(
 )
 
 private fun daysUntil(ts: Long, now: Long = currentTimeMillis()): Int {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val todayStart = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
     return round((ts - todayStart - 9 * 3_600_000L).toDouble() / DAY).toInt()
 }
@@ -502,8 +504,7 @@ fun EventScreen(
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .clip(PxClipShape)
-                                            .background(Ink)
+                                            .pixelFill(PxClipShape, Ink)
                                             .padding(horizontal = 8.dp, vertical = 3.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -545,8 +546,7 @@ fun EventScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .clip(PxClipShape)
-                                        .background(Color.White),
+                                        .pixelFill(PxClipShape, Color.White),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     PixelIcon(name = IconName.LOCK, size = 20.dp, tint = Coral)
@@ -576,8 +576,7 @@ fun EventScreen(
                                 }
                                 Row(
                                     modifier = Modifier
-                                        .clip(PxClipShape)
-                                        .background(Ink)
+                                        .pixelFill(PxClipShape, Ink)
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -813,8 +812,7 @@ private fun RemindControl(person: Person, accent: Color) {
 
         Row(
             modifier = Modifier
-                .clip(PxClipShape)
-                .background(accent)
+                .pixelFill(PxClipShape, accent)
                 .padding(1.dp),
             horizontalArrangement = Arrangement.spacedBy(1.dp)
         ) {
@@ -823,9 +821,7 @@ private fun RemindControl(person: Person, accent: Color) {
                 Box(
                     modifier = Modifier
                         .height(30.dp)
-                        .clip(PxClipShape)
-                        .background(if (on) accent else tintColor(accent, 14))
-                        .clickable {
+                        .pixelClickable(PxClipShape, if (on) accent else tintColor(accent, 14)) {
                             SpheresStore.setFollowUp(person.id, if (on) null else r.days)
                         }
                         .padding(horizontal = 8.dp),

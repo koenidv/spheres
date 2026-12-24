@@ -5,6 +5,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -75,8 +78,19 @@ fun tintColor(color: Color, pct: Int = 20): Color {
     return mixColors(color, Color.White, pct / 100f)
 }
 
+private class AppFonts(val pixel: FontFamily, val sans: FontFamily)
+
+/** Loaded once in [SpheresTheme], as looking the font files up again for every text is slow. */
+private val LocalAppFonts = staticCompositionLocalOf<AppFonts?> { null }
+
 @Composable
-fun PixelFontFamily(): FontFamily {
+fun PixelFontFamily(): FontFamily = LocalAppFonts.current?.pixel ?: loadPixelFont()
+
+@Composable
+fun SansFontFamily(): FontFamily = LocalAppFonts.current?.sans ?: loadSansFont()
+
+@Composable
+private fun loadPixelFont(): FontFamily {
     return FontFamily(
         Font(Res.font.pixelify_sans_regular, FontWeight.Normal),
         Font(Res.font.pixelify_sans_medium, FontWeight.Medium),
@@ -86,7 +100,7 @@ fun PixelFontFamily(): FontFamily {
 }
 
 @Composable
-fun SansFontFamily(): FontFamily {
+private fun loadSansFont(): FontFamily {
     return FontFamily(
         Font(Res.font.inter_regular, FontWeight.Normal),
         Font(Res.font.inter_medium, FontWeight.Medium),
@@ -113,7 +127,10 @@ private val LightColorScheme = lightColorScheme(
 
 @Composable
 fun SpheresTheme(content: @Composable () -> Unit) {
-    val sansFont = SansFontFamily()
+    val pixelFont = loadPixelFont()
+    val sansFont = loadSansFont()
+    // FontFamily compares by content, so this only changes when a font file has finished loading
+    val fonts = remember(pixelFont, sansFont) { AppFonts(pixelFont, sansFont) }
     val typography = Typography(
         bodyLarge = TextStyle(
             fontFamily = sansFont,
@@ -151,10 +168,12 @@ fun SpheresTheme(content: @Composable () -> Unit) {
         colorScheme = LightColorScheme,
         typography = typography
     ) {
-        Surface(
-            color = Color.White,
-            contentColor = Ink,
-            content = content
-        )
+        CompositionLocalProvider(LocalAppFonts provides fonts) {
+            Surface(
+                color = Color.White,
+                contentColor = Ink,
+                content = content
+            )
+        }
     }
 }

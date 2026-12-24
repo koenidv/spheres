@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
+import de.koenidv.spheres.domain.systemTimeZone
 import de.koenidv.spheres.ui.components.personContextMenu
 import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.PublishPersonOrder
@@ -38,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,7 +94,6 @@ import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.floor
@@ -114,7 +115,7 @@ private fun dueText(due: DueInfo, label: String): String {
 }
 
 private fun followUpText(ts: Long, now: Long = currentTimeMillis()): Pair<String, Color?> {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val todayStart = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
     val n = floor((ts - todayStart).toDouble() / DAY).toInt()
     return when {
@@ -405,8 +406,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .clickable { SpheresStore.setFollowUp(person.id, 1) },
+                                            .pixelClickable(PxClipShape) { SpheresStore.setFollowUp(person.id, 1) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.SNOOZE, size = 20.dp, tint = Ink.copy(alpha = 0.45f))
@@ -414,9 +414,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .background(Ink)
-                                            .clickable { SpheresStore.quickCheckIn(person.id) },
+                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
@@ -456,8 +454,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .clickable { SpheresStore.snooze(person.id, 3) },
+                                            .pixelClickable(PxClipShape) { SpheresStore.snooze(person.id, 3) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.SNOOZE, size = 20.dp, tint = Ink.copy(alpha = 0.45f))
@@ -465,9 +462,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .background(Ink)
-                                            .clickable { SpheresStore.quickCheckIn(person.id) },
+                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
@@ -507,8 +502,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .clickable { SpheresStore.snooze(person.id, 3) },
+                                            .pixelClickable(PxClipShape) { SpheresStore.snooze(person.id, 3) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.SNOOZE, size = 20.dp, tint = Ink.copy(alpha = 0.45f))
@@ -516,9 +510,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .background(Ink)
-                                            .clickable { SpheresStore.quickCheckIn(person.id) },
+                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
@@ -576,9 +568,7 @@ fun DueScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .clip(PxClipShape)
-                                            .background(Ink)
-                                            .clickable { SpheresStore.quickCheckIn(person.id) },
+                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
@@ -624,9 +614,7 @@ fun DueScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                             .height(40.dp)
-                            .clip(PxClipShape)
-                            .background(FieldBg)
-                            .clickable { showAllSuggestions = !showAllSuggestions },
+                            .pixelClickable(PxClipShape, FieldBg) { showAllSuggestions = !showAllSuggestions },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -664,8 +652,7 @@ private fun SectionHeader(title: String, count: Int) {
         )
         Box(
             modifier = Modifier
-                .clip(PxClipShape)
-                .background(FieldBg)
+                .pixelFill(PxClipShape, FieldBg)
                 .padding(horizontal = 8.dp, vertical = 2.dp)
         ) {
             Text(
@@ -841,8 +828,7 @@ private fun SuggestionRow(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .clip(PxClipShape)
-                            .clickable { SpheresStore.dismissSuggestion(person.id) },
+                            .pixelClickable(PxClipShape) { SpheresStore.dismissSuggestion(person.id) },
                         contentAlignment = Alignment.Center
                     ) {
                         PixelIcon(name = IconName.CLOSE, size = 18.dp, tint = Ink.copy(alpha = 0.4f))
@@ -862,8 +848,7 @@ private fun SuggestionRow(
                             Box(
                                 modifier = Modifier
                                     .height(20.dp)
-                                    .clip(PxClipShape)
-                                    .background(tintColor(c, 60))
+                                    .pixelFill(PxClipShape, tintColor(c, 60))
                                     .padding(horizontal = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -882,8 +867,7 @@ private fun SuggestionRow(
                             Box(
                                 modifier = Modifier
                                     .height(20.dp)
-                                    .clip(PxClipShape)
-                                    .background(tintColor(c, 60))
+                                    .pixelFill(PxClipShape, tintColor(c, 60))
                                     .padding(horizontal = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {

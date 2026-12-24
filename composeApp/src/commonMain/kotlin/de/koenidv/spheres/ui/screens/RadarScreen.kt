@@ -1,7 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -188,9 +187,7 @@ fun RadarScreen(
                     Box(
                         modifier = Modifier
                             .height(32.dp)
-                            .clip(PxClipShape)
-                            .background(if (allSelected) Ink else FieldBg)
-                            .clickable { filterSphereId = null }
+                            .pixelClickable(PxClipShape, if (allSelected) Ink else FieldBg) { filterSphereId = null }
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -210,9 +207,7 @@ fun RadarScreen(
                         Row(
                             modifier = Modifier
                                 .height(32.dp)
-                                .clip(PxClipShape)
-                                .background(if (on) Ink else FieldBg)
-                                .clickable { filterSphereId = s.id }
+                                .pixelClickable(PxClipShape, if (on) Ink else FieldBg) { filterSphereId = s.id }
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)

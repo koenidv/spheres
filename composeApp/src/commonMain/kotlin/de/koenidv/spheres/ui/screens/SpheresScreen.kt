@@ -1,8 +1,9 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -200,8 +200,7 @@ fun SpheresScreen(
                         Row(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .clip(PxClipShape)
-                                .background(Ink)
+                                .pixelFill(PxClipShape, Ink)
                                 .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -330,8 +329,7 @@ fun SpheresScreen(
 
                 Row(
                     modifier = Modifier
-                        .clip(PxClipShape)
-                        .clickable { onNavigate("/people") }
+                        .pixelClickable(PxClipShape) { onNavigate("/people") }
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -427,8 +425,7 @@ private fun AvatarStack(people: List<Person>, max: Int = 4) {
                     modifier = Modifier
                         .offset(x = 18.dp * i)
                         .zIndex((shown.size - i).toFloat())
-                        .clip(PxClipShape)
-                        .background(Color.White)
+                        .pixelFill(PxClipShape, Color.White)
                         .padding(2.dp)
                 ) {
                     PersonAvatar(
@@ -458,8 +455,7 @@ private fun CountPill(count: Int) {
     Row(
         modifier = Modifier
             .height(24.dp)
-            .clip(PxClipShape)
-            .background(Color.White)
+            .pixelFill(PxClipShape, Color.White)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -531,8 +527,7 @@ private fun ArcArt(
                 modifier = Modifier
                     .offset(x = left, y = top)
                     .size(32.dp)
-                    .clip(PxClipShape)
-                    .background(Color.White)
+                    .pixelFill(PxClipShape, Color.White)
                     .padding(2.dp)
             ) {
                 if (people.isNotEmpty()) {
@@ -578,8 +573,7 @@ private fun SphereCard(
                 Box(
                     modifier = Modifier
                         .size(if (roomy) 44.dp else 36.dp)
-                        .clip(PxClipShape)
-                        .background(Color.White),
+                        .pixelFill(PxClipShape, Color.White),
                     contentAlignment = Alignment.Center
                 ) {
                     PixelIcon(name = IconName.USERS, size = if (roomy) 26.dp else 22.dp, tint = sphereColor)
@@ -645,8 +639,7 @@ private fun EventCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(PxClipShape)
-                    .background(Color.White),
+                    .pixelFill(PxClipShape, Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 PixelIcon(name = IconName.PARTY, size = 26.dp, tint = eventColor)
@@ -684,8 +677,7 @@ private fun EventCard(
                             Box(
                                 modifier = Modifier
                                     .height(20.dp)
-                                    .clip(PxClipShape)
-                                    .background(tintColor(c, 60))
+                                    .pixelFill(PxClipShape, tintColor(c, 60))
                                     .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -215,7 +216,7 @@ private fun DatePickerContent(
     initialDateMillis: Long,
     onConfirm: (Long) -> Unit,
 ) {
-    val tz = remember { TimeZone.currentSystemDefault() }
+    val tz = remember { systemTimeZone() }
     val today = remember {
         Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(tz).date
     }
@@ -472,8 +473,7 @@ private fun DayCell(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = DayLift)
-                    .clip(PxClipShape)
-                    .background(DayShadow)
+                    .pixelFill(PxClipShape, DayShadow)
             )
         }
         Box(
@@ -546,8 +546,7 @@ private fun YearCell(
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
-            .clip(PxClipShape)
-            .background(if (selected) Ink else FieldBg)
+            .pixelFill(PxClipShape, if (selected) Ink else FieldBg)
             .semantics { this.selected = selected }
             .clickable(
                 interactionSource = null,

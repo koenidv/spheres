@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -604,8 +605,7 @@ private fun UserLocationOverlay(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(PxClipShape)
-                        .background(UserLocationBlue.copy(alpha = 0.12f)),
+                        .pixelFill(PxClipShape, UserLocationBlue.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     PixelIcon(name = IconName.LOCATE, size = 20.dp, tint = UserLocationBlue)

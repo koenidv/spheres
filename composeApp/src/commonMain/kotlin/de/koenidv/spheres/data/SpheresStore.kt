@@ -1,5 +1,6 @@
 package de.koenidv.spheres.data
 
+import de.koenidv.spheres.domain.systemTimeZone
 import de.koenidv.spheres.BuildFlags
 import de.koenidv.spheres.domain.AppUser
 import de.koenidv.spheres.domain.AvatarConfig
@@ -61,7 +62,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -442,7 +442,7 @@ object SpheresStore {
     }
 
     fun createAssistantToken() = launchAssistantChange { uid, idToken ->
-        val token = backend.createAssistantToken(idToken, TimeZone.currentSystemDefault().id)
+        val token = backend.createAssistantToken(idToken, systemTimeZone().id)
         if (token == null) {
             showToast("Couldn't create an access token")
             return@launchAssistantChange

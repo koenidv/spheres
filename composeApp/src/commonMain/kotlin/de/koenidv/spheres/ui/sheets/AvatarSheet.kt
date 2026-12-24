@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -184,8 +185,7 @@ fun AvatarEditor(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(PxClipShape)
-                .background(FieldBg)
+                .pixelFill(PxClipShape, FieldBg)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -260,8 +260,7 @@ fun AvatarEditor(
                     Box(
                         modifier = Modifier
                             .size(104.dp)
-                            .clip(PxClipShape)
-                            .background(CardBg),
+                            .pixelFill(PxClipShape, CardBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(

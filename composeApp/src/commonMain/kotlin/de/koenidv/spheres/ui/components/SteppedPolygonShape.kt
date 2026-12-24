@@ -1,13 +1,30 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 class SteppedPolygonShape(
     val steps: Int = 3,
@@ -92,3 +109,47 @@ val PxClipInShape = SteppedPolygonShape(steps = 1, insetDp = 1.dp)
 val PanelClipShape = SteppedPolygonShape(steps = 3)
 val PanelClipInnerShape = SteppedPolygonShape(steps = 3, insetDp = 1.dp)
 val SheetClipShape = SteppedPolygonShape(steps = 3, topOnly = true)
+
+/**
+ * Fills [shape] with [color], like `clip(shape).background(color)` but without clipping the content.
+ * A clip along a stepped path makes Skia build a new mask for every element on every frame, which is
+ * what scrolling lists spent most of their drawing time on. This only draws a few plain rectangles.
+ */
+fun Modifier.pixelFill(shape: SteppedPolygonShape, color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
+    // The rectangles overlap, which would show in a see-through colour
+    if (color.alpha < 1f || shape.topOnly) {
+        drawOutline(shape.createOutline(size, layoutDirection, this), color)
+        return@drawBehind
+    }
+    val s = shape.stepDp.toPx()
+    val inset = shape.insetDp.toPx()
+    for (k in 0..shape.steps) {
+        val x = inset + k * s
+        val y = inset + (shape.steps - k) * s
+        val w = size.width - 2 * x
+        val h = size.height - 2 * y
+        if (w > 0f && h > 0f) drawRect(color, Offset(x, y), Size(w, h))
+    }
+}
+
+/**
+ * A clickable [shape], filled with [fill]. Only the touch ripple needs the stepped corners clipped, so the
+ * clip is only there while it shows (see [pixelFill]).
+ */
+@Composable
+fun Modifier.pixelClickable(shape: SteppedPolygonShape, fill: Color = Color.Transparent, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) {
+        if (pressed) touched = true
+        else if (touched) {
+            delay(600)
+            touched = false
+        }
+    }
+    return this
+        .then(if (touched) Modifier.clip(shape) else Modifier)
+        .pixelFill(shape, fill)
+        .clickable(source, LocalIndication.current, onClick = onClick)
+}

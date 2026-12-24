@@ -1,5 +1,6 @@
 package de.koenidv.spheres.domain
 
+import kotlin.concurrent.Volatile
 import de.koenidv.spheres.platform.currentTimeMillis
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
@@ -14,6 +15,21 @@ import kotlin.math.min
 import kotlin.math.round
 
 const val DAY = 86_400_000L
+
+private class CachedZone(val second: Long, val zone: TimeZone)
+
+@Volatile
+private var cachedZone: CachedZone? = null
+
+/**
+ * The system's time zone, looked up at most once a second: iOS loads the zone's rules on every lookup, which
+ * adds up in lists that work out dates for every person.
+ */
+fun systemTimeZone(): TimeZone {
+    val second = currentTimeMillis() / 1000
+    cachedZone?.let { if (it.second == second) return it.zone }
+    return TimeZone.currentSystemDefault().also { cachedZone = CachedZone(second, it) }
+}
 
 const val FREE_CONNECTIONS_LIMIT = 25
 const val FREE_SPHERES_LIMIT = 3
@@ -62,7 +78,7 @@ private val MONTHS = listOf(
 )
 
 fun formatDay(ts: Long): String {
-    val localDateTime = Instant.fromEpochMilliseconds(ts).toLocalDateTime(TimeZone.currentSystemDefault())
+    val localDateTime = Instant.fromEpochMilliseconds(ts).toLocalDateTime(systemTimeZone())
     val weekday = when (localDateTime.dayOfWeek) {
         DayOfWeek.MONDAY -> "Mon"
         DayOfWeek.TUESDAY -> "Tue"
@@ -77,7 +93,7 @@ fun formatDay(ts: Long): String {
 }
 
 fun sameDay(a: Long, b: Long): Boolean {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val dateA = Instant.fromEpochMilliseconds(a).toLocalDateTime(tz).date
     val dateB = Instant.fromEpochMilliseconds(b).toLocalDateTime(tz).date
     return dateA == dateB
@@ -188,13 +204,13 @@ fun contactScore(
     return ContactScore(score = score, priority = priority)
 }
 
-private fun startOfDayEpochMillis(ts: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Long {
+private fun startOfDayEpochMillis(ts: Long, tz: TimeZone = systemTimeZone()): Long {
     val instant = Instant.fromEpochMilliseconds(ts)
     val localDate = instant.toLocalDateTime(tz).date
     return localDate.atStartOfDayIn(tz).toEpochMilliseconds()
 }
 
-private fun dayDiff(ts: Long, now: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Int {
+private fun dayDiff(ts: Long, now: Long, tz: TimeZone = systemTimeZone()): Int {
     val startTs = startOfDayEpochMillis(ts, tz)
     val startNow = startOfDayEpochMillis(now, tz)
     return round((startTs - startNow).toDouble() / DAY).toInt()
@@ -215,7 +231,7 @@ private fun birthdayEpochMillis(year: Int, month: Int, day: Int, tz: TimeZone): 
 data class NextBirthdayResult(val date: Long, val inDays: Int, val turns: Int?)
 
 fun nextBirthday(b: Birthday, now: Long = currentTimeMillis()): NextBirthdayResult {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val todayDate = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date
     val todayStartMillis = todayDate.atStartOfDayIn(tz).toEpochMilliseconds()
 
@@ -233,7 +249,7 @@ fun nextBirthday(b: Birthday, now: Long = currentTimeMillis()): NextBirthdayResu
 data class RecentBirthdayResult(val date: Long, val daysAgo: Int, val turned: Int?)
 
 fun recentBirthday(b: Birthday, now: Long = currentTimeMillis()): RecentBirthdayResult? {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val todayDate = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date
     val todayStartMillis = todayDate.atStartOfDayIn(tz).toEpochMilliseconds()
 
@@ -257,13 +273,13 @@ fun formatBirthday(b: Birthday): String {
 
 fun birthdayToEpochMillis(b: Birthday?, now: Long = currentTimeMillis()): Long {
     if (b == null) return now
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val year = b.year ?: Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.year
     return birthdayEpochMillis(year, b.month, b.day, tz)
 }
 
 fun epochMillisToBirthday(millis: Long): Birthday {
-    val d = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val d = Instant.fromEpochMilliseconds(millis).toLocalDateTime(systemTimeZone()).date
     return Birthday(month = d.monthNumber, day = d.dayOfMonth, year = d.year)
 }
 

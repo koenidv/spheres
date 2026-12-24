@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -358,9 +359,7 @@ fun AddPersonSheet(
                         Row(
                             modifier = Modifier
                                 .height(40.dp)
-                                .clip(PxClipShape)
-                                .background(FieldBg)
-                                .clickable {
+                                .pixelClickable(PxClipShape, FieldBg) {
                                     val rest = currentBatch.filter { it != c }
                                     batch = rest.ifEmpty { null }
                                 }
@@ -504,9 +503,7 @@ fun AddPersonSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clip(PxClipShape)
-                        .background(FieldBg)
-                        .clickable {
+                        .pixelClickable(PxClipShape, FieldBg) {
                             haptic()
                             subView = AddPersonSubView.LOCATION
                         }
@@ -626,9 +623,7 @@ fun AddPersonSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .clip(PxClipShape)
-                        .background(FieldBg)
-                        .clickable { openBirthdayPicker() }
+                        .pixelClickable(PxClipShape, FieldBg) { openBirthdayPicker() }
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween

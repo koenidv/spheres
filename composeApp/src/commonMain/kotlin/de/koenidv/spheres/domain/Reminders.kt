@@ -28,7 +28,7 @@ private fun localDate(ts: Long, tz: TimeZone): LocalDate =
 private fun LocalDate.at9(tz: TimeZone): Long =
     LocalDateTime(year, monthNumber, dayOfMonth, 9, 0, 0, 0).toInstant(tz).toEpochMilliseconds()
 
-fun at9(ts: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Long = localDate(ts, tz).at9(tz)
+fun at9(ts: Long, tz: TimeZone = systemTimeZone()): Long = localDate(ts, tz).at9(tz)
 
 /**
  * Plans the notifications for the coming days, assuming nothing changes until then. All of them
@@ -45,7 +45,7 @@ fun computeSchedule(
     entries: List<Entry>,
     now: Long = currentTimeMillis(),
 ): List<PlatformReminderItem> {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val today = localDate(now, tz)
     val lastDay = today.plus(REMINDER_HORIZON_DAYS, DateTimeUnit.DAY)
     val byPerson = entriesByPerson(entries)

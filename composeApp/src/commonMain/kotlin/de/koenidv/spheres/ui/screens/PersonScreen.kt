@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
+import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -45,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -131,7 +133,6 @@ import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.floor
@@ -174,7 +175,7 @@ private val REMIND = listOf(
 )
 
 private fun followUpIn(ts: Long, now: Long = currentTimeMillis()): String {
-    val tz = TimeZone.currentSystemDefault()
+    val tz = systemTimeZone()
     val todayStart = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
     val n = floor((ts - todayStart).toDouble() / DAY).toInt()
     return when {
@@ -445,9 +446,7 @@ fun PersonScreen(
                     Box(
                         modifier = Modifier
                             .size(width = 32.dp, height = 24.dp)
-                            .clip(PxClipShape)
-                            .background(if (pickSpheres) Ink else FieldBg)
-                            .clickable { pickSpheres = !pickSpheres },
+                            .pixelClickable(PxClipShape, if (pickSpheres) Ink else FieldBg) { pickSpheres = !pickSpheres },
                         contentAlignment = Alignment.Center
                     ) {
                         PixelIcon(
@@ -639,8 +638,7 @@ fun PersonScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(PxClipShape)
-                            .background(tintColor(cardColor, 22))
+                            .pixelFill(PxClipShape, tintColor(cardColor, 22))
                             .border(1.dp, cardColor, PxClipShape)
                             .padding(16.dp)
                     ) {
@@ -1081,8 +1079,7 @@ private fun BirthdayCard(person: Person) {
                         color = Ink
                     ),
                     modifier = Modifier
-                        .clip(PxClipShape)
-                        .clickable { openPicker() }
+                        .pixelClickable(PxClipShape) { openPicker() }
                 )
             } else {
                 PixelButton(
@@ -1409,8 +1406,7 @@ private fun TimelineCard(entries: List<Entry>) {
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(PxClipShape)
-                                    .background(if (e.kind.isNote) FieldBg else Ink),
+                                    .pixelFill(PxClipShape, if (e.kind.isNote) FieldBg else Ink),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val icon = KIND_ICON[e.kind] ?: IconName.STAR

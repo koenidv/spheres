@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -168,8 +167,7 @@ internal fun NavTabItem(
                 Box(
                     modifier = Modifier
                         .offset(x = 12.dp, y = (-6).dp)
-                        .clip(PxClipShape)
-                        .background(Coral)
+                        .pixelFill(PxClipShape, Coral)
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {

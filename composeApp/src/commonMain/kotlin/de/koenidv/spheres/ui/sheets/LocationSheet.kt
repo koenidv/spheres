@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -289,8 +291,7 @@ private fun ResultRow(icon: IconName, title: String, subtitle: String, onClick: 
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(PxClipShape)
-                .background(FieldBg),
+                .pixelFill(PxClipShape, FieldBg),
             contentAlignment = Alignment.Center
         ) {
             PixelIcon(name = icon, size = 18.dp, tint = Ink)
@@ -411,8 +412,7 @@ fun MissingLocationsSheet() {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(PxClipShape)
-                            .clickable {
+                            .pixelClickable(PxClipShape) {
                                 SpheresStore.openSheet(SheetState.LocationEdit(person.id))
                             }
                             .padding(horizontal = 8.dp, vertical = 8.dp),
