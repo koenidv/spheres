@@ -18,12 +18,8 @@ import de.koenidv.spheres.ui.theme.HalfYearlyGreen
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.ui.components.moodColor
-import de.koenidv.spheres.ui.components.layoutRadar
-import de.koenidv.spheres.ui.components.drawBand
-import de.koenidv.spheres.ui.components.arcRuns
 import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.components.PixelIcon
-import de.koenidv.spheres.ui.components.PanelClipShape
 import de.koenidv.spheres.ui.components.MoodFace
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
@@ -32,9 +28,6 @@ import de.koenidv.spheres.domain.Person
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.Canvas
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
@@ -44,7 +37,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +47,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -65,7 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -294,21 +284,7 @@ private fun CatchUpScene(people: List<Person>, accent: Color, mood: Quality?, ac
         hop.animateTo(if (mood == Quality.BAD) 3f else -10f, tween(110))
         hop.animateTo(0f, spring(stiffness = 420f, dampingRatio = 0.42f))
     }
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(176.dp)
-            .clip(PanelClipShape)
-            .background(tintColor(accent, 14)),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        val width = maxWidth.value
-        val runs = remember(width) { arcRuns(layoutRadar(width, emptyList())) }
-        Canvas(Modifier.fillMaxSize()) {
-            drawBand(runs, 34.dp.toPx(), size.height, tintColor(accent, 24), tintColor(accent, 55))
-            drawBand(runs, 92.dp.toPx(), size.height, tintColor(accent, 38), tintColor(accent, 75))
-        }
-
+    Scene(accent) {
         val shown = people.take(4)
         val avatarSize = when (shown.size) {
             0, 1 -> 148.dp
@@ -369,7 +345,7 @@ private fun Pop(visible: Boolean, modifier: Modifier = Modifier, content: @Compo
 }
 
 @Composable
-private fun Question(text: String, content: @Composable () -> Unit) {
+internal fun Question(text: String, content: @Composable () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = text,

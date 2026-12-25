@@ -1,5 +1,11 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.theme.MonthlyPurple
+import de.koenidv.spheres.ui.theme.QuarterlyBlue
+import de.koenidv.spheres.ui.theme.mixColors
+import de.koenidv.spheres.ui.theme.labelColors
+import de.koenidv.spheres.ui.components.TileLabel
+import de.koenidv.spheres.ui.components.Tile
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.animation.AnimatedContent
@@ -9,7 +15,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +25,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -100,6 +104,7 @@ fun AddPersonSheet(
     var sphereIds by remember { mutableStateOf(sheet.sphereId?.let { listOf(it) } ?: emptyList()) }
     var birthday by remember { mutableStateOf<Birthday?>(null) }
     var note by remember { mutableStateOf(sheet.note ?: "") }
+    var noteOpen by remember { mutableStateOf(!sheet.note.isNullOrBlank()) }
     var city by remember { mutableStateOf("") }
     var address by remember { mutableStateOf<String?>(null) }
     var country by remember { mutableStateOf<String?>(null) }
@@ -417,182 +422,53 @@ fun AddPersonSheet(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .background(Color.White)
-                            .border(2.dp, accentColor)
-                            .clickable {
-                                subView = AddPersonSubView.AVATAR
-                            }
-                            .padding(4.dp)
-                    ) {
-                        AvatarRender(
-                            name = name.trim().ifEmpty { "New" },
-                            colorHex = accentHex,
-                            config = avatar,
-                            photoOverride = photoBitmap,
-                            size = 56.dp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 5.dp, y = 5.dp)
-                            .size(20.dp)
-                            .background(Color.White)
-                            .border(1.5.dp, accentColor)
-                            .clickable {
-                                subView = AddPersonSubView.AVATAR
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        PixelIcon(
-                            name = IconName.EDIT,
-                            size = 11.dp,
-                            tint = accentColor
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                ) {
-                    PixelTextInput(
-                        value = name,
-                        onValueChange = { name = it },
-                        placeholder = "Name",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .autoFocus(enabled = sheet.name.isNullOrBlank())
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 6.dp)
-                    ) {
-                        PixelIconButton(
-                            icon = IconName.USERS,
-                            onClick = pickContact,
-                            size = 40.dp,
-                            tint = Ink.copy(alpha = 0.35f)
-                        )
-                    }
-                }
+            Scene(accentColor) {
+                AvatarRender(
+                    name = name.trim().ifEmpty { "New" },
+                    colorHex = accentHex,
+                    config = avatar,
+                    photoOverride = photoBitmap,
+                    size = 148.dp,
+                    modifier = Modifier.clickable { subView = AddPersonSubView.AVATAR }
+                )
+                SceneButton(IconName.EDIT, "Look", Modifier.align(Alignment.TopStart)) { subView = AddPersonSubView.AVATAR }
+                SceneButton(IconName.USERS, "Contacts", Modifier.align(Alignment.TopEnd), pickContact)
             }
-
-            val cleanCity = city.trim()
-            val hasLocation = cleanCity.isNotEmpty() || !address.isNullOrBlank()
-            val primaryLocation = address ?: cleanCity
-            val secondaryLocation = when {
-                address != null -> listOfNotNull(cleanCity.ifEmpty { null }, country).joinToString(", ")
-                cleanCity.isNotEmpty() -> country.orEmpty()
-                else -> ""
-            }
-            Field(label = "Location (optional)") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .pixelClickable(PxClipShape, FieldBg) {
-                            subView = AddPersonSubView.LOCATION
-                        }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PixelIcon(
-                        name = if (address != null) IconName.PIN else IconName.MAP,
-                        size = 18.dp,
-                        tint = if (hasLocation) accentColor else Ink.copy(alpha = 0.45f)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (hasLocation) primaryLocation else "Add city or address",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontSize = 16.sp,
-                                color = if (hasLocation) Ink else Ink.copy(alpha = 0.35f)
-                            )
-                        )
-                        if (hasLocation && secondaryLocation.isNotBlank()) {
-                            Text(
-                                text = secondaryLocation,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 13.sp,
-                                    color = Muted
-                                )
-                            )
-                        }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (hasLocation) {
-                            Box(
-                                modifier = Modifier.clickable {
-                                    city = ""
-                                    address = null
-                                    country = null
-                                    lat = null
-                                    lng = null
-                                }
-                            ) {
-                                PixelIcon(
-                                    name = IconName.CLOSE,
-                                    size = 16.dp,
-                                    tint = Ink.copy(alpha = 0.45f)
-                                )
-                            }
-                        }
-                        PixelIcon(
-                            name = IconName.CHEVRON_RIGHT,
-                            size = 16.dp,
-                            tint = Ink.copy(alpha = 0.4f)
-                        )
-                    }
-                }
-            }
+            PixelTextInput(
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "What's their name?",
+                modifier = Modifier
+                    .height(56.dp)
+                    .autoFocus(enabled = sheet.name.isNullOrBlank())
+            )
         }
 
-        Field(label = "Keep in touch") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                INTERVALS.forEach { i ->
-                    PixelChip(
-                        label = i.label,
-                        color = parseHexColor(i.color),
-                        selected = interval == i.days,
-                        onClick = { interval = i.days }
-                    )
-                }
-                PixelChip(
-                    label = "Not now",
-                    color = parseHexColor(UNTRACKED_COLOR),
-                    selected = interval == null,
-                    onClick = { interval = null }
-                )
+        Question("How often do you want to talk?") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                (INTERVALS.map { Triple<Int?, String, String>(it.days, it.label, it.color) } + Triple(null, "Not now", UNTRACKED_COLOR))
+                    .chunked(3)
+                    .forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (days, label, hex) ->
+                                val on = interval == days
+                                val color = parseHexColor(hex)
+                                val colors = labelColors(color)
+                                Tile(
+                                    on = on,
+                                    fill = if (on) colors.fill else tintColor(color, 18),
+                                    shadow = if (on) mixColors(colors.fill, Ink, 0.7f) else tintColor(color, 45),
+                                    onClick = { interval = days },
+                                    modifier = Modifier.weight(1f)
+                                ) { TileLabel(label, if (on) colors.text else Ink) }
+                            }
+                        }
+                    }
             }
         }
 
         if (spheres.isNotEmpty()) {
-            Field(label = "Spheres") {
+            Question("Part of a sphere?") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -616,55 +492,39 @@ fun AddPersonSheet(
                     birthday = epochMillisToBirthday(pickedMillis)
                 }
             )
-            Field(label = "Birthday (optional)") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .pixelClickable(PxClipShape, FieldBg) { openBirthdayPicker() }
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = birthday?.let { formatBirthday(it) } ?: "Add birthday",
-                        style = TextStyle(
-                            fontFamily = SansFontFamily(),
-                            fontSize = 16.sp,
-                            color = if (birthday != null) Ink else Ink.copy(alpha = 0.35f)
-                        )
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (birthday != null) {
-                            Box(
-                                modifier = Modifier.clickable { birthday = null }
-                            ) {
-                                PixelIcon(
-                                    name = IconName.CLOSE,
-                                    size = 16.dp,
-                                    tint = Ink.copy(alpha = 0.45f)
-                                )
-                            }
+            val place = listOfNotNull(address, city.trim().ifEmpty { null }).joinToString(", ")
+            val bday = birthday
+            Question("Anything else?") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (place.isNotEmpty()) {
+                        ExtraRow(IconName.PIN, place, QuarterlyBlue, onClick = { subView = AddPersonSubView.LOCATION }) {
+                            city = ""
+                            address = null
+                            country = null
+                            lat = null
+                            lng = null
                         }
-                        PixelIcon(
-                            name = IconName.CALENDAR,
-                            size = 18.dp,
-                            tint = Ink.copy(alpha = 0.55f)
+                    }
+                    if (bday != null) {
+                        ExtraRow(IconName.CAKE, formatBirthday(bday), Amber, onClick = openBirthdayPicker) { birthday = null }
+                    }
+                    if (noteOpen) {
+                        PixelTextArea(
+                            value = note,
+                            onValueChange = { note = it },
+                            placeholder = "How you met, what they like…",
+                            minLines = 3,
+                            modifier = Modifier.autoFocus(enabled = note.isEmpty())
                         )
                     }
+                    if (place.isEmpty() || bday == null || !noteOpen) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (place.isEmpty()) ExtraTile(IconName.PIN, "City", QuarterlyBlue, Modifier.weight(1f)) { subView = AddPersonSubView.LOCATION }
+                            if (bday == null) ExtraTile(IconName.CAKE, "Birthday", Amber, Modifier.weight(1f), openBirthdayPicker)
+                            if (!noteOpen) ExtraTile(IconName.NOTE, "Note", MonthlyPurple, Modifier.weight(1f)) { noteOpen = true }
+                        }
+                    }
                 }
-            }
-
-            Field(label = "Note (optional)") {
-                PixelTextArea(
-                    value = note,
-                    onValueChange = { note = it },
-                    placeholder = "How you met, what they like…",
-                    minLines = 3
-                )
             }
         }
 
@@ -742,5 +602,53 @@ private fun PixelChip(
                 color = Ink
             )
         )
+    }
+}
+
+@Composable
+private fun SceneButton(icon: IconName, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier = modifier
+            .padding(12.dp)
+            .heightIn(min = 36.dp)
+            .pixelClickable(PxClipShape, Color.White, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PixelIcon(name = icon, size = 16.dp, tint = Ink)
+        TileLabel(label, Ink)
+    }
+}
+
+@Composable
+private fun ExtraTile(icon: IconName, label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Tile(on = false, fill = tintColor(color, 18), shadow = tintColor(color, 45), isOption = false, modifier = modifier, onClick = onClick) {
+        PixelIcon(name = icon, size = 24.dp, tint = mixColors(labelColors(color).fill, Ink, 0.85f))
+        TileLabel(label, Ink)
+    }
+}
+
+/** Something already filled in: tap to change it, or take it off again. */
+@Composable
+private fun ExtraRow(icon: IconName, text: String, color: Color, onClick: () -> Unit, onClear: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .pixelClickable(PxClipShape, tintColor(color, 18), onClick = onClick)
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PixelIcon(name = icon, size = 20.dp, tint = mixColors(labelColors(color).fill, Ink, 0.85f))
+        Text(
+            text = text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Ink),
+            modifier = Modifier.weight(1f)
+        )
+        PixelIconButton(icon = IconName.CLOSE, onClick = onClear, size = 40.dp, tint = Ink.copy(alpha = 0.45f))
     }
 }

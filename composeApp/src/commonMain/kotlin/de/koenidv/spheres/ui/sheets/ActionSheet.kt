@@ -1,22 +1,25 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.theme.parseHexColor
+import de.koenidv.spheres.ui.theme.mixColors
+import de.koenidv.spheres.ui.theme.labelColors
+import de.koenidv.spheres.ui.theme.HalfYearlyGreen
+import de.koenidv.spheres.ui.theme.QuarterlyBlue
+import de.koenidv.spheres.ui.components.FitText
+import de.koenidv.spheres.ui.components.TileLabel
+import de.koenidv.spheres.ui.components.Tile
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.data.LogMode
@@ -42,16 +44,11 @@ import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.PersonAvatar
 import de.koenidv.spheres.ui.components.PixelIcon
-import de.koenidv.spheres.ui.components.PixelPanel
 import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.theme.Amber
 import de.koenidv.spheres.ui.theme.DangerText
-import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
-import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.ui.theme.MonthlyPurple
-import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.WeeklyPink
 import de.koenidv.spheres.ui.theme.tintColor
@@ -79,267 +76,132 @@ fun ActionSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(modifier = Modifier.weight(1f)) {
-                PixelPanel(
-                    color = WeeklyPink,
-                    raised = true,
-                    onClick = {
-                        SpheresStore.openSheet(SheetState.PickPerson(LogMode.INTERACTION))
-                    }
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        PixelIcon(name = IconName.CHAT, size = 44.dp, tint = Ink)
-                        Column {
-                            Text(
-                                text = "Interaction",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 16.sp,
-                                    lineHeight = 24.sp,
-                                    color = Ink
-                                )
-                            )
-                            Text(
-                                text = "You saw or heard someone",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
-                                    color = Ink.copy(alpha = 0.6f)
-                                )
-                            )
-                        }
-                    }
-                }
+            BigTile("Log interaction", "You saw or heard someone", IconName.CHAT, WeeklyPink, Modifier.weight(1f)) {
+                SpheresStore.openSheet(SheetState.PickPerson(LogMode.INTERACTION))
             }
-
-            Box(modifier = Modifier.weight(1f)) {
-                PixelPanel(
-                    color = MonthlyPurple,
-                    raised = true,
-                    onClick = {
-                        SpheresStore.openSheet(SheetState.PickPerson(LogMode.NOTE))
-                    }
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        PixelIcon(name = IconName.NOTE, size = 44.dp, tint = Ink)
-                        Column {
-                            Text(
-                                text = "Note",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 16.sp,
-                                    lineHeight = 24.sp,
-                                    color = Ink
-                                )
-                            )
-                            Text(
-                                text = "Jot something down",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
-                                    color = Ink.copy(alpha = 0.6f)
-                                )
-                            )
-                        }
-                    }
-                }
+            BigTile("Note", "Jot something down", IconName.NOTE, MonthlyPurple, Modifier.weight(1f)) {
+                SpheresStore.openSheet(SheetState.PickPerson(LogMode.NOTE))
             }
         }
 
         if (quick.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = "JUST TALKED TO…",
-                style = TextStyle(
-                    fontFamily = PixelFontFamily(),
-                    fontSize = 18.sp,
-                    letterSpacing = 0.5.sp,
-                    color = Muted
-                ),
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                quick.forEach { person ->
-                    Column(
-                        modifier = Modifier
-                            .width(64.dp)
-                            .clickable {
-                                SpheresStore.openSheet(
-                                    SheetState.Log(
-                                        personId = person.id,
-                                        mode = LogMode.INTERACTION
-                                    )
-                                )
-                            }
-                            .padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        PersonAvatar(
-                            person = person,
-                            colorHex = intervalInfo(person.intervalDays).color,
-                            size = 48.dp
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = firstName(person.name),
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                lineHeight = 20.sp,
-                                color = Ink,
-                                textAlign = TextAlign.Center
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+            Question("Just talked to…") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quick.forEach { person ->
+                        val accent = parseHexColor(intervalInfo(person.intervalDays).color)
+                        Tile(
+                            on = false,
+                            fill = tintColor(accent, 16),
+                            shadow = tintColor(accent, 40),
+                            isOption = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = { SpheresStore.openSheet(SheetState.Log(personId = person.id, mode = LogMode.INTERACTION)) }
+                        ) {
+                            PersonAvatar(person = person, colorHex = intervalInfo(person.intervalDays).color, size = 52.dp)
+                            TileLabel(firstName(person.name), Ink)
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(Line)
-        )
-
-        ActionRow(
-            icon = IconName.USER,
-            label = "Add connection",
-            badge = if (!state.isUnlimited) "${people.size}/$FREE_CONNECTIONS_LIMIT" else null,
-            badgeAlert = !state.isUnlimited && people.size >= FREE_CONNECTIONS_LIMIT,
-            onClick = { SpheresStore.openSheet(SheetState.AddPerson()) }
-        )
-
-        ActionRow(
-            icon = IconName.USERS,
-            label = "Create sphere",
-            badge = if (!state.isUnlimited) "${state.spheres.size}/$FREE_SPHERES_LIMIT" else null,
-            badgeAlert = !state.isUnlimited && state.spheres.size >= FREE_SPHERES_LIMIT,
-            onClick = { SpheresStore.openSheet(SheetState.SphereEdit(null)) }
-        )
-
-        ActionRow(
-            icon = IconName.PARTY,
-            label = "Start event",
-            onClick = {
-                val id = SpheresStore.addEvent()
-                SpheresStore.closeSheet()
-                onNavigate("/events/$id")
-            }
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clickable { SpheresStore.closeSheet() }
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center
+        Question("Something new") {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Cancel",
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp,
-                        color = Muted
-                    )
-                )
+                NewTile(
+                    "Connection", IconName.USER, QuarterlyBlue, Modifier.weight(1f),
+                    used = people.size, limit = FREE_CONNECTIONS_LIMIT.takeIf { !state.isUnlimited }
+                ) { SpheresStore.openSheet(SheetState.AddPerson()) }
+                NewTile(
+                    "Sphere", IconName.USERS, HalfYearlyGreen, Modifier.weight(1f),
+                    used = state.spheres.size, limit = FREE_SPHERES_LIMIT.takeIf { !state.isUnlimited }
+                ) { SpheresStore.openSheet(SheetState.SphereEdit(null)) }
+                NewTile("Event", IconName.PARTY, Amber, Modifier.weight(1f)) {
+                    val id = SpheresStore.addEvent()
+                    SpheresStore.closeSheet()
+                    onNavigate("/events/$id")
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ActionRow(
-    icon: IconName,
-    label: String,
-    badge: String? = null,
-    badgeAlert: Boolean = false,
-    onClick: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+private fun BigTile(label: String, hint: String, icon: IconName, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Tile(
+        on = false,
+        fill = tintColor(color, 30),
+        shadow = tintColor(color, 65),
+        isOption = false,
+        modifier = modifier.fillMaxHeight(),
+        onClick = onClick
+    ) {
+        Box(
+            modifier = Modifier.padding(top = 8.dp).size(64.dp).pixelFill(PxClipShape, Color.White),
+            contentAlignment = Alignment.Center
         ) {
-            PixelIcon(name = icon, size = 24.dp, tint = Ink)
-            Text(
+            PixelIcon(name = icon, size = 36.dp, tint = labelColors(color).fill)
+        }
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp).padding(top = 4.dp, bottom = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            FitText(
                 text = label,
-                style = TextStyle(
-                    fontFamily = SansFontFamily(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    color = Ink
-                ),
-                modifier = Modifier.weight(1f)
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, color = Ink)
             )
-            if (badge != null) {
-                Box(
-                    modifier = Modifier
-                        .pixelFill(PxClipShape, if (badgeAlert) tintColor(Amber, 35) else FieldBg)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = badge,
-                        style = TextStyle(
-                            fontFamily = SansFontFamily(),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            color = if (badgeAlert) Ink else Muted
-                        )
-                    )
-                }
-            }
-            PixelIcon(
-                name = IconName.CHEVRON_RIGHT,
-                size = 20.dp,
-                tint = Ink.copy(alpha = 0.3f)
+            Text(
+                text = hint,
+                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, lineHeight = 18.sp, color = Ink.copy(alpha = 0.6f), textAlign = TextAlign.Center)
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(Line)
-        )
+    }
+}
+
+/** [limit] is only set while there is one. */
+@Composable
+private fun NewTile(
+    label: String,
+    icon: IconName,
+    color: Color,
+    modifier: Modifier,
+    used: Int = 0,
+    limit: Int? = null,
+    onClick: () -> Unit
+) {
+    Tile(
+        on = false,
+        fill = tintColor(color, 18),
+        shadow = tintColor(color, 45),
+        isOption = false,
+        modifier = modifier.fillMaxHeight(),
+        onClick = onClick
+    ) {
+        PixelIcon(name = icon, size = 28.dp, tint = mixColors(labelColors(color).fill, Ink, 0.85f))
+        TileLabel(label, Ink)
+        if (limit != null) {
+            Text(
+                text = "$used of $limit",
+                style = TextStyle(
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = if (used >= limit) DangerText else Ink.copy(alpha = 0.55f)
+                )
+            )
+        }
     }
 }
