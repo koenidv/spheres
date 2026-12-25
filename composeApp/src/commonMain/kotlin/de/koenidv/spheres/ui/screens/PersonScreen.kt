@@ -1,5 +1,11 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.ui.components.StatusBarFade
@@ -193,9 +199,9 @@ private val KIND_COLOR = mapOf(
 )
 
 private val REMIND = listOf(
-    Pair(1, "1 day"),
-    Pair(3, "3 days"),
-    Pair(7, "1 week")
+    Triple(1, "1", "day"),
+    Triple(3, "3", "days"),
+    Triple(7, "1", "week")
 )
 
 private fun followUpIn(ts: Long, now: Long = currentTimeMillis()): String {
@@ -554,6 +560,7 @@ fun PersonScreen(
                 }
 
                 var pickReminder by remember(person.id) { mutableStateOf(false) }
+                val canWait = due != null && due.status != DueStatus.OK
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(
                         text = "Log interaction",
@@ -579,7 +586,7 @@ fun PersonScreen(
                             modifier = Modifier.weight(1f),
                             on = person.followUpAt != null
                         ) { pickReminder = !pickReminder }
-                        if (due != null && due.status != DueStatus.OK) {
+                        if (canWait) {
                             ActionTile(IconName.SNOOZE, "Wait 3 days", Amber, Modifier.weight(1f)) {
                                 SpheresStore.snooze(person.id, 3)
                             }
@@ -590,31 +597,15 @@ fun PersonScreen(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            for ((days, label) in REMIND) {
-                                Chip(
-                                    label = "In $label",
-                                    onClick = {
-                                        SpheresStore.setFollowUp(person.id, days)
-                                        pickReminder = false
-                                    }
-                                )
+                        ReminderBubble(
+                            followUpAt = person.followUpAt,
+                            // Points at the "Remind me" tile above
+                            pointer = if (canWait) 0.5f else 0.75f,
+                            onPick = { days ->
+                                SpheresStore.setFollowUp(person.id, days)
+                                pickReminder = false
                             }
-                            if (person.followUpAt != null) {
-                                Chip(
-                                    label = "Never mind",
-                                    icon = IconName.CLOSE,
-                                    onClick = {
-                                        SpheresStore.setFollowUp(person.id, null)
-                                        pickReminder = false
-                                    }
-                                )
-                            }
-                        }
+                        )
                     }
                 }
 
@@ -953,6 +944,70 @@ private fun FactLine(icon: IconName, text: String, set: Boolean, onClick: () -> 
                 color = Ink.copy(alpha = if (set) 0.75f else 0.4f)
             )
         )
+    }
+}
+
+/** When to be reminded, in a bubble that belongs to the tile above it. */
+@Composable
+private fun ReminderBubble(followUpAt: Long?, pointer: Float, onPick: (days: Int?) -> Unit) {
+    val strong = remember { labelColors(QuarterlyBlue) }
+    val fill = tintColor(QuarterlyBlue, 18)
+    val pickDay = rememberDatePicker(initialDateMillis = followUpAt ?: (currentTimeMillis() + 14 * DAY)) { picked ->
+        val tz = systemTimeZone()
+        val today = Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(tz).date
+        val days = Instant.fromEpochMilliseconds(picked).toLocalDateTime(tz).date.toEpochDays() - today.toEpochDays()
+        if (days >= 1) onPick(days.toInt()) else SpheresStore.showToast("Pick a day that's still to come")
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val u = 4.dp.toPx()
+                val x = size.width * pointer
+                drawRect(fill, Offset(x - u / 2, 0f), Size(u, u))
+                drawRect(fill, Offset(x - u * 1.5f, u), Size(u * 3, u))
+            }
+            .padding(top = 8.dp)
+            .pixelFill(PxClipShape, fill)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "When should we nudge you?",
+            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, color = Ink)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val tile = Modifier.weight(1f).fillMaxHeight()
+            val shadow = tintColor(QuarterlyBlue, 50)
+            for ((days, number, unit) in REMIND) {
+                Tile(on = false, fill = Color.White, shadow = shadow, onClick = { onPick(days) }, modifier = tile, isOption = false) {
+                    Box(Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = number,
+                            style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 26.sp, lineHeight = 28.sp, color = strong.fill)
+                        )
+                    }
+                    TileLabel(unit, Ink)
+                }
+            }
+            Tile(on = false, fill = Color.White, shadow = shadow, onClick = pickDay, modifier = tile, isOption = false) {
+                Box(Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
+                    PixelIcon(name = IconName.CALENDAR, size = 24.dp, tint = strong.fill)
+                }
+                TileLabel("Pick", Ink)
+            }
+        }
+        if (followUpAt != null) {
+            Text(
+                text = "Never mind, no reminder",
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = strong.fill),
+                modifier = Modifier.clickable { onPick(null) }.padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
     }
 }
 
