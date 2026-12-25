@@ -176,7 +176,7 @@ fun LocationEditor(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = "Search a city or address",
-                    modifier = Modifier.autoFocus(enabled = picked == null, delayMs = 250L),
+                    modifier = Modifier.autoFocus(delayMs = 250L),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() })
                 )

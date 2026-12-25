@@ -1,7 +1,11 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import de.koenidv.spheres.ui.theme.HalfYearlyGreen
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import de.koenidv.spheres.ui.components.AvatarRender
-import de.koenidv.spheres.ui.theme.mixColors
 import de.koenidv.spheres.ui.theme.QuarterlyBlue
 import de.koenidv.spheres.ui.theme.Amber
 import de.koenidv.spheres.ui.theme.WeeklyPink
@@ -10,7 +14,6 @@ import kotlin.math.max
 import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
@@ -107,6 +110,7 @@ fun SpheresScreen(
             .background(Color.White)
     ) {
         val narrow = maxWidth < 420.dp
+        val roomForArt = maxWidth >= 340.dp
         val gridWidth = maxWidth - 32.dp
         val pageScroll = rememberScrollState()
         Column(
@@ -135,7 +139,7 @@ fun SpheresScreen(
                         onNavigate("/events/$newEventId")
                     }
                 ) {
-                    if (narrow) {
+                    if (!roomForArt) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -164,17 +168,12 @@ fun SpheresScreen(
                             }
                             PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Ink)
                         }
-                    } else Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(132.dp)
+                    } else Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp).height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PartyArt(people = people, modifier = Modifier.align(Alignment.BottomEnd))
-
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth(0.62f)
-                                .align(Alignment.TopStart)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         ) {
                             Text(
                                 text = "Start event",
@@ -195,26 +194,28 @@ fun SpheresScreen(
                                     color = Ink.copy(alpha = 0.7f)
                                 )
                             )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.weight(1f))
+                            Row(
+                                modifier = Modifier
+                                    .pixelFill(PxClipShape, Ink)
+                                    .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Start",
+                                    style = TextStyle(
+                                        fontFamily = SansFontFamily(),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp,
+                                        color = Color.White
+                                    )
+                                )
+                                PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Color.White)
+                            }
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .pixelFill(PxClipShape, Ink)
-                                .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Start",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 15.sp,
-                                    color = Color.White
-                                )
-                            )
-                            PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Color.White)
-                        }
+                        PartyArt(people = people, modifier = Modifier.align(Alignment.Bottom))
                     }
                 }
             }
@@ -480,70 +481,74 @@ private fun CountPill(count: Int) {
 private fun Modifier.selectedOutline(selected: Boolean): Modifier =
     if (selected) border(2.dp, Ink, PxClipShape) else this
 
-private val BALLOON = listOf(
-    "...#####...",
-    "..#######..",
-    ".##oo#####.",
-    "##oo######+",
-    "##o#######+",
-    "##########+",
-    "##########+",
-    ".########+.",
-    "..######+..",
-    "...####+...",
-    "....##+....",
-    ".....#.....",
-    "....###...."
+private val PARTY_HAT = listOf(
+    "....o....",
+    "...ooo...",
+    "....o....",
+    "...###...",
+    "...#o#...",
+    "..##o##..",
+    "..#o###..",
+    ".##o####.",
+    ".#######."
 )
 
-private class Balloon(val x: Float, val y: Float, val color: Color)
+private class Guest(val x: Dp, val size: Dp, val shirt: String, val hat: Color, val trim: Color)
 
-private val BALLOONS = listOf(
-    Balloon(0f, 16f, WeeklyPink),
-    Balloon(40f, 0f, Amber),
-    Balloon(80f, 20f, QuarterlyBlue)
+// The one in the middle stands in front, so comes last
+private val GUESTS = listOf(
+    Guest((-2).dp, 46.dp, "#eb78b0", QuarterlyBlue, Color.White),
+    Guest(64.dp, 46.dp, "#5b9cf0", Amber, Color.White),
+    Guest(28.dp, 52.dp, "#f0a83c", HalfYearlyGreen, Color.White)
 )
 
-/** A few of your people at a party, each with a balloon. */
+/** Where confetti floats, in dp, by color. */
+private val CONFETTI = listOf(
+    WeeklyPink to listOf(8 to 22, 60 to 4, 98 to 30, 34 to 38),
+    Amber to listOf(24 to 6, 78 to 20, 2 to 46, 50 to 24),
+    QuarterlyBlue to listOf(42 to 12, 90 to 8, 14 to 36, 72 to 38),
+    HalfYearlyGreen to listOf(6 to 4, 66 to 28, 104 to 48, 28 to 24)
+)
+
+/** A few of your people at a party. */
 @Composable
 private fun PartyArt(people: List<Person>, modifier: Modifier = Modifier) {
     val guests = remember(people) {
         val known = people.take(3).map { it.name to it.avatar }
         known + listOf("Ada", "Ben", "Cy").drop(known.size).map { it to null }
     }
-    Box(modifier = modifier.size(width = 108.dp, height = 128.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // Whole pixels, so there are no seams between them
-            val u = max(1f, round(2.5.dp.toPx()))
-            for (b in BALLOONS) {
-                val left = round(b.x.dp.toPx())
-                val top = round(b.y.dp.toPx())
-                val bottom = top + BALLOON.size * u
-                val thread = max(1f, round(1.dp.toPx()))
-                drawRect(Ink.copy(alpha = 0.35f), Offset(left + 5.5f * u - thread / 2, bottom), Size(thread, size.height - 30.dp.toPx() - bottom))
-                BALLOON.forEachIndexed { y, row ->
-                    row.forEachIndexed { x, c ->
-                        val color = when (c) {
-                            '#' -> b.color
-                            'o' -> mixColors(b.color, Color.White, 0.35f)
-                            '+' -> mixColors(b.color, Ink, 0.82f)
-                            else -> null
-                        }
-                        if (color != null) drawRect(color, Offset(left + x * u, top + y * u), Size(u, u))
-                    }
+    Box(
+        modifier = modifier
+            .size(width = 108.dp, height = 128.dp)
+            .drawBehind {
+                val u = round(3.dp.toPx())
+                for ((color, spots) in CONFETTI) for ((x, y) in spots) {
+                    drawRect(color, Offset(round(x.dp.toPx()), round(y.dp.toPx())), Size(u, u))
                 }
             }
-        }
-        // The one in the middle stands in front
-        for (i in listOf(0, 2, 1)) {
+    ) {
+        GUESTS.forEachIndexed { i, guest ->
             val (name, avatar) = guests[i]
-            val size = if (i == 1) 48.dp else 42.dp
             AvatarRender(
                 name = name,
-                colorHex = listOf("#eb78b0", "#f0a83c", "#5b9cf0")[i],
+                colorHex = guest.shirt,
                 config = avatar,
-                size = size,
-                modifier = Modifier.align(Alignment.BottomStart).offset(x = listOf((-4).dp, 30.dp, 70.dp)[i])
+                size = guest.size,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = guest.x)
+                    .drawWithContent {
+                        drawContent()
+                        // Whole pixels, so there are no seams between them
+                        val u = max(1f, round(2.5.dp.toPx()))
+                        val left = round((size.width - 9 * u) / 2f)
+                        val top = round(size.height * 0.14f) - PARTY_HAT.size * u
+                        PARTY_HAT.forEachIndexed { y, row ->
+                            row.forEachIndexed { x, c ->
+                                if (c != '.') drawRect(if (c == '#') guest.hat else guest.trim, Offset(left + x * u, top + y * u), Size(u, u))
+                            }
+                        }
+                    }
             )
         }
     }
