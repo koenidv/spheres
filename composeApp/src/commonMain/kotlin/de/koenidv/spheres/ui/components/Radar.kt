@@ -140,11 +140,16 @@ fun layoutRadar(width: Float, counts: List<Int>): RadarLayout {
         for (n in 0 until total) {
             val row = n / perRow
             val slot = n % perRow
-            val k = order[slot]
+            // An even last row would leave a hole on the left, so it moves half a cell over
+            val inRow = min(perRow, total - row * perRow)
+            val shift = if (inRow % 2 == 0) 0.5f else 0f
+            val k = order[slot] - shift
+            // As low as the next full cell further out, which keeps clear of the names above
+            val low = if (shift == 0f) dip[slot] else arcOffset(radius, cx, cx + (abs(k) + shift) * cellW)
             cells.add(
                 RadarCell(
                     x = cx + k * cellW,
-                    y = arcTop + ROW_OFFSET + row * CELL_H + dip[slot],
+                    y = arcTop + ROW_OFFSET + row * CELL_H + low,
                     index = n,
                     ghost = counts[i] == 0
                 )

@@ -1,13 +1,12 @@
 package de.koenidv.spheres.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -22,24 +21,22 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun StatusBarFade(scrolled: () -> Int, after: Dp = 0.dp) {
-    Column(
+    Box(
         Modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = ((scrolled() - after.toPx()) / 24.dp.toPx()).coerceIn(0f, 1f) }
-    ) {
-        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Color.White.copy(alpha = SOLID)))
-        Spacer(
-            Modifier.fillMaxWidth().height(20.dp).background(
-                // Eased, a straight fade ends in a visible edge
+            .background(
+                // Fades all the way down, and eases out so it doesn't end in a visible edge
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = SOLID),
-                    0.35f to Color.White.copy(alpha = 0.66f),
-                    0.7f to Color.White.copy(alpha = 0.2f),
+                    0f to Color.White.copy(alpha = 0.95f),
+                    0.25f to Color.White.copy(alpha = 0.86f),
+                    0.5f to Color.White.copy(alpha = 0.62f),
+                    0.75f to Color.White.copy(alpha = 0.26f),
+                    0.9f to Color.White.copy(alpha = 0.07f),
                     1f to Color.White.copy(alpha = 0f)
                 )
             )
-        )
-    }
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .height(32.dp)
+    )
 }
-
-private const val SOLID = 0.94f
