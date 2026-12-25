@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.platform.Haptic
+import de.koenidv.spheres.platform.haptic
+import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
@@ -35,7 +38,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,7 +85,6 @@ import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.WeeklyPink
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
 import kotlinx.datetime.toLocalDateTime
@@ -208,10 +209,11 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
+        val pageScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current)
@@ -536,7 +538,10 @@ fun SettingsScreen(
                                             scope.launch {
                                                 val granted = PlatformNotifications.requestPermission()
                                                 notificationsGranted = granted
-                                                if (granted) SpheresStore.syncReminders()
+                                                if (granted) {
+                                                    haptic(Haptic.TOGGLE_ON)
+                                                    SpheresStore.syncReminders()
+                                                }
                                                 SpheresStore.showToast(
                                                     if (granted) "Reminders are on!" else "No problem, no reminders then"
                                                 )
@@ -599,6 +604,7 @@ fun SettingsScreen(
                                             .size(width = 56.dp, height = 32.dp)
                                             .pixelClickable(PxClipShape, if (phoneEnabled) Ink else Ink.copy(alpha = 0.15f)) {
                                                 if (phoneEnabled) {
+                                                    haptic(Haptic.TOGGLE_OFF)
                                                     SpheresStore.setPhoneIntegrationEnabled(false)
                                                 } else {
                                                     phoneDisclosure = true
@@ -673,6 +679,7 @@ fun SettingsScreen(
                 }
             }
         }
+        StatusBarFade(scrolled = { pageScroll.value })
     }
 }
 

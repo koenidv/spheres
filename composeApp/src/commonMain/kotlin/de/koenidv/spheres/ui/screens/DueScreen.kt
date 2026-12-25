@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
@@ -222,10 +223,11 @@ fun DueScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
+        val pageScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current)
@@ -633,6 +635,7 @@ fun DueScreen(
                 }
             }
         }
+        StatusBarFade(scrolled = { pageScroll.value })
     }
 }
 

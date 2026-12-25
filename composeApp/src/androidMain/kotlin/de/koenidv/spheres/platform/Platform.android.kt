@@ -188,6 +188,12 @@ actual fun haptic(kind: Haptic) {
             Haptic.SELECT ->
                 if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.SEGMENT_TICK
                 else HapticFeedbackConstants.CLOCK_TICK
+            Haptic.TOGGLE_ON ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.TOGGLE_ON
+                else HapticFeedbackConstants.CLOCK_TICK
+            Haptic.TOGGLE_OFF ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.TOGGLE_OFF
+                else HapticFeedbackConstants.CLOCK_TICK
             Haptic.THRESHOLD ->
                 if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
                 else HapticFeedbackConstants.CONTEXT_CLICK

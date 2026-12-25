@@ -1,5 +1,12 @@
 package de.koenidv.spheres.ui.components
 
+import kotlin.math.round
+import kotlin.math.max
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.foundation.background
@@ -17,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -164,26 +170,7 @@ internal fun NavTabItem(
     ) {
         Box {
             PixelIcon(name = tab.icon, size = 24.dp, tint = color)
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = 12.dp, y = (-6).dp)
-                        .pixelFill(PxClipShape, Coral)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                        style = TextStyle(
-                            fontFamily = SansFontFamily(),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.sp,
-                            lineHeight = 11.sp,
-                            color = Color.White
-                        )
-                    )
-                }
-            }
+            if (badgeCount > 0) DueDot(badgeCount, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
         }
         FitText(
             text = tab.label,
@@ -196,5 +183,22 @@ internal fun NavTabItem(
             ),
             modifier = Modifier.padding(top = 4.dp)
         )
+    }
+}
+
+/** Someone is waiting. How many is on the Due screen itself. */
+@Composable
+internal fun DueDot(count: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(14.dp).semantics { contentDescription = "$count waiting" }) {
+        // Whole pixels, a round dot is small enough to look crooked otherwise
+        val u = max(1f, round(size.width / 8f))
+        fun dot(inset: Int, color: Color) {
+            val from = inset * u
+            val length = (8 - inset * 2) * u
+            drawRect(color, Offset(from + u, from), Size(length - u * 2, length))
+            drawRect(color, Offset(from, from + u), Size(length, length - u * 2))
+        }
+        dot(0, Color.White)
+        dot(1, Coral)
     }
 }

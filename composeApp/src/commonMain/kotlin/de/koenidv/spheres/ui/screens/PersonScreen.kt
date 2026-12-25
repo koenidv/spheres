@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.platform.haptic
+import de.koenidv.spheres.platform.Haptic
+import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.theme.mixColors
 import de.koenidv.spheres.ui.theme.labelColors
 import de.koenidv.spheres.ui.theme.MonthlyPurple
@@ -299,10 +302,11 @@ fun PersonScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
+        val pageScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current)
         ) {
@@ -796,6 +800,7 @@ fun PersonScreen(
                 }
             }
         }
+        StatusBarFade(scrolled = { pageScroll.value }, after = 90.dp)
 
         val intervalOptions = INTERVALS.map { spec ->
             PopupMenuOption(
@@ -1158,6 +1163,7 @@ private fun GiftsCard(person: Person, startAdding: Boolean) {
                                 .background(if (g.done) Ink else Color.White)
                                 .border(2.dp, Ink)
                                 .clickable {
+                                    haptic(if (g.done) Haptic.TOGGLE_OFF else Haptic.TOGGLE_ON)
                                     val updated = person.gifts.map { if (it.id == g.id) it.copy(done = !it.done) else it }
                                     SpheresStore.updatePerson(person.id) { it.copy(gifts = updated) }
                                 },

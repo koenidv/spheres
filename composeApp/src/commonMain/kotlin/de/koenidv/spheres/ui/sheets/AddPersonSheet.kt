@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -725,7 +726,10 @@ private fun PixelChip(
             .heightIn(min = 36.dp)
             .clip(PxClipShape)
             .background(bg)
-            .clickable(onClick = onClick)
+            .clickable {
+                haptic()
+                onClick()
+            }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {

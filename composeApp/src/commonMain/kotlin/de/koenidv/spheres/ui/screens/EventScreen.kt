@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import de.koenidv.spheres.ui.components.saveOnLeave
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.heightIn
@@ -17,8 +19,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,7 +63,6 @@ import de.koenidv.spheres.domain.DAY
 import de.koenidv.spheres.domain.EventLimitStatus
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
 import de.koenidv.spheres.domain.Person
-import de.koenidv.spheres.domain.SocialEvent
 import de.koenidv.spheres.domain.evaluateEventLimitStatus
 import de.koenidv.spheres.domain.eventGraceRemainingMs
 import de.koenidv.spheres.domain.formatDay
@@ -159,7 +158,7 @@ fun EventScreen(
     val focusManager = LocalFocusManager.current
     var isRenaming by remember(event.id) { mutableStateOf(isJustCreated) }
     var renameDraft by remember(event.id, event.name) {
-        mutableStateOf(if (isJustCreated) "" else event.name)
+        mutableStateOf(if (isJustCreated) TextFieldValue() else TextFieldValue(event.name, TextRange(event.name.length)))
     }
     var quickAddInput by remember { mutableStateOf("") }
 
@@ -240,7 +239,7 @@ fun EventScreen(
                                     .fillMaxWidth()
                                     .background(Color.Transparent)
                                     .saveOnLeave {
-                                        val v = renameDraft.trim()
+                                        val v = renameDraft.text.trim()
                                         if (v.isNotBlank() && v != event.name) {
                                             SpheresStore.updateEvent(event.id, name = v)
                                         }
@@ -249,7 +248,7 @@ fun EventScreen(
                                     .autoFocus(delayMs = if (isJustCreated) 150L else 0L),
                                 decorationBox = { innerTextField ->
                                     Box {
-                                        if (renameDraft.isEmpty()) {
+                                        if (renameDraft.text.isEmpty()) {
                                             Text(
                                                 text = event.name,
                                                 style = TextStyle(
@@ -276,7 +275,7 @@ fun EventScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.clickable {
-                                    renameDraft = event.name
+                                    renameDraft = TextFieldValue(event.name, TextRange(event.name.length))
                                     isRenaming = true
                                 }
                             )

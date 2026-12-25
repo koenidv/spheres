@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
@@ -217,7 +219,9 @@ fun PeopleScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
+        val listState = rememberLazyListState()
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = statusInsets.calculateTopPadding() + 12.dp,
@@ -455,6 +459,7 @@ fun PeopleScreen(
                 }
             }
         }
+        StatusBarFade(scrolled = { if (listState.firstVisibleItemIndex > 0) Int.MAX_VALUE else listState.firstVisibleItemScrollOffset })
 
         val options = when (activeMenu?.kind) {
             FilterKind.SPHERE -> listOf(

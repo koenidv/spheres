@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.platform.haptic
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedContent
@@ -232,7 +233,10 @@ private fun DatePickerContent(
         initialPage = monthPage(initial.year, initial.monthNumber)
     ) { PageCount }
     val scope = rememberCoroutineScope()
-    val onSelect = remember { { date: LocalDate -> selected = date } }
+    val onSelect = remember { { date: LocalDate ->
+            haptic()
+            selected = date
+        } }
     val styles = LocalPickerStyles.current
 
     val shownYear = MinYear + pagerState.currentPage / 12

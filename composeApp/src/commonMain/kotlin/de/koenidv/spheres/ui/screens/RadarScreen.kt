@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.foundation.layout.heightIn
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -43,7 +43,6 @@ import de.koenidv.spheres.domain.entriesByPerson
 import de.koenidv.spheres.domain.funFact
 import de.koenidv.spheres.domain.inSphere
 import de.koenidv.spheres.domain.intervalInfo
-import de.koenidv.spheres.domain.relationshipQuality
 import de.koenidv.spheres.ui.components.DueStatus
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.LocalWindowClass
@@ -51,7 +50,6 @@ import de.koenidv.spheres.ui.components.PixelIconButton
 import de.koenidv.spheres.ui.components.PersonMenu
 import de.koenidv.spheres.ui.components.PersonMenuTarget
 import de.koenidv.spheres.ui.components.PxClipShape
-import de.koenidv.spheres.domain.Quality
 import de.koenidv.spheres.ui.components.Radar
 import de.koenidv.spheres.ui.components.RadarPerson
 import de.koenidv.spheres.ui.components.rememberLiveNow
@@ -98,21 +96,12 @@ fun RadarScreen(
                 de.koenidv.spheres.domain.DueStatus.SOON -> DueStatus.SOON
                 else -> DueStatus.OK
             }
-            val rq = relationshipQuality(pEntries)?.quality
-            val q = when (rq) {
-                de.koenidv.spheres.domain.Quality.BAD -> Quality.BAD
-                de.koenidv.spheres.domain.Quality.REGULAR -> Quality.REGULAR
-                de.koenidv.spheres.domain.Quality.GOOD -> Quality.GOOD
-                de.koenidv.spheres.domain.Quality.AMAZING -> Quality.AMAZING
-                null -> null
-            }
             RadarPerson(
                 id = p.id,
                 name = p.name,
                 intervalDays = p.intervalDays ?: 30,
                 score = cs,
                 status = st,
-                quality = q,
                 avatar = p.avatar,
                 photoUrl = p.photoUrl
             )
@@ -257,6 +246,7 @@ fun RadarScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        StatusBarFade(scrolled = { scrollState.value })
 
         PersonMenu(
             target = menuTarget,

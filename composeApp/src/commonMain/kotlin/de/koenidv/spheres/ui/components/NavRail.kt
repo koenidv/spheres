@@ -154,26 +154,7 @@ private fun RailItem(
     ) {
         Box {
             PixelIcon(name = icon, size = 24.dp, tint = color)
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = 12.dp, y = (-6).dp)
-                        .pixelFill(PxClipShape, Coral)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                        style = TextStyle(
-                            fontFamily = SansFontFamily(),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.sp,
-                            lineHeight = 11.sp,
-                            color = Color.White
-                        )
-                    )
-                }
-            }
+            if (badgeCount > 0) DueDot(badgeCount, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
         }
         FitText(
             text = label,

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.Canvas
@@ -103,10 +104,11 @@ fun SpheresScreen(
     ) {
         val narrow = maxWidth < 420.dp
         val gridWidth = maxWidth - 32.dp
+        val pageScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current)
@@ -393,6 +395,7 @@ fun SpheresScreen(
                 }
             }
         }
+        StatusBarFade(scrolled = { pageScroll.value })
     }
 }
 

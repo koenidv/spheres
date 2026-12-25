@@ -81,6 +81,10 @@ enum class Haptic {
     /** Another option was picked. */
     SELECT,
 
+    /** A switch was flipped. */
+    TOGGLE_ON,
+    TOGGLE_OFF,
+
     /** A drag went far enough to do something when let go. */
     THRESHOLD,
 

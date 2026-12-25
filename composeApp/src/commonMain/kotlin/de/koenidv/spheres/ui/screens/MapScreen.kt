@@ -224,6 +224,11 @@ fun MapScreen(
             if (!toggledOff) onNavigate("/people/${c.ids.first()}")
             return
         }
+        if (c.size == 1) {
+            selected = null
+            onNavigate("/people/${c.ids.first()}")
+            return
+        }
         selected = if (selected?.key == c.key) null else c
     }
 

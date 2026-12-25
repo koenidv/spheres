@@ -154,11 +154,13 @@ actual val isWebPlatform: Boolean = false
 // Kept around, a new generator can play too late
 private val selectionFeedback by lazy { UISelectionFeedbackGenerator() }
 private val impactFeedback by lazy { UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium) }
+private val switchFeedback by lazy { UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleLight) }
 private val resultFeedback by lazy { UINotificationFeedbackGenerator() }
 
 actual fun haptic(kind: Haptic) {
     when (kind) {
         Haptic.SELECT -> selectionFeedback.selectionChanged()
+        Haptic.TOGGLE_ON, Haptic.TOGGLE_OFF -> switchFeedback.impactOccurred()
         Haptic.THRESHOLD -> impactFeedback.impactOccurred()
         Haptic.SUCCESS -> resultFeedback.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
     }

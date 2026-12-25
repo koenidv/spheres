@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.StatusBarFade
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import de.koenidv.spheres.ui.components.autoFocus
 import de.koenidv.spheres.ui.components.saveOnLeave
 import androidx.compose.ui.platform.LocalFocusManager
@@ -31,7 +34,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -89,7 +91,6 @@ import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
-import de.koenidv.spheres.ui.theme.tintColor
 
 private data class MemberRowData(val person: Person, val priority: Double, val entries: List<Entry>?)
 
@@ -145,7 +146,7 @@ fun SphereScreen(
     var searchQuery by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     var isRenaming by remember { mutableStateOf(false) }
-    var renameDraft by remember(sphere.name) { mutableStateOf(sphere.name) }
+    var renameDraft by remember(sphere.name) { mutableStateOf(TextFieldValue(sphere.name, TextRange(sphere.name.length))) }
 
     val byPerson = remember(entries) { entriesByPerson(entries) }
     val now = rememberLiveNow()
@@ -179,10 +180,11 @@ fun SphereScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
+        val pageScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current)
@@ -224,7 +226,7 @@ fun SphereScreen(
                                 .fillMaxWidth()
                                 .background(Color.Transparent)
                                 .saveOnLeave {
-                                    val v = renameDraft.trim()
+                                    val v = renameDraft.text.trim()
                                     if (v.isNotBlank() && v != sphere.name) {
                                         SpheresStore.updateSphere(sphere.id, name = v)
                                     }
@@ -244,7 +246,7 @@ fun SphereScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable {
-                                renameDraft = sphere.name
+                                renameDraft = TextFieldValue(sphere.name, TextRange(sphere.name.length))
                                 isRenaming = true
                             }
                         )
@@ -484,6 +486,7 @@ fun SphereScreen(
                 }
             }
         }
+        StatusBarFade(scrolled = { pageScroll.value })
     }
 }
 

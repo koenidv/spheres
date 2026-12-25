@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.INTERVALS
-import de.koenidv.spheres.domain.Quality
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
@@ -134,7 +133,8 @@ fun layoutRadar(width: Float, counts: List<Int>): RadarLayout {
     var arcTop = TOP_PAD
     var lowest = TOP_PAD
     for (i in counts.indices) {
-        val total = counts[i] + 1
+        // An empty ring has room to add someone
+        val total = max(counts[i], 1)
         val rows = ceil(total.toFloat() / perRow).toInt()
         val cells = mutableListOf<RadarCell>()
         for (n in 0 until total) {
@@ -146,7 +146,7 @@ fun layoutRadar(width: Float, counts: List<Int>): RadarLayout {
                     x = cx + k * cellW,
                     y = arcTop + ROW_OFFSET + row * CELL_H + dip[slot],
                     index = n,
-                    ghost = (n == total - 1)
+                    ghost = counts[i] == 0
                 )
             )
         }
@@ -229,45 +229,16 @@ private fun DrawScope.drawDashedFrame(color: Color, stroke: Float, corner: Float
     }
 }
 
-private fun DrawScope.drawNotchedRect(color: Color, topLeft: Offset, size: Size, notch: Float) {
-    drawRect(color, Offset(topLeft.x + notch, topLeft.y), Size(size.width - notch * 2, size.height))
-    drawRect(color, Offset(topLeft.x, topLeft.y + notch), Size(size.width, size.height - notch * 2))
-}
-
-/** The plaque on top of a ring: how often, and how many people that is. */
+/** A ring's name, just inside its line. Quiet, the people are what matters. */
 @Composable
 private fun RadarTag(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
-    val sans = SansFontFamily()
-    val colors = remember(color) { labelColors(color) }
-    Row(
-        modifier = modifier
-            .drawBehind {
-                val px = 2.dp.toPx()
-                // White rim, so the plaque stands off the ring it sits on
-                drawNotchedRect(Color.White, Offset.Zero, size, px * 2)
-                val w = size.width - px * 2
-                val h = size.height - px * 2
-                drawNotchedRect(mixColors(colors.fill, Ink, 0.7f), Offset(px, px), Size(w, h), px)
-                drawNotchedRect(colors.fill, Offset(px, px), Size(w, h - px), px)
-                drawRect(mixColors(colors.fill, Color.White, 0.7f), Offset(px * 2, px), Size(w - px * 2, px))
-            }
-            .padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, color = colors.text),
-            maxLines = 1
-        )
-        Text(
-            text = count.toString(),
-            style = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, color = if (colors.text == Color.White) colors.fill else Ink),
-            maxLines = 1,
-            modifier = Modifier
-                .drawBehind { drawNotchedRect(Color.White, Offset.Zero, size, 2.dp.toPx()) }
-                .padding(horizontal = 6.dp, vertical = 1.dp)
-        )
+    val tint = remember(color) { mixColors(labelColors(color).fill, Ink, 0.82f) }
+    val style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, color = tint)
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(text = label, style = style, maxLines = 1)
+        if (count > 0) {
+            Text(text = count.toString(), style = style.copy(fontWeight = FontWeight.Medium, color = tint.copy(alpha = 0.65f)), maxLines = 1)
+        }
     }
 }
 
@@ -281,7 +252,6 @@ data class RadarPerson(
     val intervalDays: Int,
     val score: Int,
     val status: DueStatus,
-    val quality: Quality? = null,
     val avatar: AvatarConfig? = null,
     val photoUrl: String? = null,
 )
@@ -518,10 +488,10 @@ fun Radar(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    // Centred on the line, whatever the text size
+                                    // Between the line and the first people
                                     .layout { measurable, constraints ->
                                         val tag = measurable.measure(constraints)
-                                        layout(tag.width, tag.height) { tag.place(0, arcTopPx(si) - tag.height / 2) }
+                                        layout(tag.width, tag.height) { tag.place(0, arcTopPx(si) + 7.dp.roundToPx()) }
                                     },
                                 contentAlignment = Alignment.TopCenter
                             ) {
@@ -731,29 +701,7 @@ private fun RadarPersonContent(
             }
         }
 
-        // The plusses hang off the bar rather than the name, which needs the full width
-        val plusses = when (person.quality) {
-            Quality.GOOD -> 2
-            Quality.AMAZING -> 3
-            else -> 0
-        }
-        val plusColor = remember(band.colorHex) {
-            val label = labelColors(parseHexColor(band.colorHex))
-            if (label.text == Color.White) label.fill else mixColors(label.fill, Ink, 0.8f)
-        }
-        Box(
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .drawBehind {
-                    val u = max(1f, round(2.dp.toPx()))
-                    val top = round(size.height / 2f - u * 1.5f)
-                    for (i in 0 until plusses) {
-                        val x = round(size.width + 3.dp.toPx()) + i * (u * 3 + 1.dp.toPx())
-                        drawRect(plusColor, Offset(x, top + u), Size(u * 3, u))
-                        drawRect(plusColor, Offset(x + u, top), Size(u, u * 3))
-                    }
-                }
-        ) {
+        Box(modifier = Modifier.padding(top = 4.dp)) {
             HealthBar(score = person.score)
         }
 
@@ -802,12 +750,12 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(y = (b.arcTop - 11f).dp),
+                        .offset(y = (b.arcTop + 9f).dp),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(80.dp, 24.dp)
+                            .size(56.dp, 12.dp)
                             .pixelFill(PxClipShape, Color(0xFFE4E4E4))
                     )
                 }
