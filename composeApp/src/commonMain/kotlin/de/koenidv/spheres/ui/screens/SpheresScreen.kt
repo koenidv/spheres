@@ -1,5 +1,12 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.AvatarRender
+import de.koenidv.spheres.ui.theme.mixColors
+import de.koenidv.spheres.ui.theme.QuarterlyBlue
+import de.koenidv.spheres.ui.theme.Amber
+import de.koenidv.spheres.ui.theme.WeeklyPink
+import kotlin.math.round
+import kotlin.math.max
 import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
@@ -61,7 +68,6 @@ import de.koenidv.spheres.ui.components.ButtonSize
 import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.PersonAvatar
-import de.koenidv.spheres.ui.components.PixelAvatar
 import de.koenidv.spheres.ui.components.PixelButton
 import de.koenidv.spheres.ui.components.PixelIcon
 import de.koenidv.spheres.ui.components.PixelPanel
@@ -73,8 +79,6 @@ import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
-import kotlin.math.abs
-import kotlin.math.hypot
 
 @Composable
 fun SpheresScreen(
@@ -165,13 +169,7 @@ fun SpheresScreen(
                             .fillMaxWidth()
                             .height(132.dp)
                     ) {
-                        ArcArt(
-                            color = accentColor,
-                            people = people,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .offset(x = 4.dp, y = 4.dp)
-                        )
+                        PartyArt(people = people, modifier = Modifier.align(Alignment.BottomEnd))
 
                         Column(
                             modifier = Modifier
@@ -482,75 +480,71 @@ private fun CountPill(count: Int) {
 private fun Modifier.selectedOutline(selected: Boolean): Modifier =
     if (selected) border(2.dp, Ink, PxClipShape) else this
 
-private data class ArcSpec(val cx: Float, val cy: Float, val r: Float, val alpha: Float)
-
-private val ARCS = listOf(
-    ArcSpec(27f, 17f, 16f, 0.35f),
-    ArcSpec(20f, 17f, 11f, 0.60f),
-    ArcSpec(26f, 17f, 6f, 1.0f)
+private val BALLOON = listOf(
+    "...#####...",
+    "..#######..",
+    ".##oo#####.",
+    "##oo######+",
+    "##o#######+",
+    "##########+",
+    "##########+",
+    ".########+.",
+    "..######+..",
+    "...####+...",
+    "....##+....",
+    ".....#.....",
+    "....###...."
 )
 
-@Composable
-private fun ArcArt(
-    color: Color,
-    people: List<Person>,
-    modifier: Modifier = Modifier
-) {
-    val names = remember(people) {
-        if (people.isNotEmpty()) people.map { it.name } else listOf("Ada", "Ben", "Cy")
-    }
-    val spots = listOf(
-        Pair(6.dp, 38.dp),
-        Pair(48.dp, 14.dp),
-        Pair(84.dp, 44.dp)
-    )
+private class Balloon(val x: Float, val y: Float, val color: Color)
 
-    Box(
-        modifier = modifier
-            .size(width = 112.dp, height = 72.dp)
-    ) {
+private val BALLOONS = listOf(
+    Balloon(0f, 16f, WeeklyPink),
+    Balloon(40f, 0f, Amber),
+    Balloon(80f, 20f, QuarterlyBlue)
+)
+
+/** A few of your people at a party, each with a balloon. */
+@Composable
+private fun PartyArt(people: List<Person>, modifier: Modifier = Modifier) {
+    val guests = remember(people) {
+        val known = people.take(3).map { it.name to it.avatar }
+        known + listOf("Ada", "Ben", "Cy").drop(known.size).map { it to null }
+    }
+    Box(modifier = modifier.size(width = 108.dp, height = 128.dp)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val cellW = size.width / 28f
-            val cellH = size.height / 18f
-            for (a in ARCS) {
-                for (y in 0 until 18) {
-                    if (y > a.cy) continue
-                    for (x in 0 until 28) {
-                        val d = hypot(x + 0.5f - a.cx, y + 0.5f - a.cy)
-                        if (abs(d - a.r) < 0.62f) {
-                            drawRect(
-                                color = color.copy(alpha = a.alpha),
-                                topLeft = Offset(x * cellW, y * cellH),
-                                size = Size(cellW, cellH)
-                            )
+            // Whole pixels, so there are no seams between them
+            val u = max(1f, round(2.5.dp.toPx()))
+            for (b in BALLOONS) {
+                val left = round(b.x.dp.toPx())
+                val top = round(b.y.dp.toPx())
+                val bottom = top + BALLOON.size * u
+                val thread = max(1f, round(1.dp.toPx()))
+                drawRect(Ink.copy(alpha = 0.35f), Offset(left + 5.5f * u - thread / 2, bottom), Size(thread, size.height - 30.dp.toPx() - bottom))
+                BALLOON.forEachIndexed { y, row ->
+                    row.forEachIndexed { x, c ->
+                        val color = when (c) {
+                            '#' -> b.color
+                            'o' -> mixColors(b.color, Color.White, 0.35f)
+                            '+' -> mixColors(b.color, Ink, 0.82f)
+                            else -> null
                         }
+                        if (color != null) drawRect(color, Offset(left + x * u, top + y * u), Size(u, u))
                     }
                 }
             }
         }
-
-        spots.forEachIndexed { i, (left, top) ->
-            Box(
-                modifier = Modifier
-                    .offset(x = left, y = top)
-                    .size(32.dp)
-                    .pixelFill(PxClipShape, Color.White)
-                    .padding(2.dp)
-            ) {
-                if (people.isNotEmpty()) {
-                    PersonAvatar(
-                        person = people[i % people.size],
-                        colorHex = "#9d7ce7",
-                        size = 28.dp
-                    )
-                } else {
-                    PixelAvatar(
-                        name = names[i % names.size],
-                        colorHex = "#9d7ce7",
-                        size = 28.dp
-                    )
-                }
-            }
+        // The one in the middle stands in front
+        for (i in listOf(0, 2, 1)) {
+            val (name, avatar) = guests[i]
+            val size = if (i == 1) 48.dp else 42.dp
+            AvatarRender(
+                name = name,
+                colorHex = listOf("#eb78b0", "#f0a83c", "#5b9cf0")[i],
+                config = avatar,
+                size = size,
+                modifier = Modifier.align(Alignment.BottomStart).offset(x = listOf((-4).dp, 30.dp, 70.dp)[i])
+            )
         }
     }
 }
