@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.TileLabel
+import de.koenidv.spheres.ui.components.Tile
 import de.koenidv.spheres.ui.components.rememberDatePicker
 import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.ui.theme.Amber
@@ -23,24 +25,15 @@ import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.components.PixelIcon
 import de.koenidv.spheres.ui.components.PanelClipShape
 import de.koenidv.spheres.ui.components.MoodFace
-import de.koenidv.spheres.ui.components.FitText
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.domain.relativeDays
 import de.koenidv.spheres.domain.Person
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -440,60 +433,4 @@ private fun MoodPicker(value: Quality?, onChange: (Quality?) -> Unit) {
             }
         }
     }
-}
-
-/** A big pixel button that sinks when pressed and stays a little lower while picked. */
-@Composable
-private fun Tile(
-    on: Boolean,
-    fill: Color,
-    shadow: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val sink = if (pressed) 4.dp else if (on) 2.dp else 0.dp
-    Column(
-        modifier = modifier
-            .selectable(
-                selected = on,
-                interactionSource = source,
-                indication = null,
-                role = Role.RadioButton,
-                onClick = {
-                    haptic()
-                    onClick()
-                }
-            )
-            .padding(bottom = 4.dp)
-            .offset(y = sink)
-            .drawBehind {
-                val s = 4.dp.toPx()
-                val drop = s - sink.toPx()
-                drawRect(shadow, Offset(s, size.height - s), Size(size.width - s * 2, s + drop))
-                drawRect(shadow, Offset(0f, size.height - s * 2), Size(size.width, s + drop))
-            }
-            .pixelFill(PxClipShape, fill)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        content = content
-    )
-}
-
-@Composable
-private fun TileLabel(text: String, color: Color) {
-    FitText(
-        text = text,
-        style = TextStyle(
-            fontFamily = SansFontFamily(),
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = color,
-            textAlign = TextAlign.Center
-        )
-    )
 }

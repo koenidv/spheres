@@ -1,5 +1,15 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.theme.mixColors
+import de.koenidv.spheres.ui.theme.labelColors
+import de.koenidv.spheres.ui.theme.MonthlyPurple
+import de.koenidv.spheres.ui.theme.HalfYearlyGreen
+import de.koenidv.spheres.ui.theme.QuarterlyBlue
+import de.koenidv.spheres.ui.theme.WeeklyPink
+import de.koenidv.spheres.ui.theme.Amber
+import de.koenidv.spheres.ui.components.PanelClipShape
+import de.koenidv.spheres.ui.components.TileLabel
+import de.koenidv.spheres.ui.components.Tile
 import de.koenidv.spheres.ui.components.MoodFace
 import androidx.compose.ui.layout.layout
 import de.koenidv.spheres.ui.components.saveOnLeave
@@ -64,7 +74,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,7 +103,6 @@ import de.koenidv.spheres.domain.dueInfo
 import de.koenidv.spheres.domain.epochMillisToBirthday
 import de.koenidv.spheres.domain.firstName
 import de.koenidv.spheres.domain.formatBirthday
-import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.nextBirthday
 import de.koenidv.spheres.domain.recentBirthday
@@ -114,7 +122,6 @@ import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.EmptyState
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.components.IconName
-import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.ui.components.PersonAvatar
 import de.koenidv.spheres.ui.components.PixelButton
 import de.koenidv.spheres.ui.components.PixelIcon
@@ -160,17 +167,26 @@ private val KIND_ICON = mapOf(
     de.koenidv.spheres.domain.EntryKind.MEET to IconName.COFFEE,
     de.koenidv.spheres.domain.EntryKind.CALL to IconName.PHONE,
     de.koenidv.spheres.domain.EntryKind.MESSAGE to IconName.MESSAGE,
-    de.koenidv.spheres.domain.EntryKind.OTHER to IconName.STAR,
+    de.koenidv.spheres.domain.EntryKind.OTHER to IconName.SPARKLE,
     de.koenidv.spheres.domain.EntryKind.NOTE to IconName.NOTE
 )
 
 private val KIND_LABEL = mapOf(
     de.koenidv.spheres.domain.EntryKind.CHECKIN to "Check-in",
-    de.koenidv.spheres.domain.EntryKind.MEET to "Met",
+    de.koenidv.spheres.domain.EntryKind.MEET to "Met up",
     de.koenidv.spheres.domain.EntryKind.CALL to "Call",
-    de.koenidv.spheres.domain.EntryKind.MESSAGE to "Message",
+    de.koenidv.spheres.domain.EntryKind.MESSAGE to "Chat",
     de.koenidv.spheres.domain.EntryKind.OTHER to "Interaction",
     de.koenidv.spheres.domain.EntryKind.NOTE to "Note"
+)
+
+private val KIND_COLOR = mapOf(
+    de.koenidv.spheres.domain.EntryKind.CHECKIN to Amber,
+    de.koenidv.spheres.domain.EntryKind.MEET to WeeklyPink,
+    de.koenidv.spheres.domain.EntryKind.CALL to QuarterlyBlue,
+    de.koenidv.spheres.domain.EntryKind.MESSAGE to HalfYearlyGreen,
+    de.koenidv.spheres.domain.EntryKind.OTHER to MonthlyPurple,
+    de.koenidv.spheres.domain.EntryKind.NOTE to Color(0xFF9A9A9A)
 )
 
 private val REMIND = listOf(
@@ -185,11 +201,12 @@ private fun followUpIn(ts: Long, now: Long = currentTimeMillis()): String {
     val n = floor((ts - todayStart).toDouble() / DAY).toInt()
     return when {
         n <= 0 -> "today"
-        n == 1 -> "in 1 day"
+        n == 1 -> "tomorrow"
         else -> "in $n days"
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PersonScreen(
     id: String,
@@ -414,13 +431,12 @@ fun PersonScreen(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .offset(y = (-28).dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                FlowRow(
+                    modifier = Modifier.offset(y = (-26).dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
-                    CityLine(person = person)
                     var intervalPillCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     Box(
                         modifier = Modifier.onGloballyPositioned { intervalPillCoords = it }
@@ -442,19 +458,10 @@ fun PersonScreen(
                             }
                         )
                     }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .offset(y = (-16).dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
                     for (s in mineSpheres) {
-                        val c = parseHexColor(s.color)
                         SpherePill(
                             label = s.name,
-                            color = c,
+                            color = parseHexColor(s.color),
                             onClick = { onNavigate("/spheres/${s.id}") }
                         )
                     }
@@ -476,7 +483,7 @@ fun PersonScreen(
                     visible = pickSpheres,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
-                    modifier = Modifier.offset(y = (-10).dp)
+                    modifier = Modifier.offset(y = (-16).dp)
                 ) {
                     OptInSpheresRow(
                         spheres = spheres,
@@ -485,92 +492,64 @@ fun PersonScreen(
                     )
                 }
 
-                for (e in metAtEvents) {
-                    Row(
-                        modifier = Modifier.offset(y = (-8).dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Met at ",
-                            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, color = Muted)
-                        )
-                        Text(
-                            text = "${e.name} · ${formatDay(e.date)}",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Ink,
-                                textDecoration = TextDecoration.Underline
-                            ),
-                            modifier = Modifier.hoverHighlight().clickable { onNavigate("/events/${e.id}") }
-                        )
+                FlowRow(
+                    modifier = Modifier.offset(y = (-14).dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    CityLine(person = person)
+                    for (e in metAtEvents) {
+                        FactLine(icon = IconName.PARTY, text = e.name, set = true) { onNavigate("/events/${e.id}") }
                     }
                 }
             }
 
             val bodyTop: @Composable ColumnScope.() -> Unit = {
-                Column {
-                    val lastInteractionTs = due?.last ?: entries.firstOrNull { !it.kind.isNote }?.at
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                val lastInteractionTs = due?.last ?: entries.firstOrNull { !it.kind.isNote }?.at
+                val lastText = if (lastInteractionTs != null) {
+                    "Last interaction ${relativeDays(lastInteractionTs)}"
+                } else {
+                    "No interaction yet"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pixelFill(PanelClipShape, tintColor(if (overdue) Coral else accentColor, 14))
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (rq != null) MoodFace(quality = rq.quality, size = 48.dp)
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (lastInteractionTs != null) {
-                                "Last interaction ${relativeDays(lastInteractionTs)}"
-                            } else {
-                                "No interaction yet"
-                            },
+                            text = if (due != null) dueText.replaceFirstChar { it.uppercase() } else lastText,
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
-                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 17.sp,
                                 lineHeight = 24.sp,
-                                color = Ink
+                                color = if (overdue) DangerText else Ink
                             )
                         )
                         if (due != null) {
                             Text(
-                                text = " · $dueText",
+                                text = lastText,
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
-                                    fontSize = 16.sp,
-                                    lineHeight = 24.sp,
-                                    color = if (overdue) DangerText else Ink
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    color = Ink.copy(alpha = 0.65f)
                                 )
                             )
                         }
-                    }
-
-                    if (score != null) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        ScoreBar(score = score.score, color = barColor)
-                    }
-
-                    if (rq != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Lately: ",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = Muted
-                                )
-                            )
-                            MoodFace(quality = rq.quality, size = 20.dp)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = rq.quality.label,
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = Ink
-                                )
-                            )
+                        if (score != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            ScoreBar(score = score.score, color = barColor)
                         }
                     }
                 }
 
+                var pickReminder by remember(person.id) { mutableStateOf(false) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(
                         text = "Log interaction",
@@ -586,68 +565,51 @@ fun PersonScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PixelButton(
-                            text = "Note",
-                            icon = IconName.NOTE,
-                            variant = ButtonVariant.SECONDARY,
-                            size = ButtonSize.MD,
+                        ActionTile(IconName.NOTE, "Note", MonthlyPurple, Modifier.weight(1f)) {
+                            SpheresStore.openSheet(SheetState.Log(person.id, LogMode.NOTE))
+                        }
+                        ActionTile(
+                            icon = IconName.BELL,
+                            label = person.followUpAt?.let { followUpIn(it).replaceFirstChar { c -> c.uppercase() } } ?: "Remind me",
+                            color = QuarterlyBlue,
                             modifier = Modifier.weight(1f),
-                            onClick = {
-                                SpheresStore.openSheet(SheetState.Log(person.id, LogMode.NOTE))
-                            }
-                        )
+                            on = person.followUpAt != null
+                        ) { pickReminder = !pickReminder }
                         if (due != null && due.status != DueStatus.OK) {
-                            PixelButton(
-                                text = "Wait 3 days",
-                                icon = IconName.SNOOZE,
-                                variant = ButtonVariant.SECONDARY,
-                                size = ButtonSize.MD,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    SpheresStore.snooze(person.id, 3)
-                                }
-                            )
+                            ActionTile(IconName.SNOOZE, "Wait 3 days", Amber, Modifier.weight(1f)) {
+                                SpheresStore.snooze(person.id, 3)
+                            }
                         }
                     }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (person.followUpAt != null) {
-                        Text(
-                            text = "We'll nudge you ${followUpIn(person.followUpAt!!)}",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = Ink
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        PixelIconButton(
-                            icon = IconName.CLOSE,
-                            size = 32.dp,
-                            onClick = { SpheresStore.setFollowUp(person.id, null) }
-                        )
-                    } else {
-                        Text(
-                            text = "REMIND ME",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
-                                letterSpacing = 0.6.sp,
-                                color = Muted
-                            )
-                        )
-                        for ((days, label) in REMIND) {
-                            Chip(
-                                label = label,
-                                onClick = { SpheresStore.setFollowUp(person.id, days) }
-                            )
+                    AnimatedVisibility(
+                        visible = pickReminder,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for ((days, label) in REMIND) {
+                                Chip(
+                                    label = "In $label",
+                                    onClick = {
+                                        SpheresStore.setFollowUp(person.id, days)
+                                        pickReminder = false
+                                    }
+                                )
+                            }
+                            if (person.followUpAt != null) {
+                                Chip(
+                                    label = "Never mind",
+                                    icon = IconName.CLOSE,
+                                    onClick = {
+                                        SpheresStore.setFollowUp(person.id, null)
+                                        pickReminder = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -698,10 +660,31 @@ fun PersonScreen(
                     }
                 }
 
-                BirthdayCard(person = person)
-                GiftsCard(person = person)
-                NotesCard(person = person)
-                DetailsCard(person = person)
+                // Empty cards stay away until they're asked for
+                var showGifts by remember(person.id) { mutableStateOf(false) }
+                var showNotes by remember(person.id) { mutableStateOf(person.note.isNotBlank()) }
+                var showDetails by remember(person.id) { mutableStateOf(false) }
+                val hasGifts = person.gifts.isNotEmpty() || showGifts
+                val hasNotes = person.note.isNotBlank() || showNotes
+                val hasDetails = person.facts.isNotEmpty() || showDetails
+                if (person.birthday != null) BirthdayCard(person = person)
+                if (hasGifts) GiftsCard(person = person, startAdding = showGifts)
+                if (hasNotes) NotesCard(person = person)
+                if (hasDetails) DetailsCard(person = person, startAdding = showDetails)
+                if (person.birthday == null || !hasGifts || !hasNotes || !hasDetails) {
+                    val pickBirthday = rememberDatePicker(initialDateMillis = birthdayToEpochMillis(null)) { picked ->
+                        SpheresStore.updatePerson(person.id) { it.copy(birthday = epochMillisToBirthday(picked)) }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (person.birthday == null) Chip(label = "Add birthday", icon = IconName.CAKE, onClick = pickBirthday)
+                        if (!hasGifts) Chip(label = "Add gift idea", icon = IconName.GIFT, onClick = { showGifts = true })
+                        if (!hasNotes) Chip(label = "Add notes", icon = IconName.NOTE, onClick = { showNotes = true })
+                        if (!hasDetails) Chip(label = "Add details", icon = IconName.USER, onClick = { showDetails = true })
+                    }
+                }
             }
             val bodyBottom: @Composable ColumnScope.() -> Unit = {
                 val pickLinkContact = rememberContactPickerLauncher(allowMultiple = false) { picked ->
@@ -936,26 +919,58 @@ private fun ArcHeader(accent: Color, content: @Composable () -> Unit) {
 @Composable
 private fun CityLine(person: Person) {
     val label = person.locationLabel()
+    FactLine(icon = IconName.PIN, text = label ?: "Add location", set = label != null) {
+        SpheresStore.openSheet(SheetState.LocationEdit(person.id))
+    }
+}
+
+/** A small thing to know about someone, with an icon in front. */
+@Composable
+private fun FactLine(icon: IconName, text: String, set: Boolean, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier
             .widthIn(max = 220.dp)
             .hoverHighlight()
-            .clickable { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) }
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
     ) {
-        PixelIcon(name = IconName.PIN, size = 16.dp, tint = if (label != null) Ink else Muted)
+        PixelIcon(name = icon, size = 16.dp, tint = Muted)
         Text(
-            text = label ?: "Add location",
+            text = text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(
                 fontFamily = SansFontFamily(),
-                fontSize = 16.sp,
-                lineHeight = 24.sp,
-                color = if (label != null) Ink.copy(alpha = 0.75f) else Ink.copy(alpha = 0.4f)
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = Ink.copy(alpha = if (set) 0.75f else 0.4f)
             )
         )
+    }
+}
+
+@Composable
+private fun ActionTile(
+    icon: IconName,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    on: Boolean = false,
+    onClick: () -> Unit
+) {
+    val strong = remember(color) { labelColors(color) }
+    Tile(
+        on = on,
+        fill = if (on) strong.fill else tintColor(color, 18),
+        shadow = if (on) mixColors(strong.fill, Ink, 0.7f) else tintColor(color, 42),
+        onClick = onClick,
+        modifier = modifier,
+        isOption = false
+    ) {
+        PixelIcon(name = icon, size = 24.dp, tint = if (on) strong.text else strong.fill)
+        TileLabel(label, if (on) strong.text else Ink)
     }
 }
 
@@ -1115,7 +1130,8 @@ private fun BirthdayCard(person: Person) {
 }
 
 @Composable
-private fun GiftsCard(person: Person) {
+private fun GiftsCard(person: Person, startAdding: Boolean) {
+    var adding by remember(person.id) { mutableStateOf(startAdding) }
     var giftText by remember { mutableStateOf("") }
     val pinkColor = Color(0xFFEB78B0)
 
@@ -1174,32 +1190,36 @@ private fun GiftsCard(person: Person) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            if (person.gifts.isNotEmpty()) Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PixelTextInput(
-                    value = giftText,
-                    onValueChange = { giftText = it },
-                    placeholder = "Add an idea",
-                    modifier = Modifier.weight(1f)
-                )
-                PixelButton(
-                    icon = IconName.PLUS,
-                    variant = ButtonVariant.PRIMARY,
-                    size = ButtonSize.MD,
-                    enabled = giftText.isNotBlank(),
-                    onClick = {
-                        val t = giftText.trim()
-                        if (t.isNotBlank()) {
-                            val newGift = Gift(id = randomUuid(), text = t, done = false)
-                            SpheresStore.updatePerson(person.id) { it.copy(gifts = it.gifts + newGift) }
-                            giftText = ""
+            if (!adding) {
+                Chip(label = "Add idea", icon = IconName.PLUS, onClick = { adding = true })
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PixelTextInput(
+                        value = giftText,
+                        onValueChange = { giftText = it },
+                        placeholder = "Add an idea",
+                        modifier = Modifier.weight(1f).autoFocus(delayMs = 0L)
+                    )
+                    PixelButton(
+                        icon = IconName.PLUS,
+                        variant = ButtonVariant.PRIMARY,
+                        size = ButtonSize.MD,
+                        enabled = giftText.isNotBlank(),
+                        onClick = {
+                            val t = giftText.trim()
+                            if (t.isNotBlank()) {
+                                val newGift = Gift(id = randomUuid(), text = t, done = false)
+                                SpheresStore.updatePerson(person.id) { it.copy(gifts = it.gifts + newGift) }
+                                giftText = ""
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }
@@ -1231,7 +1251,8 @@ private fun NotesCard(person: Person) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsCard(person: Person) {
+private fun DetailsCard(person: Person, startAdding: Boolean) {
+    var suggesting by remember(person.id) { mutableStateOf(startAdding) }
     val blueColor = Color(0xFF5B9CF0)
     var isAddingFact by remember { mutableStateOf(false) }
     var factLabel by remember { mutableStateOf("") }
@@ -1364,6 +1385,8 @@ private fun DetailsCard(person: Person) {
                         )
                     }
                 }
+            } else if (!suggesting) {
+                Chip(label = "Add detail", icon = IconName.PLUS, onClick = { suggesting = true })
             } else {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1415,75 +1438,94 @@ private fun TimelineCard(entries: List<Entry>) {
                     )
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (e in entries) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .pixelFill(PxClipShape, if (e.kind.isNote) FieldBg else Ink),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val icon = KIND_ICON[e.kind] ?: IconName.STAR
-                                PixelIcon(
-                                    name = icon,
-                                    size = 18.dp,
-                                    tint = if (e.kind.isNote) Ink.copy(alpha = 0.6f) else Color.White
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                val label = KIND_LABEL[e.kind] ?: "Interaction"
-                                val rel = relativeDays(e.at)
-                                val qualityPart = if (e.quality != null) " · ${e.quality.label}" else ""
-                                Text(
-                                    text = "$label · $rel$qualityPart",
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        lineHeight = 20.sp,
-                                        color = Muted
-                                    )
-                                )
-                                if (e.text.isNotBlank()) {
-                                    Text(
-                                        text = e.text,
-                                        style = TextStyle(
-                                            fontFamily = SansFontFamily(),
-                                            fontSize = 15.sp,
-                                            lineHeight = 22.sp,
-                                            color = Ink
-                                        )
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier.clickable {
-                                    SpheresStore.deleteEntry(e.id)
-                                    SpheresStore.showToast("Deleted") {
-                                        SpheresStore.logEntry(
-                                            personId = e.personId,
-                                            kind = e.kind,
-                                            text = e.text,
-                                            at = e.at,
-                                            quality = e.quality
-                                        )
-                                    }
-                                }
-                            ) {
-                                PixelIcon(name = IconName.TRASH, size = 16.dp, tint = Ink.copy(alpha = 0.3f))
-                            }
-                        }
+                var showAll by remember { mutableStateOf(false) }
+                var opened by remember { mutableStateOf<String?>(null) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (e in if (showAll) entries else entries.take(TIMELINE_PREVIEW)) {
+                        TimelineRow(entry = e, open = opened == e.id) { opened = if (opened == e.id) null else e.id }
                     }
                 }
+                if (!showAll && entries.size > TIMELINE_PREVIEW) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    PixelButton(
+                        text = "Show all ${entries.size}",
+                        variant = ButtonVariant.SECONDARY,
+                        size = ButtonSize.MD,
+                        fullWidth = true,
+                        onClick = { showAll = true }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val TIMELINE_PREVIEW = 6
+
+/** Tapping it shows the button to delete it. */
+@Composable
+private fun TimelineRow(entry: Entry, open: Boolean, onClick: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().hoverHighlight().clickable(onClick = onClick)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val color = KIND_COLOR[entry.kind] ?: MonthlyPurple
+            Box(
+                modifier = Modifier.size(36.dp).pixelFill(PxClipShape, tintColor(color, 24)),
+                contentAlignment = Alignment.Center
+            ) {
+                PixelIcon(name = KIND_ICON[entry.kind] ?: IconName.SPARKLE, size = 20.dp, tint = labelColors(color).fill)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                val label = KIND_LABEL[entry.kind] ?: "Interaction"
+                Text(
+                    text = "$label · ${relativeDays(entry.at)}",
+                    style = TextStyle(
+                        fontFamily = SansFontFamily(),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        color = Muted
+                    )
+                )
+                if (entry.text.isNotBlank()) {
+                    Text(
+                        text = entry.text,
+                        style = TextStyle(
+                            fontFamily = SansFontFamily(),
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            color = Ink
+                        )
+                    )
+                }
+            }
+            entry.quality?.let { MoodFace(quality = it, size = 24.dp) }
+        }
+        AnimatedVisibility(
+            visible = open,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Box(modifier = Modifier.padding(start = 48.dp, bottom = 6.dp)) {
+                Chip(
+                    label = "Delete",
+                    icon = IconName.TRASH,
+                    onClick = {
+                        SpheresStore.deleteEntry(entry.id)
+                        SpheresStore.showToast("Deleted") {
+                            SpheresStore.logEntry(
+                                personId = entry.personId,
+                                kind = entry.kind,
+                                text = entry.text,
+                                at = entry.at,
+                                quality = entry.quality
+                            )
+                        }
+                    }
+                )
             }
         }
     }
