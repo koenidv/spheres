@@ -1,5 +1,13 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import de.koenidv.spheres.ui.components.trackpadGestures
+import de.koenidv.spheres.ui.components.RowChevron
+import de.koenidv.spheres.ui.components.ButtonSize
+import de.koenidv.spheres.ui.components.ButtonVariant
+import de.koenidv.spheres.ui.components.PixelButton
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.AnimatedVisibility
@@ -81,7 +89,6 @@ import de.koenidv.spheres.ui.components.SteppedPolygonShape
 import de.koenidv.spheres.ui.components.UserLocationBlue
 import de.koenidv.spheres.ui.components.UserLocationBoxSize
 import de.koenidv.spheres.ui.components.UserLocationMarker
-import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
@@ -194,10 +201,9 @@ fun MapScreen(
     val bucket by remember {
         derivedStateOf { (ln(camera.scale) * SCALE_BUCKETS_PER_E).roundToInt() }
     }
-    val clusters = remember(points, bucket) {
-        val scalePx = exp(bucket / SCALE_BUCKETS_PER_E)
-        clusterPoints(points, CLUSTER_RADIUS_DP * density / scalePx)
-    }
+    fun clusterAt(which: List<MapPoint>, bucket: Int) =
+        clusterPoints(which, CLUSTER_RADIUS_DP * density / exp(bucket / SCALE_BUCKETS_PER_E))
+    val clusters = remember(points, bucket) { clusterAt(points, bucket) }
 
     fun onClusterTap(c: MapCluster) {
         userMoved = true
@@ -209,7 +215,12 @@ fun MapScreen(
                 c.minU, c.maxU, c.minV, c.maxV,
                 camera.viewW, camera.viewH, 90f * density, camera.minScale, camera.maxScale
             )
-            if (frame.scale > camera.scale * 1.25f) {
+            // People in the same town may stay together however close you get. Then there's nothing to zoom in for
+            val splits = clusterAt(
+                points.filter { it.id in c.ids },
+                (ln(frame.scale) * SCALE_BUCKETS_PER_E).roundToInt()
+            ).size > 1
+            if (splits && frame.scale > camera.scale * 1.25f) {
                 selected = null
                 camera.animateTo(scope, frame.u, frame.v, frame.scale)
                 return
@@ -270,6 +281,19 @@ fun MapScreen(
                         } else Modifier
                     )
                     .background(MapWater)
+                    // Around the pins as well, so they don't get in the way
+                    .trackpadGestures(
+                        onPan = { by ->
+                            userMoved = true
+                            camera.cancelAnimation()
+                            camera.panBy(by.x, by.y)
+                        },
+                        onZoom = { at, factor ->
+                            userMoved = true
+                            camera.cancelAnimation()
+                            camera.zoomAt(at.x, at.y, factor)
+                        }
+                    )
             ) {
                 PixelTerrain(
                     camera = camera,
@@ -455,11 +479,13 @@ private fun MapControl(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
     PixelShell(
         modifier = Modifier
             .size(width = 40.dp, height = 43.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        fill = if (active) Color(0xFFEEF3FF) else Color.White,
+        fill = if (active || hovered) Color(0xFFEEF3FF) else Color.White,
         shadow = if (active) Color(0xFFA6BEF8) else Color(0xFFB4BCE0),
         lift = 3.dp,
         isPressed = pressed
@@ -521,7 +547,7 @@ private fun SelectionCard(
                         )
                     }
                 }
-                PixelIcon(name = IconName.CHEVRON_RIGHT, size = 18.dp, tint = Ink.copy(alpha = if (isOpen) 1f else 0.4f))
+                RowChevron()
             }
         }
     }
@@ -549,7 +575,7 @@ private fun EmptyMapCard(hasPeople: Boolean, modifier: Modifier = Modifier) {
         }
         Text(
             text = if (hasPeople) {
-                "Open a profile and tap “Add location” to pin someone here. A city is enough."
+                "Open someone and tap “City” to pin them here."
             } else {
                 "Once you add people and tell Spheres where they live, they show up here."
             },
@@ -630,26 +656,7 @@ private fun UserLocationOverlay(
                         style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, color = Muted)
                     )
                 }
-                val hideInteraction = remember { MutableInteractionSource() }
-                val hidePressed by hideInteraction.collectIsPressedAsState()
-                PixelShell(
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = hideInteraction,
-                            indication = null,
-                            onClick = onHideLocation
-                        ),
-                    fill = CardBg,
-                    shadow = Color(0xFFD6D6D6),
-                    lift = 2.dp,
-                    isPressed = hidePressed
-                ) {
-                    Text(
-                        text = "Hide",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Ink)
-                    )
-                }
+                PixelButton(text = "Hide", variant = ButtonVariant.SECONDARY, size = ButtonSize.SM, onClick = onHideLocation)
             }
         }
     }

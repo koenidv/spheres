@@ -648,7 +648,7 @@ private fun ShellContent(windowClass: WindowClass) {
     val selectedTab = when {
         navPath == "/" -> BottomNavTab.RADAR
         navPath.startsWith("/due") -> BottomNavTab.DUE
-        navPath.startsWith("/spheres") || (paneMode && navPath.startsWith("/events/")) -> BottomNavTab.SPHERES
+        navPath.startsWith("/spheres") || navPath.startsWith("/events/") -> BottomNavTab.SPHERES
         navPath == "/map" -> BottomNavTab.MAP
         else -> null
     }
@@ -1221,7 +1221,7 @@ private fun SphereColumn(selected: String, onNavigate: (String) -> Unit) {
         modifier = Modifier.fillMaxSize().paneBackPeek(isDetail = false),
         label = "SphereColumn"
     ) { path ->
-        Box(modifier = Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopStart) {
             if (path == "/spheres") {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(

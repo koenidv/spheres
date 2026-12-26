@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -143,6 +144,8 @@ fun Modifier.pixelClickable(
     shape: SteppedPolygonShape,
     fill: Color = Color.Transparent,
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    role: Role? = null,
     onClick: () -> Unit
 ): Modifier {
     val source = remember { MutableInteractionSource() }
@@ -158,5 +161,5 @@ fun Modifier.pixelClickable(
     return this
         .then(if (touched) Modifier.clip(shape) else Modifier)
         .pixelFill(shape, fill)
-        .combinedClickable(source, LocalIndication.current, onLongClick = onLongClick, onClick = onClick)
+        .combinedClickable(source, LocalIndication.current, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick)
 }

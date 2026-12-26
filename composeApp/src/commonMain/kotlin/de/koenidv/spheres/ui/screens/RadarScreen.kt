@@ -1,14 +1,10 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.StatusBarFade
-import androidx.compose.ui.text.font.FontWeight
-import de.koenidv.spheres.ui.theme.SansFontFamily
-import androidx.compose.foundation.layout.heightIn
-import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,9 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.contactScore
@@ -49,12 +42,10 @@ import de.koenidv.spheres.ui.components.LocalWindowClass
 import de.koenidv.spheres.ui.components.PixelIconButton
 import de.koenidv.spheres.ui.components.PersonMenu
 import de.koenidv.spheres.ui.components.PersonMenuTarget
-import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.components.Radar
 import de.koenidv.spheres.ui.components.RadarPerson
 import de.koenidv.spheres.ui.components.rememberLiveNow
 import de.koenidv.spheres.ui.components.ScreenHeader
-import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.parseHexColor
 
@@ -184,51 +175,14 @@ fun RadarScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val allSelected = filterSphereId == null
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .pixelClickable(PxClipShape, if (allSelected) Ink else FieldBg) { filterSphereId = null }
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "All",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                color = if (allSelected) Color.White else Ink.copy(alpha = 0.7f)
-                            )
-                        )
-                    }
-
+                    Chip(label = "All", selected = filterSphereId == null, onClick = { filterSphereId = null })
                     for (s in spheres) {
-                        val on = filterSphereId == s.id
-                        val color = parseHexColor(s.color)
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 32.dp)
-                                .pixelClickable(PxClipShape, if (on) Ink else FieldBg) { filterSphereId = s.id }
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .background(color)
-                            )
-                            Text(
-                                text = s.name,
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = if (on) Color.White else Ink.copy(alpha = 0.7f)
-                                )
-                            )
-                        }
+                        Chip(
+                            label = s.name,
+                            selected = filterSphereId == s.id,
+                            dot = parseHexColor(s.color),
+                            onClick = { filterSphereId = s.id }
+                        )
                     }
                 }
             }

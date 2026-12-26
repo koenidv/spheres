@@ -1,10 +1,9 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.PixelTextButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -144,32 +141,11 @@ fun RemindersSheet() {
                 }
             }
         )
-        Box(
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .heightIn(min = 44.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = !asking,
-                    role = Role.Button
-                ) {
-                    SpheresStore.closeSheet()
-                    SpheresStore.showToast("You can turn on reminders in the settings")
-                }
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Not now",
-                style = TextStyle(
-                    fontFamily = SansFontFamily(),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                    color = Ink.copy(alpha = 0.6f)
-                )
-            )
-        }
+        Spacer(Modifier.height(8.dp))
+        PixelTextButton("Not now", enabled = !asking, onClick = {
+            SpheresStore.closeSheet()
+            SpheresStore.showToast("You can turn on reminders in the settings")
+        })
     }
 }
 

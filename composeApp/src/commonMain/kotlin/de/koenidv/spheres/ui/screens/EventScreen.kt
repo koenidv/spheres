@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.withPrice
+import androidx.compose.runtime.LaunchedEffect
+import de.koenidv.spheres.ui.components.ListGap
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import de.koenidv.spheres.ui.components.saveOnLeave
@@ -122,7 +125,11 @@ fun EventScreen(
     modifier: Modifier = Modifier
 ) {
     val state by SpheresStore.state.collectAsState()
-    val event = state.events.firstOrNull { it.id == id }
+    val current = state.events.firstOrNull { it.id == id }
+    // Stays on screen while it leaves after the event was deleted
+    var lastKnown by remember(id) { mutableStateOf(current) }
+    if (current != null) lastKnown = current
+    val event = lastKnown
     val dataReady = state.dataReady
     val people = state.people
     val spheres = state.spheres
@@ -150,6 +157,10 @@ fun EventScreen(
             )
         }
         return
+    }
+
+    LaunchedEffect(current == null) {
+        if (current == null) onNavigate("..")
     }
 
     val isJustCreated = remember(event.id) {
@@ -225,8 +236,8 @@ fun EventScreen(
                                 onValueChange = { renameDraft = it },
                                 textStyle = TextStyle(
                                     fontFamily = PixelFontFamily(),
-                                    fontSize = 22.sp,
-                                    lineHeight = 28.sp,
+                                    fontSize = 28.sp,
+                                    lineHeight = 34.sp,
                                     color = Ink
                                 ),
                                 cursorBrush = SolidColor(Ink),
@@ -253,8 +264,8 @@ fun EventScreen(
                                                 text = event.name,
                                                 style = TextStyle(
                                                     fontFamily = PixelFontFamily(),
-                                                    fontSize = 22.sp,
-                                                    lineHeight = 28.sp,
+                                                    fontSize = 28.sp,
+                                                    lineHeight = 34.sp,
                                                     color = Ink.copy(alpha = 0.35f)
                                                 )
                                             )
@@ -268,8 +279,8 @@ fun EventScreen(
                                 text = event.name,
                                 style = TextStyle(
                                     fontFamily = PixelFontFamily(),
-                                    fontSize = 22.sp,
-                                    lineHeight = 28.sp,
+                                    fontSize = 28.sp,
+                                    lineHeight = 34.sp,
                                     color = Ink
                                 ),
                                 maxLines = 1,
@@ -515,7 +526,7 @@ fun EventScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "Unlock · ${state.unlimitedPrice}",
+                                            text = withPrice("Unlock", state.unlimitedPrice),
                                             style = TextStyle(
                                                 fontFamily = SansFontFamily(),
                                                 fontWeight = FontWeight.SemiBold,
@@ -573,7 +584,7 @@ fun EventScreen(
                                         )
                                     )
                                     Text(
-                                        text = "Get Unlimited once (${state.unlimitedPrice}) and add everyone you meet.",
+                                        text = "Get Unlimited${state.unlimitedPrice.ifBlank { null }?.let { " once ($it)" }.orEmpty()} and add everyone you meet.",
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontSize = 13.sp,
@@ -619,7 +630,7 @@ fun EventScreen(
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(ListGap)
                 ) {
                     for (person in members) {
                         EventRow(
@@ -674,7 +685,7 @@ private fun EventRow(
                     PersonAvatar(
                         person = person,
                         colorHex = info.color,
-                        size = 36.dp
+                        size = 44.dp
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -682,7 +693,7 @@ private fun EventRow(
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 lineHeight = 24.sp,
                                 color = Ink
                             ),
@@ -707,7 +718,6 @@ private fun EventRow(
 
                 PixelIconButton(
                     icon = IconName.EDIT,
-                    size = 36.dp,
                     onClick = {
                         if (isEditing) commit()
                         isEditing = !isEditing
@@ -716,23 +726,8 @@ private fun EventRow(
 
                 PixelIconButton(
                     icon = IconName.TRASH,
-                    size = 36.dp,
                     tint = DangerText,
-                    onClick = {
-                        val snapshot = person
-                        SpheresStore.deletePerson(person.id)
-                        SpheresStore.showToast("Removed ${person.name}") {
-                            SpheresStore.addPerson(
-                                name = snapshot.name,
-                                intervalDays = snapshot.intervalDays,
-                                sphereIds = snapshot.sphereIds,
-                                city = snapshot.city,
-                                eventIds = snapshot.eventIds,
-                                note = snapshot.note,
-                                birthday = snapshot.birthday
-                            )
-                        }
-                    }
+                    onClick = { SpheresStore.deletePerson(person.id) }
                 )
             }
 

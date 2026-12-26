@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -19,16 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 
 private data class ShortcutRow(val keys: List<String>, val label: String)
@@ -94,59 +89,43 @@ private fun KeyCap(text: String) {
 
 @Composable
 fun ShortcutsDialog(onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose) {
+    PixelAlert("Keyboard shortcuts", onDismiss = onClose, maxWidth = 440.dp) {
+        Text(
+            text = if (isWebPlatform) {
+                "Press a key anywhere outside a text field. For \"go to\" shortcuts, press G first, then the letter."
+            } else {
+                "Hold ⌘ (or Ctrl) and press the key. Arrow keys and Esc work on their own."
+            },
+            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
+        )
         Column(
-            modifier = Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth()
-                .heightIn(max = 640.dp)
-                .clip(SteppedPolygonShape(steps = 3))
-                .background(Color.White)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Keyboard shortcuts",
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
-            )
-            Text(
-                text = if (isWebPlatform) {
-                    "Press a key anywhere outside a text field. For \"go to\" shortcuts, press G first, then the letter."
-                } else {
-                    "Hold ⌘ (or Ctrl) and press the key. Arrow keys and Esc work on their own."
-                },
-                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
-            )
-            Column(
-                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                shortcutGroups(isWebPlatform).forEach { group ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = group.title.uppercase(),
-                            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.6.sp, color = Muted)
-                        )
-                        group.rows.forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = row.label,
-                                    modifier = Modifier.weight(1f),
-                                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, color = Ink)
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    row.keys.forEach { KeyCap(it) }
-                                }
+            shortcutGroups(isWebPlatform).forEach { group ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = group.title.uppercase(),
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.6.sp, color = Muted)
+                    )
+                    group.rows.forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = row.label,
+                                modifier = Modifier.weight(1f),
+                                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, color = Ink)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                row.keys.forEach { KeyCap(it) }
                             }
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            PixelButton(text = "Got it", variant = ButtonVariant.SECONDARY, fullWidth = true, onClick = onClose)
         }
+        PixelButton(text = "Got it", size = ButtonSize.LG, fullWidth = true, onClick = onClose)
     }
 }

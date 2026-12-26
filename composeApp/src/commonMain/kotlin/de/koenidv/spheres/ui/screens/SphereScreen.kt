@@ -1,18 +1,18 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import de.koenidv.spheres.ui.components.EventCard
+import de.koenidv.spheres.ui.components.ListGap
+import de.koenidv.spheres.ui.components.ListHint
+import de.koenidv.spheres.ui.components.SectionTitle
+import de.koenidv.spheres.ui.components.PersonRow
 import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import de.koenidv.spheres.ui.components.autoFocus
 import de.koenidv.spheres.ui.components.saveOnLeave
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
-import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
-import de.koenidv.spheres.ui.components.personContextMenu
-import de.koenidv.spheres.ui.components.hoverHighlight
-import androidx.compose.foundation.border
-import de.koenidv.spheres.ui.components.LocalSelectedPersonId
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -67,7 +67,6 @@ import de.koenidv.spheres.domain.Sphere
 import de.koenidv.spheres.domain.contactScore
 import de.koenidv.spheres.domain.dueInfo
 import de.koenidv.spheres.domain.entriesByPerson
-import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.domain.inSphere
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.components.ButtonSize
@@ -75,13 +74,9 @@ import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.components.PixelToggle
 import de.koenidv.spheres.ui.components.EmptyState
-import de.koenidv.spheres.ui.components.HealthRing
 import de.koenidv.spheres.ui.components.IconName
-import de.koenidv.spheres.ui.components.PersonAvatar
 import de.koenidv.spheres.ui.components.PixelButton
-import de.koenidv.spheres.ui.components.PixelIcon
 import de.koenidv.spheres.ui.components.PixelIconButton
-import de.koenidv.spheres.ui.components.PixelPanel
 import de.koenidv.spheres.ui.components.PixelTextInput
 import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.components.rememberLiveNow
@@ -111,7 +106,11 @@ fun SphereScreen(
     modifier: Modifier = Modifier
 ) {
     val state by SpheresStore.state.collectAsState()
-    val sphere = state.spheres.firstOrNull { it.id == id }
+    val current = state.spheres.firstOrNull { it.id == id }
+    // Stays on screen while it leaves after the sphere was deleted
+    var lastKnown by remember(id) { mutableStateOf(current) }
+    if (current != null) lastKnown = current
+    val sphere = lastKnown
     val dataReady = state.dataReady
     val people = state.people
     val entries = state.entries
@@ -140,6 +139,10 @@ fun SphereScreen(
             )
         }
         return
+    }
+
+    LaunchedEffect(current == null) {
+        if (current == null) onNavigate("..")
     }
 
     var isAddingMembers by remember { mutableStateOf(false) }
@@ -212,8 +215,8 @@ fun SphereScreen(
                             onValueChange = { renameDraft = it },
                             textStyle = TextStyle(
                                 fontFamily = PixelFontFamily(),
-                                fontSize = 22.sp,
-                                lineHeight = 28.sp,
+                                fontSize = 28.sp,
+                                lineHeight = 34.sp,
                                 color = Ink
                             ),
                             cursorBrush = SolidColor(Ink),
@@ -239,8 +242,8 @@ fun SphereScreen(
                             text = sphere.name,
                             style = TextStyle(
                                 fontFamily = PixelFontFamily(),
-                                fontSize = 22.sp,
-                                lineHeight = 28.sp,
+                                fontSize = 28.sp,
+                                lineHeight = 34.sp,
                                 color = Ink
                             ),
                             maxLines = 1,
@@ -335,78 +338,18 @@ fun SphereScreen(
                             val st = statusText(p, row.entries)
                             val score = contactScore(p, row.entries)?.score
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .pixelFill(PxClipShape, CardBg)
-                                    .hoverHighlight()
-                                    .then(if (LocalSelectedPersonId.current == p.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
-                                    .personContextMenu(p.id)
-                                    .pixelClickable(PxClipShape) { onNavigate("/people/${p.id}") }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                PersonAvatar(
-                                    person = p,
-                                    colorHex = info.color,
-                                    size = 40.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = p.name,
-                                            style = TextStyle(
-                                                fontFamily = SansFontFamily(),
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 16.sp,
-                                                lineHeight = 24.sp,
-                                                color = Ink
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (score != null) {
-                                            HealthRing(score = score)
-                                        }
-                                    }
-                                    Text(
-                                        text = if (p.intervalDays != null) "${st.first} · ${info.label}" else st.first,
-                                        style = TextStyle(
-                                            fontFamily = SansFontFamily(),
-                                            fontSize = 14.sp,
-                                            lineHeight = 20.sp,
-                                            color = st.second
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Ink.copy(alpha = 0.3f))
-                            }
+                            PersonRow(
+                                person = p,
+                                subtitle = if (p.intervalDays != null) "${st.first} · ${info.label}" else st.first,
+                                subtitleColor = st.second,
+                                score = score,
+                                onClick = { onNavigate("/people/${p.id}") }
+                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "EVENTS",
-                        style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 18.sp,
-                            letterSpacing = 0.5.sp,
-                            color = Muted
-                        )
-                    )
+                SectionTitle("Events") {
                     PixelButton(
                         text = "New event",
                         icon = IconName.PLUS,
@@ -419,68 +362,18 @@ fun SphereScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
                 if (sphereEvents.isEmpty()) {
-                    PixelPanel {
-                        Text(
-                            text = "No events in this sphere yet.",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontSize = 15.sp,
-                                lineHeight = 24.sp,
-                                color = Muted
-                            )
-                        )
-                    }
+                    ListHint("No events in this sphere yet.")
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListGap)) {
                         for (e in sphereEvents) {
-                            val met = people.count { it.eventIds.contains(e.id) }
-                            val eventColor = parseHexColor(e.color)
-                            PixelPanel(
-                                color = eventColor,
-                                raised = true,
+                            EventCard(
+                                event = e,
+                                metCount = people.count { it.eventIds.contains(e.id) },
+                                // This sphere goes without saying
+                                tags = state.spheres.filter { it.id != sphere.id && it.id in e.sphereIds },
                                 onClick = { onNavigate("/events/${e.id}") }
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .pixelFill(PxClipShape, Color.White),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.PARTY, size = 26.dp, tint = eventColor)
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = e.name,
-                                            style = TextStyle(
-                                                fontFamily = SansFontFamily(),
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 16.sp,
-                                                lineHeight = 24.sp,
-                                                color = Ink
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${formatDay(e.date)} · $met met",
-                                            style = TextStyle(
-                                                fontFamily = SansFontFamily(),
-                                                fontSize = 13.sp,
-                                                color = Ink.copy(alpha = 0.6f)
-                                            )
-                                        )
-                                    }
-                                    PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Ink.copy(alpha = 0.4f))
-                                }
-                            }
+                            )
                         }
                     }
                 }

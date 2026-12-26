@@ -1,11 +1,11 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.DeleteButton
+import de.koenidv.spheres.ui.components.SheetForm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,14 +72,9 @@ fun GiftSheet(sheet: SheetState.GiftEdit) {
                 )
             }
         },
-        deleteLabel = "Delete idea",
+        deleteLabel = "Delete gift idea",
         onDelete = if (gift == null) null else {
-            {
-                SpheresStore.updatePerson(person.id) { p -> p.copy(gifts = p.gifts.filter { it.id != gift.id }) }
-                SpheresStore.showToast("Deleted") {
-                    SpheresStore.updatePerson(person.id) { p -> p.copy(gifts = p.gifts + gift) }
-                }
-            }
+            { SpheresStore.deleteGift(person.id, gift) }
         }
     ) {
         PixelTextArea(
@@ -112,12 +107,7 @@ fun FactSheet(sheet: SheetState.FactEdit) {
         },
         deleteLabel = "Delete detail",
         onDelete = if (fact == null) null else {
-            {
-                SpheresStore.updatePerson(person.id) { p -> p.copy(facts = p.facts.filter { it.id != fact.id }) }
-                SpheresStore.showToast("Deleted") {
-                    SpheresStore.updatePerson(person.id) { p -> p.copy(facts = p.facts + fact) }
-                }
-            }
+            { SpheresStore.deleteFact(person.id, fact) }
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -165,26 +155,28 @@ private fun QuickForm(
     content: @Composable () -> Unit
 ) {
     HoldBackWhile(changed)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    SheetForm {
         content()
-        PixelButton(
-            text = "Save",
-            size = ButtonSize.LG,
-            fullWidth = true,
-            enabled = canSave,
-            onClick = {
-                haptic(Haptic.SUCCESS)
-                if (changed) onSave()
-                SpheresStore.closeSheet()
-            }
-        )
-        if (onDelete != null) {
-            DeleteLink(text = deleteLabel, enabled = true) {
-                SpheresStore.closeSheet()
-                onDelete()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(
+                text = "Save",
+                size = ButtonSize.LG,
+                fullWidth = true,
+                enabled = canSave,
+                onClick = {
+                    haptic(Haptic.SUCCESS)
+                    if (changed) {
+                        onSave()
+                        SpheresStore.showToast("Saved")
+                    }
+                    SpheresStore.closeSheet()
+                }
+            )
+            if (onDelete != null) {
+                DeleteButton(deleteLabel, onClick = {
+                    SpheresStore.closeSheet()
+                    onDelete()
+                })
             }
         }
     }

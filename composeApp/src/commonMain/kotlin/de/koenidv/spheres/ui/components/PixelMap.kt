@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.animation.core.Animatable
@@ -59,7 +63,6 @@ import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -319,7 +322,9 @@ fun MapPin(
     val bodyW = if (single) 48.dp else avatarSize + overlap * (shown.size - 1) + 12.dp
     val bodyH = if (single) 48.dp else 42.dp
     val ring = if (single) parseHexColor(intervalInfo(people[0].intervalDays).color) else Ink
-    val lift by animateDpAsState(if (selected || open) 6.dp else 0.dp, spring(stiffness = 600f))
+    val hoverSource = remember { MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
+    val lift by animateDpAsState(if (selected || open) 6.dp else if (hovered) 3.dp else 0.dp, spring(stiffness = 600f))
     val openRing by animateFloatAsState(
         targetValue = if (open) 1f else 0f,
         animationSpec = spring(stiffness = 520f, dampingRatio = 0.7f),
@@ -344,6 +349,9 @@ fun MapPin(
     ) {
         Column(
             modifier = Modifier
+                // Stays where it is while the pin lifts, or its lower edge would slip away from the mouse
+                .hoverable(hoverSource)
+                .then(if (onClick != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
                 .offset(y = -lift)
                 .then(
                     if (onClick != null) Modifier.clickable(
@@ -359,6 +367,22 @@ fun MapPin(
                     if (openRing > 0.01f) drawPinOpenRing(openRing, leaveBadgeRoom = !single)
                 }
             ) {
+                if (hovered) {
+                    HoverTooltip(
+                        name = when {
+                            single -> people[0].name
+                            people.size <= 3 -> people.joinToString { it.name.substringBefore(' ') }
+                            else -> people.take(3).joinToString { it.name.substringBefore(' ') } + " +${people.size - 3}"
+                        },
+                        detail = people.mapNotNull { it.city?.trim()?.ifEmpty { null } }.distinct().let { cities ->
+                            when {
+                                cities.size == 1 -> cities[0]
+                                single -> intervalInfo(people[0].intervalDays).label
+                                else -> "${people.size} people"
+                            }
+                        }
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .offset(y = 3.dp)

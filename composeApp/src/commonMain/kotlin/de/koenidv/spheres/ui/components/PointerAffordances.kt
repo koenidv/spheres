@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.platform.scrolledBy
+import kotlin.math.exp
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -92,3 +96,26 @@ fun Modifier.personContextMenu(personId: String): Modifier {
         open(PersonMenuTarget(personId, p.x - size / 2f, p.y - size / 2f, size, size))
     }
 }
+
+/**
+ * Two fingers on a trackpad, or a mouse wheel: dragging moves, pinching zooms. Browsers report a pinch as
+ * scrolling with Ctrl held down, so that works with a mouse as well.
+ */
+fun Modifier.trackpadGestures(onPan: (Offset) -> Unit, onZoom: (at: Offset, factor: Float) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type != PointerEventType.Scroll || event.changes.any { it.isConsumed }) continue
+                val by = event.scrolledBy(this)
+                if (event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed) {
+                    // One notch of a mouse wheel is far more than a pinch reports at once
+                    val amount = (by.y / density).coerceIn(-40f, 40f)
+                    onZoom(event.changes.first().position, exp(-amount * 0.01f))
+                } else {
+                    onPan(-by)
+                }
+                event.changes.forEach { it.consume() }
+            }
+        }
+    }

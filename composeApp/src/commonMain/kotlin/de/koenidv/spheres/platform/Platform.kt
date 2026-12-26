@@ -1,5 +1,8 @@
 package de.koenidv.spheres.platform
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import de.koenidv.spheres.domain.Birthday
@@ -76,6 +79,9 @@ expect object PlatformBilling {
 /** True in the browser, where plain single-key shortcuts replace the ⌘ combinations. */
 expect val isWebPlatform: Boolean
 
+/** How far a trackpad or mouse wheel scrolled, in pixels. */
+expect fun PointerEvent.scrolledBy(density: Density): Offset
+
 /** Feedback the system plays in its own way, and only if the user has touch feedback turned on. */
 enum class Haptic {
     /** Another option was picked. */
@@ -151,6 +157,7 @@ expect object PlatformPhoneIntegration {
 expect fun shareJsonFile(filename: String, jsonContent: String)
 expect fun openExternalUrl(url: String)
 expect suspend fun launchGoogleAuthFlow(authUrl: String, callbackScheme: String): String
+/** An ID token, or an access token on the web, where Google only gives out those in a window of its own. */
 expect suspend fun signInWithGoogleNative(serverClientId: String): String?
 expect fun isAppleSignInSupported(): Boolean
 expect suspend fun signInWithAppleNative(): AppleSignInCredential

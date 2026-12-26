@@ -1,5 +1,10 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.RowChevron
+import de.koenidv.spheres.ui.components.EventCard
+import de.koenidv.spheres.ui.components.ListGap
+import de.koenidv.spheres.ui.components.ListHint
+import de.koenidv.spheres.ui.components.SectionTitle
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import de.koenidv.spheres.ui.theme.HalfYearlyGreen
@@ -22,8 +27,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.unit.Dp
 import de.koenidv.spheres.ui.components.LocalSelectedRoute
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,10 +63,8 @@ import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
 import de.koenidv.spheres.domain.FREE_SPHERES_LIMIT
 import de.koenidv.spheres.domain.Person
-import de.koenidv.spheres.domain.SocialEvent
 import de.koenidv.spheres.domain.Sphere
 import de.koenidv.spheres.platform.currentTimeMillis
-import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.domain.inSphere
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.sameDay
@@ -81,7 +82,6 @@ import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
-import de.koenidv.spheres.ui.theme.tintColor
 
 @Composable
 fun SpheresScreen(
@@ -224,7 +224,7 @@ fun SpheresScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (e in todayEvents) {
@@ -261,7 +261,7 @@ fun SpheresScreen(
                                         color = Ink.copy(alpha = 0.6f)
                                     )
                                 )
-                                PixelIcon(name = IconName.CHEVRON_RIGHT, size = 18.dp, tint = Ink.copy(alpha = 0.4f))
+                                RowChevron()
                             }
                         }
                     }
@@ -271,26 +271,10 @@ fun SpheresScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .padding(horizontal = 16.dp)
             ) {
                 val spheresAtLimit = !state.isUnlimited && spheres.size >= FREE_SPHERES_LIMIT
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (state.isUnlimited) "SPHERES" else "SPHERES · ${spheres.size}/$FREE_SPHERES_LIMIT",
-                        style = TextStyle(
-                            fontFamily = PixelFontFamily(),
-                            fontSize = 18.sp,
-                            letterSpacing = 0.5.sp,
-                            color = Muted
-                        ),
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                SectionTitle(if (state.isUnlimited) "Spheres" else "Spheres · ${spheres.size}/$FREE_SPHERES_LIMIT") {
                     PixelButton(
                         text = if (narrow) "New" else "New sphere",
                         icon = if (spheresAtLimit) IconName.SPARKLE else IconName.PLUS,
@@ -300,20 +284,8 @@ fun SpheresScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
                 if (sortedSpheres.isEmpty()) {
-                    PixelPanel {
-                        Text(
-                            text = "Family, climbing crew, old school friends. Make a sphere for each!",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontSize = 15.sp,
-                                lineHeight = 24.sp,
-                                color = Muted
-                            )
-                        )
-                    }
+                    ListHint("Family, climbing crew, old school friends. Make a sphere for each!")
                 } else {
                     CardGrid(items = sortedSpheres, width = gridWidth) { sphere ->
                         val members = remember(people, events, sphere.id) {
@@ -328,12 +300,13 @@ fun SpheresScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier
                         .pixelClickable(PxClipShape) { onNavigate("/people") }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -352,32 +325,11 @@ fun SpheresScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             ) {
-                Text(
-                    text = "EVENTS",
-                    style = TextStyle(
-                        fontFamily = PixelFontFamily(),
-                        fontSize = 18.sp,
-                        letterSpacing = 0.5.sp,
-                        color = Muted
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
+                SectionTitle("Events")
                 if (events.isEmpty()) {
-                    PixelPanel {
-                        Text(
-                            text = "No events yet. Your parties and meetups will show up here.",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontSize = 15.sp,
-                                lineHeight = 24.sp,
-                                color = Muted
-                            )
-                        )
-                    }
+                    ListHint("No events yet. Your parties and meetups will show up here.")
                 } else {
                     CardGrid(items = events, width = gridWidth) { event ->
                         val metCount = remember(people, event.id) {
@@ -386,9 +338,9 @@ fun SpheresScreen(
                         EventCard(
                             event = event,
                             metCount = metCount,
-                            spheres = spheres,
-                            selected = LocalSelectedRoute.current == "/events/${event.id}",
-                            onClick = { onNavigate("/events/${event.id}") }
+                            tags = remember(spheres, event.sphereIds) { spheres.filter { it.id in event.sphereIds } },
+                            onClick = { onNavigate("/events/${event.id}") },
+                            modifier = Modifier.selectedOutline(LocalSelectedRoute.current == "/events/${event.id}")
                         )
                     }
                 }
@@ -399,7 +351,7 @@ fun SpheresScreen(
 }
 
 private val MinCardWidth = 260.dp
-private val CardGap = 10.dp
+private val CardGap = ListGap
 
 // Columns follow the width so cards never get cramped; narrow lists stay a single column
 @Composable
@@ -610,101 +562,8 @@ private fun SphereCard(
                     }
                 }
 
-                if (roomy) {
-                    PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Ink.copy(alpha = 0.4f))
-                }
+                if (roomy) RowChevron()
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EventCard(
-    event: SocialEvent,
-    metCount: Int,
-    spheres: List<Sphere>,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val eventColor = parseHexColor(event.color)
-    val tags = remember(spheres, event.sphereIds) {
-        spheres.filter { event.sphereIds.contains(it.id) }
-    }
-
-    PixelPanel(
-        modifier = Modifier.selectedOutline(selected),
-        color = eventColor,
-        raised = true,
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .pixelFill(PxClipShape, Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                PixelIcon(name = IconName.PARTY, size = 26.dp, tint = eventColor)
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = event.name,
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                        lineHeight = 22.sp,
-                        color = Ink
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${formatDay(event.date)} · $metCount met",
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp,
-                        color = Ink.copy(alpha = 0.6f)
-                    )
-                )
-                if (tags.isNotEmpty()) {
-                    FlowRow(
-                        modifier = Modifier.padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (t in tags) {
-                            val c = parseHexColor(t.color)
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 20.dp)
-                                    .pixelFill(PxClipShape, tintColor(c, 60))
-                                    .padding(horizontal = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = t.name,
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                        color = Ink
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            PixelIcon(name = IconName.CHEVRON_RIGHT, size = 20.dp, tint = Ink.copy(alpha = 0.4f))
         }
     }
 }

@@ -1,6 +1,9 @@
 package de.koenidv.spheres.ui.sheets
 
-import androidx.compose.foundation.layout.heightIn
+import de.koenidv.spheres.platform.openExternalUrl
+import de.koenidv.spheres.platform.isWebPlatform
+import de.koenidv.spheres.ui.components.withPrice
+import de.koenidv.spheres.ui.components.PixelTextButton
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -91,7 +92,7 @@ fun UnlockSheet(
                 color = tintColor(Amber, 35)
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             PixelPanel(
                 color = Amber,
@@ -137,7 +138,7 @@ fun UnlockSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             PixelButton(
                 text = if (isPurchasing) "Moving…" else "Move to this account",
@@ -149,7 +150,7 @@ fun UnlockSheet(
                 onClick = { SpheresStore.confirmTransferPurchase() }
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             PixelButton(
                 text = "Switch account",
@@ -163,24 +164,7 @@ fun UnlockSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(PxClipShape)
-                    .clickable(enabled = !isPurchasing) { SpheresStore.dismissTransferPrompt() }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Cancel",
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                        color = Muted
-                    )
-                )
-            }
+            PixelTextButton("Cancel", enabled = !isPurchasing, onClick = { SpheresStore.dismissTransferPrompt() })
         }
         return
     }
@@ -232,7 +216,7 @@ fun UnlockSheet(
             color = tintColor(badgeInfo.second, 35)
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         ConstellationHero(
             people = people,
@@ -267,7 +251,7 @@ fun UnlockSheet(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         PixelPanel(
             color = MonthlyPurple,
@@ -275,7 +259,7 @@ fun UnlockSheet(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 PerkRow(
                     icon = IconName.USERS,
@@ -299,15 +283,20 @@ fun UnlockSheet(
                     icon = IconName.HEART,
                     tint = parseHexColor("#3fbf9f"),
                     title = "Yours forever",
-                    subtitle = "Pay $price once, use it on all your devices"
+                    subtitle = if (isWebPlatform) "Pay once, use it on all your devices" else "Pay $price once, use it on all your devices"
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+
+        if (isWebPlatform) {
+            GetItInTheApp(isPurchasing)
+            return@Column
+        }
 
         PixelButton(
-            text = if (isPurchasing) "Processing…" else "Unlock forever · $price",
+            text = if (isPurchasing) "Processing…" else withPrice("Unlock forever", price),
             icon = IconName.SPARKLE,
             variant = ButtonVariant.PRIMARY,
             size = ButtonSize.LG,
@@ -316,50 +305,15 @@ fun UnlockSheet(
             onClick = { SpheresStore.purchaseUnlimited() }
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(PxClipShape)
-                    .clickable(enabled = !isPurchasing) { SpheresStore.restorePurchases() }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Restore purchase",
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                        color = if (isPurchasing) Muted.copy(alpha = 0.4f) else Ink
-                    )
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(PxClipShape)
-                    .clickable(enabled = !isPurchasing) { SpheresStore.closeSheet() }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Not now",
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                        color = Muted
-                    )
-                )
-            }
+            PixelTextButton("Restore purchase", enabled = !isPurchasing, onClick = { SpheresStore.restorePurchases() })
+            PixelTextButton("Not now", enabled = !isPurchasing, onClick = { SpheresStore.closeSheet() })
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -373,6 +327,41 @@ fun UnlockSheet(
                 textAlign = TextAlign.Center
             )
         )
+    }
+}
+
+private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=dev.koeni.spheres"
+private const val APP_STORE_URL = "https://apps.apple.com/app/id6835942564"
+
+/** Nothing is sold on the web, but what was bought in the app counts here too. */
+@Composable
+private fun GetItInTheApp(checking: Boolean) {
+    Text(
+        text = "You can get Unlimited in the Spheres app on your phone. Sign in there with this account, and it's on here too.",
+        style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center),
+        modifier = Modifier.padding(horizontal = 8.dp)
+    )
+    Spacer(modifier = Modifier.height(16.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PixelButton(
+            text = "iPhone",
+            size = ButtonSize.LG,
+            fullWidth = true,
+            onClick = { openExternalUrl(APP_STORE_URL) },
+            modifier = Modifier.weight(1f)
+        )
+        PixelButton(
+            text = "Android",
+            size = ButtonSize.LG,
+            fullWidth = true,
+            onClick = { openExternalUrl(PLAY_STORE_URL) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        PixelTextButton(if (checking) "Checking…" else "I already have it", enabled = !checking, onClick = { SpheresStore.restorePurchases() })
+        PixelTextButton("Not now", enabled = !checking, onClick = { SpheresStore.closeSheet() })
     }
 }
 

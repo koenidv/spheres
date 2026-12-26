@@ -1,5 +1,8 @@
 package de.koenidv.spheres.platform
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.foundation.layout.isImeVisible
 import android.view.HapticFeedbackConstants
 import android.Manifest
@@ -187,6 +190,10 @@ object AndroidPlatformContext {
 }
 
 actual val isWebPlatform: Boolean = false
+
+/** Counted in notches of a mouse wheel here. */
+actual fun PointerEvent.scrolledBy(density: Density): Offset =
+    changes.fold(Offset.Zero) { sum, change -> sum + change.scrollDelta } * (64f * density.density)
 
 actual fun haptic(kind: Haptic) {
     val view = AndroidPlatformContext.currentActivity?.window?.decorView ?: return

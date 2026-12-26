@@ -1,11 +1,16 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import de.koenidv.spheres.ui.components.PixelIconButton
+import de.koenidv.spheres.ui.components.MiniTag
+import de.koenidv.spheres.ui.components.ListGap
+import de.koenidv.spheres.ui.components.SectionTitle
 import androidx.compose.ui.platform.LocalDensity
 import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelClickable
-import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.domain.systemTimeZone
 import de.koenidv.spheres.ui.components.personContextMenu
 import de.koenidv.spheres.ui.components.hoverHighlight
@@ -90,13 +95,11 @@ import de.koenidv.spheres.ui.components.SwipeAction
 import de.koenidv.spheres.ui.components.SwipeRow
 import de.koenidv.spheres.ui.components.rememberLiveNow
 import de.koenidv.spheres.ui.theme.DangerText
-import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
-import de.koenidv.spheres.ui.theme.tintColor
 import kotlinx.datetime.Instant
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
@@ -243,14 +246,13 @@ fun DueScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(ListGap)
                 ) {
                     for (prompt in state.unlinkedCallPrompts) {
                         PixelPanel(color = Color(0xFF9D7CE7)) {
                             Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
@@ -271,13 +273,7 @@ fun DueScreen(
                                         ),
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .clickable { SpheresStore.dismissUnlinkedCallPrompt(prompt.contactId) }
-                                            .padding(4.dp)
-                                    ) {
-                                        PixelIcon(name = IconName.CLOSE, size = 14.dp, tint = Muted)
-                                    }
+                                    PixelIconButton(icon = IconName.CLOSE, tint = Ink.copy(alpha = 0.45f), onClick = { SpheresStore.dismissUnlinkedCallPrompt(prompt.contactId) })
                                 }
                                 Text(
                                     text = "You talked for ${prompt.durationMinutes} minutes! Who is ${prompt.contactName}? Pick them once and future calls count by themselves.",
@@ -391,7 +387,7 @@ fun DueScreen(
             }
 
             if (followUps.isNotEmpty()) {
-                SectionHeader("Follow-ups", followUps.size)
+                SectionTitle("Follow-ups", Modifier.padding(horizontal = 16.dp), count = followUps.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -409,22 +405,8 @@ fun DueScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape) { SpheresStore.setFollowUp(person.id, 1) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.SNOOZE, size = 20.dp, tint = Ink.copy(alpha = 0.45f))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
-                                    }
+                                    RowAction(IconName.SNOOZE, "Remind me tomorrow") { SpheresStore.setFollowUp(person.id, 1) }
+                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 }
                             },
                             swipeRight = SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
@@ -439,7 +421,7 @@ fun DueScreen(
             }
 
             if (overdue.isNotEmpty()) {
-                SectionHeader("Overdue", overdue.size)
+                SectionTitle("Overdue", Modifier.padding(horizontal = 16.dp), count = overdue.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -457,22 +439,8 @@ fun DueScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape) { SpheresStore.snooze(person.id, 3) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.SNOOZE, size = 20.dp, tint = Ink.copy(alpha = 0.45f))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
-                                    }
+                                    RowAction(IconName.SNOOZE, "Wait 3 days") { SpheresStore.snooze(person.id, 3) }
+                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 }
                             },
                             swipeRight = SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
@@ -487,7 +455,7 @@ fun DueScreen(
             }
 
             if (soon.isNotEmpty()) {
-                SectionHeader("Coming up", soon.size)
+                SectionTitle("Coming up", Modifier.padding(horizontal = 16.dp), count = soon.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -505,22 +473,8 @@ fun DueScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape) { SpheresStore.snooze(person.id, 3) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.SNOOZE, size = 20.dp, tint = Ink.copy(alpha = 0.45f))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
-                                    }
+                                    RowAction(IconName.SNOOZE, "Wait 3 days") { SpheresStore.snooze(person.id, 3) }
+                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 }
                             },
                             swipeRight = SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
@@ -535,7 +489,7 @@ fun DueScreen(
             }
 
             if (birthdays.isNotEmpty()) {
-                SectionHeader("Birthdays", birthdays.size)
+                SectionTitle("Birthdays", Modifier.padding(horizontal = 16.dp), count = birthdays.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -571,14 +525,7 @@ fun DueScreen(
                             onOpen = { onNavigate("/people/${person.id}") },
                             actions = {
                                 if (past || inDays == 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .pixelClickable(PxClipShape, Ink) { SpheresStore.quickCheckIn(person.id) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        PixelIcon(name = IconName.CHECK, size = 22.dp, tint = Color.White)
-                                    }
+                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 } else {
                                     PixelIcon(
                                         name = if (giftsCount > 0) IconName.GIFT else IconName.CAKE,
@@ -599,7 +546,7 @@ fun DueScreen(
             }
 
             if (suggestions.isNotEmpty()) {
-                SectionHeader("Keep in touch?", suggestions.size)
+                SectionTitle("Keep in touch?", Modifier.padding(horizontal = 16.dp), count = suggestions.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -615,24 +562,13 @@ fun DueScreen(
                 }
 
                 if (suggestions.size > 4) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .heightIn(min = 40.dp)
-                            .pixelClickable(PxClipShape, FieldBg) { showAllSuggestions = !showAllSuggestions },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (showAllSuggestions) "Show fewer" else "Show ${suggestions.size - 4} more",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = Ink
-                            )
-                        )
-                    }
+                    PixelButton(
+                        text = if (showAllSuggestions) "Show fewer" else "Show ${suggestions.size - 4} more",
+                        variant = ButtonVariant.SECONDARY,
+                        fullWidth = true,
+                        onClick = { showAllSuggestions = !showAllSuggestions },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                 }
             }
         }
@@ -640,39 +576,17 @@ fun DueScreen(
     }
 }
 
+/** Something to do with the person in a row, without opening them. */
 @Composable
-private fun SectionHeader(title: String, count: Int) {
-    Row(
+private fun RowAction(icon: IconName, label: String, strong: Boolean = false, onClick: () -> Unit) {
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .size(44.dp)
+            .semantics { contentDescription = label }
+            .pixelClickable(PxClipShape, if (strong) Ink else Color.Transparent, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = title.uppercase(),
-            style = TextStyle(
-                fontFamily = PixelFontFamily(),
-                fontSize = 18.sp,
-                letterSpacing = 0.5.sp,
-                color = Muted
-            )
-        )
-        Box(
-            modifier = Modifier
-                .pixelFill(PxClipShape, FieldBg)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = count.toString(),
-                style = TextStyle(
-                    fontFamily = SansFontFamily(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
-                    color = Ink.copy(alpha = 0.6f)
-                )
-            )
-        }
+        PixelIcon(name = icon, size = 20.dp, tint = if (strong) Color.White else Ink.copy(alpha = 0.45f))
     }
 }
 
@@ -836,14 +750,7 @@ private fun SuggestionRow(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .pixelClickable(PxClipShape) { SpheresStore.dismissSuggestion(person.id) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        PixelIcon(name = IconName.CLOSE, size = 18.dp, tint = Ink.copy(alpha = 0.4f))
-                    }
+                    PixelIconButton(icon = IconName.CLOSE, tint = Ink.copy(alpha = 0.45f), onClick = { SpheresStore.dismissSuggestion(person.id) })
                 }
 
                 if (met.isNotEmpty() || mine.isNotEmpty()) {
@@ -854,46 +761,8 @@ private fun SuggestionRow(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        for (x in met) {
-                            val c = parseHexColor(x.color)
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 20.dp)
-                                    .pixelFill(PxClipShape, tintColor(c, 60))
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${x.name} · ${formatDay(x.date)}",
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                        color = Ink
-                                    )
-                                )
-                            }
-                        }
-                        for (x in mine) {
-                            val c = parseHexColor(x.color)
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 20.dp)
-                                    .pixelFill(PxClipShape, tintColor(c, 60))
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = x.name,
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                        color = Ink
-                                    )
-                                )
-                            }
-                        }
+                        for (x in met) MiniTag("${x.name} · ${formatDay(x.date)}", parseHexColor(x.color))
+                        for (x in mine) MiniTag(x.name, parseHexColor(x.color))
                     }
                 }
 

@@ -1,5 +1,8 @@
 package de.koenidv.spheres.platform
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.input.pointer.PointerEvent
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.runtime.Composable
@@ -77,7 +80,6 @@ import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
-import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
 import platform.PhotosUI.PHPickerConfiguration
@@ -150,6 +152,9 @@ import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
 
 actual val isWebPlatform: Boolean = false
+
+actual fun PointerEvent.scrolledBy(density: Density): Offset =
+    changes.fold(Offset.Zero) { sum, change -> sum + change.scrollDelta } * density.density
 
 // Kept around, a new generator can play too late
 private val selectionFeedback by lazy { UISelectionFeedbackGenerator() }

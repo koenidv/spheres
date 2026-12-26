@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.platform.Haptic
+import de.koenidv.spheres.platform.haptic
+import de.koenidv.spheres.ui.components.DeleteButton
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
@@ -9,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -29,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -49,7 +50,6 @@ import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.hasCoordinates
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.components.ButtonSize
-import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.MapCamera
 import de.koenidv.spheres.ui.components.MapPin
@@ -101,7 +101,7 @@ fun LocationSheet(sheet: SheetState.LocationEdit) {
         initialPrecision = if (person.address != null) PlaceKind.ADDRESS else PlaceKind.CITY,
         hasExistingLocation = hasLocation,
         existingLocationLabel = existingLabel,
-        saveLabel = "Save location",
+        saveLabel = "Save",
         onSavePlace = { city, address, country, lat, lng ->
             SpheresStore.updatePerson(person.id) {
                 it.copy(
@@ -112,13 +112,13 @@ fun LocationSheet(sheet: SheetState.LocationEdit) {
                     lng = lng
                 )
             }
+            haptic(Haptic.SUCCESS)
+            SpheresStore.showToast("Saved")
             SpheresStore.closeSheet()
         },
         onClear = {
-            SpheresStore.updatePerson(person.id) {
-                it.copy(city = null, address = null, country = null, lat = null, lng = null)
-            }
             SpheresStore.closeSheet()
+            SpheresStore.deleteLocation(person.id)
         }
     )
 }
@@ -131,7 +131,7 @@ fun LocationEditor(
     initialPrecision: PlaceKind = PlaceKind.CITY,
     hasExistingLocation: Boolean = false,
     existingLocationLabel: String? = null,
-    saveLabel: String = "Save location",
+    saveLabel: String = "Save",
     onSavePlace: (
         city: String?,
         address: String?,
@@ -163,8 +163,8 @@ fun LocationEditor(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -241,30 +241,15 @@ fun LocationEditor(
                     )
                 }
             )
-            if (hasExistingLocation) {
-                PixelButton(
-                    text = "Remove location",
-                    variant = ButtonVariant.GHOST,
-                    fullWidth = true,
-                    onClick = onClear
-                )
-            }
+            if (hasExistingLocation) DeleteButton("Delete location", onClick = onClear)
         } else {
             if (hasExistingLocation && !existingLocationLabel.isNullOrBlank()) {
                 Hint("“$existingLocationLabel” isn't on the map yet. Search to pin it down.")
             } else {
                 Hint("A city is plenty. Add a street if you like.")
             }
-            if (hasExistingLocation) {
-                PixelButton(
-                    text = "Remove location",
-                    variant = ButtonVariant.GHOST,
-                    fullWidth = true,
-                    onClick = onClear
-                )
-            }
+            if (hasExistingLocation) DeleteButton("Delete location", onClick = onClear)
         }
-        Spacer(Modifier.height(2.dp))
     }
 }
 
@@ -357,7 +342,7 @@ private fun LocationPreview(person: Person, place: PlaceResult) {
                 text = place.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 28.sp, color = Ink)
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp, color = Ink)
             )
             val sub = listOfNotNull(
                 place.city.takeIf { place.kind == PlaceKind.ADDRESS },
@@ -415,7 +400,7 @@ fun MissingLocationsSheet() {
                             .pixelClickable(PxClipShape) {
                                 SpheresStore.openSheet(SheetState.LocationEdit(person.id))
                             }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {

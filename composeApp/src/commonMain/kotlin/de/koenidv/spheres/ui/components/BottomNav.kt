@@ -1,12 +1,10 @@
 package de.koenidv.spheres.ui.components
 
-import kotlin.math.round
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.defaultMinSize
 import kotlin.math.max
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.foundation.background
@@ -170,7 +168,7 @@ internal fun NavTabItem(
     ) {
         Box {
             PixelIcon(name = tab.icon, size = 24.dp, tint = color)
-            if (badgeCount > 0) DueDot(badgeCount, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
+            if (badgeCount > 0) CountBadge(badgeCount, Modifier.offset(x = 14.dp, y = (-6).dp))
         }
         FitText(
             text = tab.label,
@@ -186,19 +184,30 @@ internal fun NavTabItem(
     }
 }
 
-/** Someone is waiting. How many is on the Due screen itself. */
+// Finer steps than usual: at this size, normal ones would leave a cross instead of a box
+private val BadgeShape = SteppedPolygonShape(steps = 1, stepDp = 2.dp)
+
+/** How many people are waiting. */
 @Composable
-internal fun DueDot(count: Int, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(14.dp).semantics { contentDescription = "$count waiting" }) {
-        // Whole pixels, a round dot is small enough to look crooked otherwise
-        val u = max(1f, round(size.width / 8f))
-        fun dot(inset: Int, color: Color) {
-            val from = inset * u
-            val length = (8 - inset * 2) * u
-            drawRect(color, Offset(from + u, from), Size(length - u * 2, length))
-            drawRect(color, Offset(from, from + u), Size(length, length - u * 2))
-        }
-        dot(0, Color.White)
-        dot(1, Coral)
+internal fun CountBadge(count: Int, modifier: Modifier = Modifier, large: Boolean = false) {
+    val size = if (large) 24.dp else 16.dp
+    Box(
+        modifier = modifier
+            .defaultMinSize(size, size)
+            .pixelFill(BadgeShape, Coral)
+            .padding(horizontal = if (large) 7.dp else 4.dp)
+            .clearAndSetSemantics { contentDescription = "$count waiting" },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (count > 99) "99+" else count.toString(),
+            style = TextStyle(
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (large) 13.sp else 10.sp,
+                lineHeight = if (large) 16.sp else 12.sp,
+                color = Color.White
+            )
+        )
     }
 }

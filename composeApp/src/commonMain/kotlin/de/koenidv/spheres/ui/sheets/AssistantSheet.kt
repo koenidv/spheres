@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.PixelDropdownItem
+import de.koenidv.spheres.ui.components.PixelDropdown
+import de.koenidv.spheres.ui.components.PixelTextButton
+import de.koenidv.spheres.ui.components.SheetForm
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.ui.components.pixelFill
@@ -13,8 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -144,10 +146,7 @@ fun AssistantSheetContent(
 ) {
     var pending by remember { mutableStateOf<PendingChange?>(null) }
 
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    SheetForm {
         when {
             access == null -> {
                 BodyText(if (busy) "Just a second…" else "Couldn't reach your assistant settings. Are you online?")
@@ -165,21 +164,19 @@ fun AssistantSheetContent(
                         "Your assistant can't get in anymore. Everything it added stays."
                     }
                 )
-                PixelButton(
-                    text = if (replace) "Get a new key" else "Disconnect",
-                    variant = if (replace) ButtonVariant.PRIMARY else ButtonVariant.DANGER,
-                    fullWidth = true,
-                    onClick = {
-                        pending = null
-                        if (replace) onCreate() else onRevoke()
-                    }
-                )
-                PixelButton(
-                    text = "Cancel",
-                    variant = ButtonVariant.SECONDARY,
-                    fullWidth = true,
-                    onClick = { pending = null }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PixelButton(
+                        text = if (replace) "Get a new key" else "Disconnect",
+                        variant = if (replace) ButtonVariant.PRIMARY else ButtonVariant.DANGER,
+                        size = ButtonSize.LG,
+                        fullWidth = true,
+                        onClick = {
+                            pending = null
+                            if (replace) onCreate() else onRevoke()
+                        }
+                    )
+                    PixelTextButton("Cancel", onClick = { pending = null })
+                }
             }
 
             !unlocked -> {
@@ -190,10 +187,10 @@ fun AssistantSheetContent(
                         "Connecting an assistant comes with Unlimited."
                     }
                 )
-                PixelButton(text = "See Unlimited", icon = IconName.SPARKLE, fullWidth = true, onClick = onUnlock)
+                PixelButton(text = "See Unlimited", icon = IconName.SPARKLE, size = ButtonSize.LG, fullWidth = true, onClick = onUnlock)
                 if (access.connected) {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextAction("Disconnect", DangerText, enabled = !busy) { pending = PendingChange.TURN_OFF }
+                        PixelTextButton("Disconnect", color = DangerText, enabled = !busy, onClick = { pending = PendingChange.TURN_OFF })
                     }
                 }
             }
@@ -214,8 +211,8 @@ fun AssistantSheetContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    TextAction("New key", Ink, enabled = !busy) { pending = PendingChange.REPLACE }
-                    TextAction("Disconnect", DangerText, enabled = !busy) { pending = PendingChange.TURN_OFF }
+                    PixelTextButton("New key", enabled = !busy, onClick = { pending = PendingChange.REPLACE })
+                    PixelTextButton("Disconnect", color = DangerText, enabled = !busy, onClick = { pending = PendingChange.TURN_OFF })
                 }
             }
         }
@@ -318,23 +315,12 @@ private fun ConnectionDetails(token: String) {
                         modifier = Modifier.rotate(90f)
                     )
                 }
-                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                PixelDropdown(open = choosing, onDismiss = { choosing = false }) {
                     AssistantTarget.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = option.label,
-                                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, color = Ink)
-                                )
-                            },
-                            trailingIcon = if (option == target) {
-                                { PixelIcon(name = IconName.CHECK, size = 16.dp, tint = Ink) }
-                            } else null,
-                            onClick = {
-                                target = option
-                                choosing = false
-                            }
-                        )
+                        PixelDropdownItem(option.label, selected = option == target) {
+                            target = option
+                            choosing = false
+                        }
                     }
                 }
             }
@@ -408,28 +394,6 @@ private fun rememberCopy(): Pair<Boolean, (String) -> Unit> {
     return Pair(copied) { text ->
         clipboard.setText(AnnotatedString(text))
         copies++
-    }
-}
-
-@Composable
-private fun TextAction(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .heightIn(min = 40.dp)
-            .clip(PxClipShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = SansFontFamily(),
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                color = color.copy(alpha = if (enabled) 0.85f else 0.4f)
-            )
-        )
     }
 }
 

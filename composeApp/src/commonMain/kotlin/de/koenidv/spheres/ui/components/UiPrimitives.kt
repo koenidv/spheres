@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import de.koenidv.spheres.platform.haptic
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -73,7 +74,6 @@ import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.formatDay
 import kotlinx.datetime.Instant
 import kotlinx.datetime.toLocalDateTime
-import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.theme.DangerFill
 import de.koenidv.spheres.ui.theme.DangerShadow
 import de.koenidv.spheres.ui.theme.DangerText
@@ -261,7 +261,11 @@ fun Chip(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     color: Color = Ink,
-    icon: IconName? = null
+    icon: IconName? = null,
+    /** A dot in this colour in front of the label. */
+    dot: Color? = null,
+    /** Opens a menu instead of being switched on and off. */
+    opensMenu: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -277,7 +281,7 @@ fun Chip(
 
     PixelShell(
         modifier = modifier
-            .heightIn(min = 32.dp)
+            .heightIn(min = 36.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -297,6 +301,7 @@ fun Chip(
                 if (icon != null) {
                     PixelIcon(name = icon, size = 14.dp, tint = textColor)
                 }
+                if (dot != null) Box(Modifier.size(10.dp).background(dot))
                 FitText(
                     text = label,
                     style = TextStyle(
@@ -306,6 +311,9 @@ fun Chip(
                         color = textColor
                     )
                 )
+                if (opensMenu) {
+                    PixelIcon(name = IconName.CHEVRON_RIGHT, size = 14.dp, tint = textColor.copy(alpha = 0.7f), modifier = Modifier.rotate(90f))
+                }
             }
         }
     }

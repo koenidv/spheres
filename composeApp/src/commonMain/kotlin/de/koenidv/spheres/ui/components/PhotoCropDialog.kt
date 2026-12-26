@@ -394,7 +394,7 @@ fun PhotoCropDialog(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CropActionButton(
                         text = "Cancel",
@@ -464,10 +464,10 @@ private fun CropActionButton(
     PixelShell(
         fill = fill,
         shadow = shadow,
-        lift = 3.dp,
+        lift = 4.dp,
         isPressed = pressed && enabled,
         modifier = modifier
-            .heightIn(min = 50.dp)
+            .heightIn(min = 56.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

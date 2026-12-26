@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.window.PopupPositionProvider
 import de.koenidv.spheres.ui.theme.labelColors
 import de.koenidv.spheres.ui.theme.mixColors
 import androidx.compose.ui.layout.onSizeChanged
@@ -282,10 +286,31 @@ private fun statusLabel(status: DueStatus): String = when (status) {
     DueStatus.OK -> "On track"
 }
 
+/**
+ * Above what it belongs to, or below if there's no room. Never on top of it: that takes the mouse away from
+ * what's underneath, which closes the popup, which gives the mouse back and opens it again.
+ */
+private class BesideAnchor(private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val above = anchorBounds.top - gap - popupContentSize.height
+        return IntOffset(
+            x = (anchorBounds.center.x - popupContentSize.width / 2)
+                .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            y = if (above >= 0) above else anchorBounds.bottom + gap
+        )
+    }
+}
+
+/** What a mouse resting on someone gets to see. */
 @Composable
-private fun RadarTooltip(name: String, detail: String) {
-    val offsetPx = with(LocalDensity.current) { 6.dp.roundToPx() }
-    Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, -offsetPx)) {
+internal fun HoverTooltip(name: String, detail: String) {
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    Popup(popupPositionProvider = remember(gap) { BesideAnchor(gap) }) {
         Column(
             modifier = Modifier
                 .background(Ink)
@@ -673,7 +698,7 @@ private fun RadarPersonContent(
     bounce: State<Float>,
 ) {
     if (hovered) {
-        RadarTooltip(name = person.name, detail = "${statusLabel(person.status)} · ${band.label}")
+        HoverTooltip(name = person.name, detail = "${statusLabel(person.status)} · ${band.label}")
     }
     val selection by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.data
 
+import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.domain.systemTimeZone
 import de.koenidv.spheres.BuildFlags
 import de.koenidv.spheres.domain.AppUser
@@ -164,6 +165,9 @@ data class AppState(
     val toast: ToastData? = null,
 )
 
+/** How long something can be undone. */
+private const val UNDO_MILLIS = 8000L
+
 object SpheresStore {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val backend = FirestoreBackend()
@@ -203,12 +207,13 @@ object SpheresStore {
             }
         }
         loadCachedAuthAndData()
+        backend.onLimitReached = { showToast("Your free version is full, so this wasn't saved") }
         if (BuildFlags.PAYWALL_ENABLED) {
             PlatformBilling.initialize { verified, platform, purchaseToken ->
                 if (verified) {
                     val u = state.value.user
                     if (u != null && state.value.isUnlimited) {
-                        grantUnlimited(saveRemote = true, platform = platform, purchaseToken = purchaseToken)
+                        grantUnlimited(platform = platform, purchaseToken = purchaseToken)
                     }
                 } else {
                     revokeUnlimitedIfOwnedByPlatform(platform)
@@ -340,18 +345,8 @@ object SpheresStore {
                 _state.update { it.copy(isUnlimited = true) }
             } else if (remoteEntitlement != null && !remoteEntitlement.unlocked && remoteEntitlement.revokedAt != null) {
                 revokeUnlimitedLocal(uid)
-            } else if (state.value.isUnlimited) {
-                backend.saveEntitlement(
-                    uid,
-                    BillingEntitlement(
-                        unlocked = true,
-                        unlockedAt = currentTimeMillis(),
-                        productId = UNLIMITED_PRODUCT_ID,
-                        platform = PlatformStorage.getString("cache_${uid}_billing_platform"),
-                        purchaseToken = PlatformStorage.getString("cache_${uid}_billing_token"),
-                    ),
-                    token
-                )
+            } else if (remoteEntitlement != null && state.value.isUnlimited) {
+                confirmUnlimited(uid, token)
             }
         }
 
@@ -378,6 +373,7 @@ object SpheresStore {
             _state.update { it.copy(user = activeUser, authReady = true) }
         }
         syncPhoneCalls()
+        deleteDiscardedPhotos(discardedPhotos(uid))
     }
 
     private var refreshJob: Job? = null
@@ -543,7 +539,7 @@ object SpheresStore {
             }
         }
         for (s in legacy) {
-            deleteSphere(s.id)
+            removeSphere(s.id)
         }
     }
 
@@ -587,7 +583,7 @@ object SpheresStore {
             apple.authorizationCode?.let { backend.revokeAppleToken(token, it) }
         }
         backend.deleteAccount(token)
-        listOf("spheres", "events", "people", "entries", "unlimited", "billing_platform", "billing_token").forEach {
+        listOf("spheres", "events", "people", "entries", "unlimited", "billing_platform", "billing_token", "discarded_photos").forEach {
             PlatformStorage.putString("cache_${uid}_$it", null)
         }
         signOut()
@@ -672,8 +668,20 @@ object SpheresStore {
         _state.update { it.copy(sheet = null, pendingTransfer = null) }
     }
 
+    /** Unlimited is on here, but the server doesn't know about it. It has the last word. */
+    private suspend fun confirmUnlimited(uid: String, idToken: String?) {
+        val platform = PlatformStorage.getString("cache_${uid}_billing_platform")
+        val purchaseToken = PlatformStorage.getString("cache_${uid}_billing_token")
+        when {
+            // Nothing is sold here, so there's nothing to show for it
+            isWebPlatform -> revokeUnlimitedLocal(uid)
+            platform == "debug_fallback" || platform.isNullOrBlank() || purchaseToken.isNullOrBlank() || idToken.isNullOrBlank() -> {}
+            backend.claimPurchase(idToken, platform, UNLIMITED_PRODUCT_ID, purchaseToken) is BillingClaimResult.OwnedByOther ->
+                revokeUnlimitedLocal(uid)
+        }
+    }
+
     private fun grantUnlimited(
-        saveRemote: Boolean,
         platform: String? = null,
         purchaseToken: String? = null,
     ) {
@@ -686,22 +694,6 @@ object SpheresStore {
             effectiveToken?.let { t -> PlatformStorage.putString("cache_${it.uid}_billing_token", t) }
         }
         _state.update { it.copy(isUnlimited = true, pendingTransfer = null) }
-        if (saveRemote && u != null) {
-            scope.launch {
-                backend.saveEntitlement(
-                    u.uid,
-                    BillingEntitlement(
-                        unlocked = true,
-                        unlockedAt = currentTimeMillis(),
-                        productId = UNLIMITED_PRODUCT_ID,
-                        platform = effectivePlatform,
-                        purchaseToken = effectiveToken,
-                        revokedAt = null,
-                    ),
-                    u.idToken
-                )
-            }
-        }
     }
 
     private fun revokeUnlimitedLocal(uid: String? = state.value.user?.uid) {
@@ -752,7 +744,7 @@ object SpheresStore {
         val idToken = u?.idToken
 
         if (platform == "debug_fallback" || platform.isNullOrBlank() || purchaseToken.isNullOrBlank() || idToken.isNullOrBlank()) {
-            grantUnlimited(saveRemote = (platform == "debug_fallback"), platform = platform, purchaseToken = purchaseToken)
+            grantUnlimited(platform = platform, purchaseToken = purchaseToken)
             _state.update { it.copy(isPurchasing = false, sheet = returnTo, pendingTransfer = null) }
             showToast(successMessage)
             return
@@ -760,7 +752,7 @@ object SpheresStore {
 
         when (val claim = backend.claimPurchase(idToken, platform, productId, purchaseToken, allowTransfer = false)) {
             BillingClaimResult.Claimed, BillingClaimResult.Transferred -> {
-                grantUnlimited(saveRemote = false, platform = platform, purchaseToken = purchaseToken)
+                grantUnlimited(platform = platform, purchaseToken = purchaseToken)
                 _state.update { it.copy(isPurchasing = false, sheet = returnTo, pendingTransfer = null) }
                 showToast(successMessage)
             }
@@ -804,7 +796,6 @@ object SpheresStore {
                 ) {
                     BillingClaimResult.Claimed, BillingClaimResult.Transferred -> {
                         grantUnlimited(
-                            saveRemote = false,
                             platform = pending.platform,
                             purchaseToken = pending.purchaseToken
                         )
@@ -885,8 +876,7 @@ object SpheresStore {
                         val remote = if (u != null) backend.fetchEntitlement(u.uid, u.idToken) else null
                         if (remote?.unlocked == true) {
                             grantUnlimited(
-                                saveRemote = false,
-                                platform = remote.platform,
+                                    platform = remote.platform,
                                 purchaseToken = remote.purchaseToken
                             )
                             val returnTo = (state.value.sheet as? SheetState.Paywall)?.returnTo
@@ -894,7 +884,7 @@ object SpheresStore {
                             showToast("Welcome back! Unlimited is on again.")
                         } else {
                             _state.update { it.copy(isPurchasing = false) }
-                            showToast("No earlier purchase found")
+                            showToast(if (isWebPlatform) "This account doesn't have Unlimited" else "No earlier purchase found")
                         }
                     }
                 }
@@ -912,7 +902,7 @@ object SpheresStore {
         val id = ++toastCounter
         _state.update { it.copy(toast = ToastData(id, text, undo)) }
         toastJob = scope.launch {
-            delay(4000)
+            delay(if (undo != null) UNDO_MILLIS else 4000L)
             _state.update { if (it.toast?.id == id) it.copy(toast = null) else it }
         }
     }
@@ -959,21 +949,42 @@ object SpheresStore {
         }
     }
 
+    /** Deletes a sphere, but nobody in it. */
     fun deleteSphere(id: String) {
+        val sphere = state.value.spheres.firstOrNull { it.id == id } ?: return
+        val memberIds = state.value.people.filter { id in it.sphereIds }.map { it.id }
+        val eventIds = state.value.events.filter { id in it.sphereIds }.map { it.id }
+        val removal = removeSphere(id)
+        showToast("${sphere.name} deleted") {
+            changeSpheres { list -> sortSpheres(list.filter { it.id != id } + sphere) }
+            scope.launch {
+                removal.join()
+                state.value.user?.let { backend.saveSphere(it.uid, sphere, it.idToken, restoring = true) }
+            }
+            for (pid in memberIds) updatePerson(pid) { it.copy(sphereIds = (it.sphereIds + id).distinct()) }
+            for (e in state.value.events.filter { it.id in eventIds }) {
+                updateEvent(e.id, sphereIds = (e.sphereIds + id).distinct())
+            }
+        }
+    }
+
+    private fun removeSphere(id: String): Job {
         for (p in state.value.people.filter { it.sphereIds.contains(id) }) {
             updatePerson(p.id) { it.copy(sphereIds = it.sphereIds.filter { sId -> sId != id }) }
         }
         for (e in state.value.events.filter { it.sphereIds.contains(id) }) {
             updateEvent(e.id, sphereIds = e.sphereIds.filter { sId -> sId != id })
         }
-        _state.update { s ->
-            val updated = s.spheres.filter { it.id != id }
-            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_spheres", json.encodeToString(updated)) }
-            s.copy(spheres = updated)
-        }
-        scope.launch {
+        changeSpheres { list -> list.filter { it.id != id } }
+        return scope.launch {
             state.value.user?.let { backend.deleteSphere(it.uid, id, it.idToken) }
         }
+    }
+
+    private fun changeSpheres(change: (List<Sphere>) -> List<Sphere>) = _state.update { s ->
+        val updated = change(s.spheres)
+        s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_spheres", json.encodeToString(updated)) }
+        s.copy(spheres = updated)
     }
 
     fun addEvent(
@@ -1034,23 +1045,34 @@ object SpheresStore {
         }
     }
 
-    fun deleteEvent(id: String, deleteUntrackedMembers: Boolean = false) {
-        for (p in state.value.people.filter { it.eventIds.contains(id) }) {
-            val rest = p.eventIds.filter { it != id }
-            if (deleteUntrackedMembers && p.intervalDays == null && rest.isEmpty() && p.sphereIds.isEmpty()) {
-                deletePerson(p.id)
-            } else {
-                updatePerson(p.id) { it.copy(eventIds = rest) }
-            }
-        }
-        _state.update { s ->
-            val updated = s.events.filter { it.id != id }
-            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_events", json.encodeToString(updated)) }
-            s.copy(events = updated)
-        }
-        scope.launch {
+    /** People who are only here because of this event: not in touch with, and in no sphere or other event. */
+    fun peopleOnlyAt(eventId: String): List<Person> =
+        state.value.people.filter { it.eventIds == listOf(eventId) && it.intervalDays == null && it.sphereIds.isEmpty() }
+
+    fun deleteEvent(id: String, withPeopleOnlyHere: Boolean = false) {
+        val event = state.value.events.firstOrNull { it.id == id } ?: return
+        val removedPeople = if (withPeopleOnlyHere) removePeople(peopleOnlyAt(id)) else null
+        val guestIds = state.value.people.filter { id in it.eventIds }.map { it.id }
+        for (pid in guestIds) updatePerson(pid) { it.copy(eventIds = it.eventIds - id) }
+        changeEvents { list -> list.filter { it.id != id } }
+        val removal = scope.launch {
             state.value.user?.let { backend.deleteEvent(it.uid, id, it.idToken) }
         }
+        showToast("${event.name} deleted") {
+            changeEvents { list -> sortEvents(list.filter { it.id != id } + event) }
+            scope.launch {
+                removal.join()
+                state.value.user?.let { backend.saveEvent(it.uid, event, it.idToken, restoring = true) }
+            }
+            for (pid in guestIds) updatePerson(pid) { it.copy(eventIds = (it.eventIds + id).distinct()) }
+            removedPeople?.let { putBack(it) }
+        }
+    }
+
+    private fun changeEvents(change: (List<SocialEvent>) -> List<SocialEvent>) = _state.update { s ->
+        val updated = change(s.events)
+        s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_events", json.encodeToString(updated)) }
+        s.copy(events = updated)
     }
 
     fun addPerson(
@@ -1178,24 +1200,149 @@ object SpheresStore {
         }
     }
 
+    /** Deletes someone with everything about them. */
     fun deletePerson(id: String) {
-        val photoUrl = state.value.people.firstOrNull { it.id == id }?.photoUrl
-        val personEntries = state.value.entries.filter { it.personId == id }
-        personEntries.forEach { deleteEntry(it.id) }
-        _state.update { s ->
-            val updated = s.people.filter { it.id != id }
-            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_people", json.encodeToString(updated)) }
-            s.copy(people = updated)
-        }
-        scope.launch {
-            val token = state.value.user?.idToken
-            state.value.user?.let { backend.deletePerson(it.uid, id, token) }
-            if (!photoUrl.isNullOrBlank()) {
-                AvatarPhotoCache.remove(photoUrl)
-                backend.deleteAvatarPhotoByUrl(photoUrl, token)
+        val person = state.value.people.firstOrNull { it.id == id } ?: return
+        val removed = removePeople(listOf(person))
+        showToast("${person.name} deleted") { putBack(removed) }
+    }
+
+    /** Deleted people and what went with them. [removal] is what still has to reach the server. */
+    private class RemovedPeople(
+        val people: List<Person>,
+        val entries: List<Entry>,
+        val contactIds: Map<String, String>,
+        val removal: Job
+    )
+
+    private fun removePeople(people: List<Person>): RemovedPeople {
+        val ids = people.map { it.id }.toSet()
+        val entries = state.value.entries.filter { it.personId in ids }
+        val contactIds = getLocalContactLinks().filterKeys { it in ids }
+        changePeopleAndEntries(
+            people = { list -> list.filter { it.id !in ids } },
+            entries = { list -> list.filter { it.personId !in ids } }
+        )
+        contactIds.keys.forEach { setLocalContactId(it, null) }
+        val removal = scope.launch {
+            val user = state.value.user ?: return@launch
+            coroutineScope {
+                people.forEach { launch { backend.deletePerson(user.uid, it.id, user.idToken) } }
+                entries.forEach { launch { backend.deleteEntry(user.uid, it.id, user.idToken) } }
             }
             syncReminderSchedule(state.value.people, state.value.entries)
         }
+        discardPhotosLater(people.mapNotNull { it.photoUrl })
+        return RemovedPeople(people, entries, contactIds, removal)
+    }
+
+    /** Brings deleted people back just as they were. */
+    private fun putBack(removed: RemovedPeople) {
+        keepPhotos(removed.people.mapNotNull { it.photoUrl })
+        val personIds = removed.people.map { it.id }.toSet()
+        val entryIds = removed.entries.map { it.id }.toSet()
+        changePeopleAndEntries(
+            people = { list -> list.filter { it.id !in personIds } + removed.people },
+            entries = { list -> list.filter { it.id !in entryIds } + removed.entries }
+        )
+        removed.contactIds.forEach { (personId, contactId) -> setLocalContactId(personId, contactId) }
+        scope.launch {
+            removed.removal.join()
+            val user = state.value.user ?: return@launch
+            coroutineScope {
+                // As they are by now, in case something was changed right after
+                state.value.people.filter { it.id in personIds }
+                    .forEach { launch { backend.savePerson(user.uid, it, user.idToken, restoring = true) } }
+                state.value.entries.filter { it.id in entryIds }
+                    .forEach { launch { backend.saveEntry(user.uid, it, user.idToken) } }
+            }
+            syncReminderSchedule(state.value.people, state.value.entries)
+        }
+    }
+
+    private fun changePeopleAndEntries(
+        people: (List<Person>) -> List<Person> = { it },
+        entries: (List<Entry>) -> List<Entry>
+    ) = _state.update { s ->
+        val newPeople = people(s.people)
+        val newEntries = entries(s.entries)
+        s.user?.let { u ->
+            PlatformStorage.putString("cache_${u.uid}_people", json.encodeToString(newPeople))
+            PlatformStorage.putString("cache_${u.uid}_entries", json.encodeToString(newEntries))
+        }
+        s.copy(people = newPeople, entries = newEntries)
+    }
+
+    private fun discardedPhotosKey(uid: String) = "cache_${uid}_discarded_photos"
+
+    private fun discardedPhotos(uid: String): List<String> =
+        PlatformStorage.getString(discardedPhotosKey(uid)).orEmpty().split("\n").filter { it.isNotBlank() }
+
+    /**
+     * A photo can't be brought back, so it's only deleted once that can't be undone anymore. It's written down
+     * until then, as the app may be closed before.
+     */
+    private fun discardPhotosLater(urls: List<String>) {
+        val uid = state.value.user?.uid ?: return
+        if (urls.isEmpty()) return
+        PlatformStorage.putString(discardedPhotosKey(uid), (discardedPhotos(uid) + urls).distinct().joinToString("\n"))
+        scope.launch {
+            delay(UNDO_MILLIS + 2000L)
+            deleteDiscardedPhotos(urls)
+        }
+    }
+
+    private fun keepPhotos(urls: List<String>) {
+        val uid = state.value.user?.uid ?: return
+        PlatformStorage.putString(discardedPhotosKey(uid), (discardedPhotos(uid) - urls.toSet()).joinToString("\n"))
+    }
+
+    /** Only those of [urls] that are still meant to go. */
+    private suspend fun deleteDiscardedPhotos(urls: List<String>) {
+        val user = state.value.user ?: return
+        for (url in urls) {
+            if (url !in discardedPhotos(user.uid)) continue
+            keepPhotos(listOf(url))
+            AvatarPhotoCache.remove(url)
+            backend.deleteAvatarPhotoByUrl(url, user.idToken)
+        }
+    }
+
+    /** Takes one thing off a person. */
+    private fun removeFromPerson(personId: String, message: String, remove: (Person) -> Person, putBack: (Person) -> Person) {
+        updatePerson(personId, remove)
+        showToast(message) { updatePerson(personId, putBack) }
+    }
+
+    fun deleteGift(personId: String, gift: Gift) {
+        val index = state.value.people.firstOrNull { it.id == personId }?.gifts?.indexOfFirst { it.id == gift.id } ?: return
+        if (index < 0) return
+        removeFromPerson(
+            personId, "Gift idea deleted",
+            remove = { p -> p.copy(gifts = p.gifts.filter { it.id != gift.id }) },
+            putBack = { p -> p.copy(gifts = p.gifts.take(index) + gift + p.gifts.drop(index)) }
+        )
+    }
+
+    fun deleteFact(personId: String, fact: Fact) {
+        val index = state.value.people.firstOrNull { it.id == personId }?.facts?.indexOfFirst { it.id == fact.id } ?: return
+        if (index < 0) return
+        removeFromPerson(
+            personId, "Detail deleted",
+            remove = { p -> p.copy(facts = p.facts.filter { it.id != fact.id }) },
+            putBack = { p -> p.copy(facts = p.facts.take(index) + fact + p.facts.drop(index)) }
+        )
+    }
+
+    fun deleteLocation(personId: String) {
+        val before = state.value.people.firstOrNull { it.id == personId } ?: return
+        removeFromPerson(
+            personId, "Location deleted",
+            remove = { it.copy(city = null, address = null, country = null, lat = null, lng = null) },
+            putBack = {
+                it.copy(city = before.city, address = before.address, country = before.country, lat = before.lat, lng = before.lng)
+            }
+        )
     }
 
     private suspend fun refreshSessionToken(): String? {
@@ -1355,27 +1502,22 @@ object SpheresStore {
     }
 
     fun deleteEntry(id: String) {
-        _state.update { s ->
-            val updated = s.entries.filter { it.id != id }
-            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_entries", json.encodeToString(updated)) }
-            s.copy(entries = updated)
-        }
-        scope.launch {
-            state.value.user?.let { backend.deleteEntry(it.uid, id, it.idToken) }
-            syncReminderSchedule(state.value.people, state.value.entries)
+        val entry = state.value.entries.firstOrNull { it.id == id } ?: return
+        val removal = removeEntry(id)
+        showToast(if (entry.kind.isNote) "Note deleted" else "Interaction deleted") {
+            changePeopleAndEntries(entries = { list -> list.filter { it.id != id } + entry })
+            scope.launch {
+                removal.join()
+                state.value.user?.let { backend.saveEntry(it.uid, entry, it.idToken) }
+                syncReminderSchedule(state.value.people, state.value.entries)
+            }
         }
     }
 
-    /** Brings back a deleted entry just as it was. */
-    fun restoreEntry(entry: Entry) {
-        if (state.value.entries.any { it.id == entry.id }) return
-        _state.update { s ->
-            val updated = s.entries + entry
-            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_entries", json.encodeToString(updated)) }
-            s.copy(entries = updated)
-        }
-        scope.launch {
-            state.value.user?.let { backend.saveEntry(it.uid, entry, it.idToken) }
+    private fun removeEntry(id: String): Job {
+        changePeopleAndEntries(entries = { list -> list.filter { it.id != id } })
+        return scope.launch {
+            state.value.user?.let { backend.deleteEntry(it.uid, id, it.idToken) }
             syncReminderSchedule(state.value.people, state.value.entries)
         }
     }
@@ -1390,7 +1532,7 @@ object SpheresStore {
         }
         val first = firstName(person?.name ?: "them")
         showToast("Checked in with $first") {
-            deleteEntry(entryId)
+            removeEntry(entryId)
             updatePerson(personId) { it.copy(snoozedUntil = prevSnooze, followUpAt = prevFollowUp) }
         }
     }

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.DeleteButton
 import de.koenidv.spheres.domain.sameDay
 import de.koenidv.spheres.domain.origin
 import de.koenidv.spheres.domain.EntryOrigin
@@ -317,20 +318,20 @@ fun LogSheet(
             modifier = Modifier.autoFocus(enabled = isNote && existing == null)
         )
 
-        PixelButton(
-            text = "Save",
-            icon = IconName.HEART,
-            size = ButtonSize.LG,
-            fullWidth = true,
-            enabled = person != null && (!isNote || text.isNotBlank()),
-            onClick = save
-        )
-
-        if (existing != null) {
-            DeleteLink(text = if (isNote) "Delete note" else "Delete interaction", enabled = true) {
-                SpheresStore.closeSheet()
-                SpheresStore.deleteEntry(existing.id)
-                SpheresStore.showToast("Deleted") { SpheresStore.restoreEntry(existing) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(
+                text = "Save",
+                icon = IconName.HEART,
+                size = ButtonSize.LG,
+                fullWidth = true,
+                enabled = person != null && (!isNote || text.isNotBlank()),
+                onClick = save
+            )
+            if (existing != null) {
+                DeleteButton(if (isNote) "Delete note" else "Delete interaction", onClick = {
+                    SpheresStore.closeSheet()
+                    SpheresStore.deleteEntry(existing.id)
+                })
             }
         }
     }

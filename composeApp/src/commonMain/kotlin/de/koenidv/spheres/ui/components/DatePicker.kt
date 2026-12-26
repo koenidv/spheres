@@ -307,11 +307,12 @@ private fun DatePickerContent(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PixelButton(
                 text = "Today",
                 variant = ButtonVariant.SECONDARY,
+                size = ButtonSize.LG,
                 onClick = {
                     selected = today
                     yearMode = false
@@ -322,6 +323,7 @@ private fun DatePickerContent(
             )
             PixelButton(
                 text = "Done",
+                size = ButtonSize.LG,
                 fullWidth = true,
                 modifier = Modifier.weight(1f),
                 onClick = { onConfirm(selected.toNoonMillis(tz)) }

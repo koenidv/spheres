@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.platform.isWebPlatform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -182,7 +183,7 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                 if (msg != null && !msg.contains("cancel", ignoreCase = true)) {
                     println("Spheres sign-in failed: $msg")
                     // The details only help in the log
-                    error = if (msg.contains("not available")) msg else "Couldn't sign you in. Check your internet and try again."
+                    error = if (msg.contains("not available", ignoreCase = true)) msg else "Couldn't sign you in. Check your internet and try again."
                 }
             } finally {
                 busyProvider = null
@@ -379,7 +380,7 @@ private fun SignInProviderButton(
             ) {
                 SignInLoadingDots()
                 Text(
-                    text = "Signing in…",
+                    text = if (isWebPlatform) "Continue with Google…" else "Signing in…",
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontWeight = FontWeight.Medium,

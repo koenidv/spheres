@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.withPrice
+import de.koenidv.spheres.platform.Haptic
+import de.koenidv.spheres.ui.components.DeleteButton
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -35,7 +38,6 @@ import de.koenidv.spheres.domain.Gift
 import de.koenidv.spheres.domain.sphereIdsViaEvents
 import de.koenidv.spheres.platform.hasContactPicker
 import de.koenidv.spheres.platform.randomUuid
-import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.LocalScreenActive
 import de.koenidv.spheres.ui.components.PixelToggle
@@ -45,7 +47,6 @@ import de.koenidv.spheres.ui.theme.DangerText
 import de.koenidv.spheres.ui.theme.HalfYearlyGreen
 import de.koenidv.spheres.ui.theme.WeeklyPink
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import de.koenidv.spheres.ui.theme.MonthlyPurple
 import de.koenidv.spheres.ui.theme.QuarterlyBlue
@@ -116,7 +117,6 @@ import de.koenidv.spheres.ui.components.PixelButton
 import de.koenidv.spheres.ui.components.PixelIcon
 import de.koenidv.spheres.ui.components.PixelIconButton
 import de.koenidv.spheres.ui.components.PixelPanel
-import de.koenidv.spheres.ui.components.PixelTextArea
 import de.koenidv.spheres.ui.components.PixelTextInput
 import de.koenidv.spheres.ui.components.autoFocus
 import de.koenidv.spheres.ui.components.PxClipShape
@@ -127,7 +127,6 @@ import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
-import de.koenidv.spheres.ui.theme.tintColor
 
 private enum class PersonSubView { FORM, AVATAR, LOCATION }
 
@@ -180,7 +179,6 @@ class PersonDraft(
         SpheresStore.getLocalContactId(existing.id) != null)
     private var saving by mutableStateOf(false)
     private var errorText by mutableStateOf<String?>(null)
-    private var deleteConfirm by mutableStateOf(false)
 
     val title: String
         get() = when {
@@ -205,13 +203,6 @@ class PersonDraft(
         // A search for a place can be left at any time, the rest of the form can't
         HoldBackWhile(subView == PersonSubView.FORM && (existing != null || name.isNotBlank() || batch != null))
         val viaEvents = remember(state.events) { existing?.let { sphereIdsViaEvents(it, state.events) }.orEmpty() }
-
-        LaunchedEffect(deleteConfirm) {
-            if (deleteConfirm) {
-                delay(4000)
-                deleteConfirm = false
-            }
-        }
 
         val openView = { view: PersonSubView ->
             // Or the last row would take the focus again on the way back
@@ -303,6 +294,7 @@ class PersonDraft(
                         }
                         saving = false
                         if (result.isSuccess) {
+                            haptic(Haptic.SUCCESS)
                             if (city.isNotBlank() && lat == null) SpheresStore.geocodeMissingCities()
                             if (isOpen()) SpheresStore.closeSheet()
                             SpheresStore.showToast("Saved")
@@ -333,6 +325,7 @@ class PersonDraft(
                         )
                     }
                     SpheresStore.geocodeMissingCities()
+                    haptic(Haptic.SUCCESS)
                     SpheresStore.showToast("Added ${currentBatch.size} ${if (currentBatch.size == 1) "person" else "people"}")
                     SpheresStore.closeSheet()
                 }
@@ -367,6 +360,7 @@ class PersonDraft(
                         if (city.isNotBlank() && (lat == null || lng == null)) {
                             SpheresStore.geocodeMissingCities()
                         }
+                        haptic(Haptic.SUCCESS)
                         SpheresStore.showToast("Added $n")
                         SpheresStore.closeSheet()
                     }
@@ -714,20 +708,11 @@ class PersonDraft(
                                 }
 
                                 if (existing != null) {
-                                    DeleteLink(
-                                        text = if (deleteConfirm) "Tap again to delete" else "Delete person",
-                                        enabled = !saving,
-                                        onClick = {
-                                            if (!deleteConfirm) {
-                                                deleteConfirm = true
-                                            } else {
-                                                // The page they were on leaves by itself
-                                                SpheresStore.closeSheet()
-                                                SpheresStore.deletePerson(existing.id)
-                                                SpheresStore.showToast("Person deleted")
-                                            }
-                                        }
-                                    )
+                                    // The page they were on leaves by itself
+                                    DeleteButton("Delete person", enabled = !saving, onClick = {
+                                        SpheresStore.closeSheet()
+                                        SpheresStore.deletePerson(existing.id)
+                                    })
                                 }
                             }
                             BottomFade(formScroll, Modifier.align(Alignment.BottomCenter))
@@ -742,7 +727,7 @@ class PersonDraft(
                         PixelButton(
                             text = when {
                                 existing != null -> if (saving) "Saving…" else "Save"
-                                batchExceedsLimit -> "Get Unlimited · ${state.unlimitedPrice}"
+                                batchExceedsLimit -> withPrice("Get Unlimited", state.unlimitedPrice)
                                 currentBatch != null -> "Add ${currentBatch.size} ${if (currentBatch.size == 1) "person" else "people"}"
                                 else -> "Add person"
                             },
@@ -865,8 +850,7 @@ private fun SubViewHeader(
     ) {
         PixelIconButton(
             icon = IconName.BACK,
-            onClick = onBack,
-            size = 36.dp
+            onClick = onBack
         )
         Text(
             text = title,
@@ -918,22 +902,6 @@ private fun RowGroup(build: RowGroupScope.() -> Unit) {
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun DeleteLink(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = DangerText)
-        )
     }
 }
 

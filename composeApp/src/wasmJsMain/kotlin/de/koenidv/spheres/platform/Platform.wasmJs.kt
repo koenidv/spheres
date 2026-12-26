@@ -2,12 +2,16 @@
 
 package de.koenidv.spheres.platform
 
+import org.w3c.dom.events.WheelEvent
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
@@ -63,28 +67,43 @@ private fun jsLocation(onOk: (Double, Double, Double) -> Unit, onErr: () -> Unit
     }"""
 )
 
+/** Opens Google's own window with the accounts to choose from. */
 private fun jsGoogleSignIn(clientId: String, onToken: (String) -> Unit, onError: (String) -> Unit): Unit = js(
     """{
-        if (!window.google || !google.accounts || !google.accounts.id) {
-            onError('Google Sign-In could not be loaded. Check your connection or ad blocker.');
+        if (!window.google || !google.accounts || !google.accounts.oauth2) {
+            onError('Google sign-in is not available. Check your internet or ad blocker.');
             return;
         }
-        google.accounts.id.initialize({
+        google.accounts.oauth2.initTokenClient({
             client_id: clientId,
-            callback: function(r) { r.credential ? onToken(r.credential) : onError('Sign-in failed'); },
-            use_fedcm_for_prompt: true
-        });
-        google.accounts.id.prompt(function(n) {
-            if (n.isNotDisplayed() || n.isSkippedMoment()) {
-                onError('Google Sign-In was dismissed or blocked by the browser');
+            scope: 'openid email profile',
+            prompt: 'select_account',
+            callback: function(r) {
+                if (r.access_token) onToken(r.access_token);
+                else onError(r.error === 'access_denied' ? 'cancelled' : 'Sign-in failed');
+            },
+            error_callback: function(e) {
+                onError(e.type === 'popup_failed_to_open'
+                    ? 'The Google window is not available. Allow pop-ups for this page and try again.'
+                    : e.type === 'popup_closed' ? 'cancelled' : 'Sign-in failed');
             }
-        });
+        }).requestAccessToken();
     }"""
 )
 
 // ---- Core ----
 
 actual val isWebPlatform: Boolean = true
+
+/** Taken from the browser's own event, as Compose only passes on the stronger direction and diagonals would stutter. */
+@OptIn(InternalComposeUiApi::class)
+actual fun PointerEvent.scrolledBy(density: Density): Offset {
+    val wheel = nativeEvent as? WheelEvent
+        ?: return changes.fold(Offset.Zero) { sum, change -> sum + change.scrollDelta } * density.density
+    // Some mice count in lines instead of pixels
+    val unit = if (wheel.deltaMode == WheelEvent.DOM_DELTA_LINE) 16f else 1f
+    return Offset(wheel.deltaX.toFloat(), wheel.deltaY.toFloat()) * (unit * density.density)
+}
 
 actual fun haptic(kind: Haptic) {}
 actual fun currentTimeMillis(): Long = jsNow().toLong()

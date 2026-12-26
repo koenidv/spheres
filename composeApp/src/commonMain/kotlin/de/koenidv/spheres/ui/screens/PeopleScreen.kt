@@ -1,18 +1,14 @@
 package de.koenidv.spheres.ui.screens
 
-import de.koenidv.spheres.ui.components.FitText
-import androidx.compose.ui.platform.LocalDensity
+import de.koenidv.spheres.ui.components.Chip
+import de.koenidv.spheres.ui.components.PersonRow
+import de.koenidv.spheres.ui.components.PixelTextButton
+import de.koenidv.spheres.ui.components.ListGap
+import de.koenidv.spheres.ui.components.bleed
+import de.koenidv.spheres.ui.components.BackHeader
 import androidx.compose.foundation.lazy.rememberLazyListState
 import de.koenidv.spheres.ui.components.StatusBarFade
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.heightIn
-import de.koenidv.spheres.ui.components.pixelFill
-import de.koenidv.spheres.ui.components.pixelClickable
-import de.koenidv.spheres.ui.components.personContextMenu
-import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.PublishPersonOrder
-import androidx.compose.foundation.border
-import de.koenidv.spheres.ui.components.LocalSelectedPersonId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,12 +25,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,16 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.ui.components.LocalBottomChromeInset
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
@@ -71,26 +61,17 @@ import de.koenidv.spheres.ui.components.AnchoredPopupMenu
 import de.koenidv.spheres.ui.components.ButtonSize
 import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.EmptyState
-import de.koenidv.spheres.ui.components.HealthRing
 import de.koenidv.spheres.ui.components.IconName
-import de.koenidv.spheres.ui.components.PersonAvatar
 import de.koenidv.spheres.ui.components.PixelButton
-import de.koenidv.spheres.ui.components.PixelIcon
-import de.koenidv.spheres.ui.components.PixelIconButton
 import de.koenidv.spheres.ui.components.PixelTextInput
 import de.koenidv.spheres.ui.components.PopupAnchor
 import de.koenidv.spheres.ui.components.PopupMenuOption
-import de.koenidv.spheres.ui.components.PxClipShape
 import de.koenidv.spheres.ui.components.SpherePill
 import de.koenidv.spheres.ui.components.autoFocus
 import de.koenidv.spheres.ui.components.healthColor
 import de.koenidv.spheres.ui.components.rememberLiveNow
-import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
-import de.koenidv.spheres.ui.theme.Muted
-import de.koenidv.spheres.ui.theme.PixelFontFamily
-import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.WeeklyPink
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
@@ -187,9 +168,9 @@ fun PeopleScreen(
     }
 
     val intervalLabel = when (intervalFilter) {
-        null -> "Interval"
+        null -> "Rhythm"
         -1 -> "No rhythm"
-        else -> INTERVALS.firstOrNull { it.days == intervalFilter }?.label ?: "Interval"
+        else -> INTERVALS.firstOrNull { it.days == intervalFilter }?.label ?: "Rhythm"
     }
     val intervalColor = intervalFilter?.takeIf { it != -1 }?.let { days ->
         INTERVALS.firstOrNull { it.days == days }?.color?.let { parseHexColor(it) }
@@ -226,59 +207,39 @@ fun PeopleScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = statusInsets.calculateTopPadding() + 12.dp,
+                top = statusInsets.calculateTopPadding(),
                 bottom = navInsets.calculateBottomPadding() + LocalBottomChromeInset.current + 16.dp,
                 start = statusInsets.calculateStartPadding(layoutDir) + 16.dp,
                 end = statusInsets.calculateEndPadding(layoutDir) + 16.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(ListGap)
         ) {
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val peopleAtLimit = !state.isUnlimited && people.size >= FREE_CONNECTIONS_LIMIT
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PixelIconButton(
-                                icon = IconName.BACK,
-                                onClick = { onNavigate("..") },
-                                size = 40.dp
-                            )
-                            FitText(
-                                text = "Everyone",
-                                style = TextStyle(
-                                    fontFamily = PixelFontFamily(),
-                                    fontSize = 28.sp,
-                                    lineHeight = 34.sp,
-                                    color = Ink
-                                ),
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            if (!state.isUnlimited) {
+                    BackHeader(
+                        title = "Everyone",
+                        onBack = { onNavigate("..") },
+                        // The list has margins of its own
+                        modifier = Modifier.bleed(16.dp),
+                        badge = if (state.isUnlimited) null else {
+                            {
                                 SpherePill(
                                     label = "${people.size}/$FREE_CONNECTIONS_LIMIT",
                                     color = if (peopleAtLimit) tintColor(WeeklyPink, 35) else FieldBg
                                 )
                             }
+                        },
+                        right = {
+                            PixelButton(
+                                text = "New",
+                                icon = if (peopleAtLimit) IconName.SPARKLE else IconName.PLUS,
+                                variant = ButtonVariant.SECONDARY,
+                                size = ButtonSize.SM,
+                                onClick = { SpheresStore.openSheet(SheetState.AddPerson(intervalDays = null)) }
+                            )
                         }
-
-                        PixelButton(
-                            text = "New",
-                            icon = if (peopleAtLimit) IconName.SPARKLE else IconName.PLUS,
-                            variant = ButtonVariant.SECONDARY,
-                            size = ButtonSize.SM,
-                            onClick = { SpheresStore.openSheet(SheetState.AddPerson(intervalDays = null)) }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
+                    )
 
                     PixelTextInput(
                         value = searchQuery,
@@ -333,27 +294,12 @@ fun PeopleScreen(
                             }
                         )
                         if (hasActiveFilters) {
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 36.dp)
-                                    .pixelClickable(PxClipShape) {
-                                        sphereFilter = null
-                                        eventFilter = null
-                                        intervalFilter = null
-                                        scoreFilter = null
-                                    }
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Clear",
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontSize = 13.sp,
-                                        color = Muted
-                                    )
-                                )
-                            }
+                            PixelTextButton("Clear", onClick = {
+                                sphereFilter = null
+                                eventFilter = null
+                                intervalFilter = null
+                                scoreFilter = null
+                            })
                         }
                     }
 
@@ -408,58 +354,7 @@ fun PeopleScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pixelFill(PxClipShape, CardBg)
-                            .hoverHighlight()
-                            .then(if (LocalSelectedPersonId.current == p.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
-                            .personContextMenu(p.id)
-                            .pixelClickable(PxClipShape) { onNavigate("/people/${p.id}") }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        PersonAvatar(
-                            person = p,
-                            colorHex = info.color,
-                            size = 40.dp
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = p.name,
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 16.sp,
-                                        lineHeight = 24.sp,
-                                        color = Ink
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (score != null) {
-                                    HealthRing(score = score)
-                                }
-                            }
-                            Text(
-                                text = subtitle,
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                    color = Muted
-                                ),
-                                maxLines = if (LocalDensity.current.fontScale > 1.2f) 2 else 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        PixelIcon(name = IconName.CHEVRON_RIGHT, size = 18.dp, tint = Ink.copy(alpha = 0.25f))
-                    }
+                    PersonRow(person = p, subtitle = subtitle, score = score, onClick = { onNavigate("/people/${p.id}") })
                 }
             }
         }
@@ -526,38 +421,12 @@ private fun FilterButton(
     onOpen: (LayoutCoordinates) -> Unit,
 ) {
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val bg = when {
-        active && accentColor != null -> accentColor
-        active -> Ink
-        else -> FieldBg
-    }
-    val fg = if (active) Color.White else Ink
-
-    Row(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
-            .onGloballyPositioned { coords = it }
-            .pixelClickable(PxClipShape, bg) { coords?.let(onOpen) }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                fontFamily = SansFontFamily(),
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                color = fg
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        PixelIcon(
-            name = IconName.CHEVRON_RIGHT,
-            size = 14.dp,
-            tint = fg.copy(alpha = 0.7f),
-            modifier = Modifier.rotate(90f)
-        )
-    }
+    Chip(
+        label = label,
+        selected = active,
+        color = if (active && accentColor != null) accentColor else Ink,
+        opensMenu = true,
+        onClick = { coords?.let(onOpen) },
+        modifier = Modifier.onGloballyPositioned { coords = it }
+    )
 }

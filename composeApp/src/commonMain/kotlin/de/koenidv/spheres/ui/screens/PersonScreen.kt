@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.LocalDetailPaneDepth
+import de.koenidv.spheres.ui.components.ListGap
+import de.koenidv.spheres.ui.components.PixelTextButton
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import de.koenidv.spheres.ui.components.SteppedPolygonShape
@@ -20,7 +23,6 @@ import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.theme.mixColors
 import de.koenidv.spheres.ui.theme.labelColors
 import de.koenidv.spheres.ui.theme.MonthlyPurple
-import de.koenidv.spheres.ui.theme.HalfYearlyGreen
 import de.koenidv.spheres.ui.theme.QuarterlyBlue
 import de.koenidv.spheres.ui.theme.WeeklyPink
 import de.koenidv.spheres.ui.theme.Amber
@@ -91,7 +93,6 @@ import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.ui.components.LocalBottomChromeInset
 import de.koenidv.spheres.ui.components.backIcon
 import de.koenidv.spheres.ui.components.hoverHighlight
-import de.koenidv.spheres.ui.components.LocalDetailPaneDepth
 import de.koenidv.spheres.data.LogMode
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
@@ -101,9 +102,6 @@ import de.koenidv.spheres.domain.Birthday
 import de.koenidv.spheres.domain.DAY
 import de.koenidv.spheres.domain.DueStatus
 import de.koenidv.spheres.domain.Entry
-import de.koenidv.spheres.domain.EntryOrigin
-import de.koenidv.spheres.domain.origin
-import de.koenidv.spheres.domain.Fact
 import de.koenidv.spheres.domain.Gift
 import de.koenidv.spheres.domain.INTERVALS
 import de.koenidv.spheres.domain.Person
@@ -185,7 +183,6 @@ fun PersonScreen(
     modifier: Modifier = Modifier
 ) {
     val state by SpheresStore.state.collectAsState()
-    val inDetailPane = LocalDetailPaneDepth.current > 0
     val current = state.people.firstOrNull { it.id == id }
     // Stays on screen while it leaves after the person was deleted
     var lastKnown by remember(id) { mutableStateOf(current) }
@@ -222,7 +219,7 @@ fun PersonScreen(
     }
 
     LaunchedEffect(current == null) {
-        if (current == null) onNavigate(if (inDetailPane) ".." else "/")
+        if (current == null) onNavigate("..")
     }
 
     val entries = remember(allEntries, person.id) {
@@ -312,7 +309,8 @@ fun PersonScreen(
                         PersonAvatar(
                             person = person,
                             colorHex = info.color,
-                            size = 168.dp
+                            // Next to other columns the full size would drown them out
+                            size = if (LocalDetailPaneDepth.current > 0) 120.dp else 168.dp
                         )
                     }
                 }
@@ -456,13 +454,7 @@ fun PersonScreen(
                 if (!tracked) {
                     val event = metAtEvents.firstOrNull()
                     val cardColor = parseHexColor(event?.color ?: "#9d7ce7")
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pixelFill(PxClipShape, tintColor(cardColor, 22))
-                            .border(1.dp, cardColor, PxClipShape)
-                            .padding(16.dp)
-                    ) {
+                    Card(color = cardColor) {
                         Column {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -779,11 +771,7 @@ private fun ReminderBubble(followUpAt: Long?, pointer: Float, onPick: (days: Int
             }
         }
         if (followUpAt != null) {
-            Text(
-                text = "Never mind, no reminder",
-                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, color = strong.fill),
-                modifier = Modifier.clickable { onPick(null) }.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+            PixelTextButton("Never mind, no reminder", color = strong.fill, onClick = { onPick(null) })
         }
     }
 }
@@ -1071,7 +1059,7 @@ private fun TimelineCard(entries: List<Entry>) {
                 )
             } else {
                 var showAll by remember { mutableStateOf(false) }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(ListGap)) {
                     for (e in if (showAll) entries else entries.take(TIMELINE_PREVIEW)) {
                         EntryRow(e)
                     }

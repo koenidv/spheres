@@ -40,7 +40,6 @@ import de.koenidv.spheres.domain.Sphere
 import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.SansFontFamily
-import de.koenidv.spheres.ui.theme.Coral
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.ui.theme.Muted
@@ -154,7 +153,7 @@ private fun RailItem(
     ) {
         Box {
             PixelIcon(name = icon, size = 24.dp, tint = color)
-            if (badgeCount > 0) DueDot(badgeCount, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
+            if (badgeCount > 0) CountBadge(badgeCount, Modifier.offset(x = 14.dp, y = (-6).dp))
         }
         FitText(
             text = label,
@@ -255,25 +254,7 @@ fun NavSidebar(
                         style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = color),
                         modifier = Modifier.weight(1f)
                     )
-                    if (tab == BottomNavTab.DUE && overdueCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .pixelFill(PxClipShape, Coral)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (overdueCount > 99) "99+" else overdueCount.toString(),
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp,
-                                    lineHeight = 11.sp,
-                                    color = Color.White
-                                )
-                            )
-                        }
-                    }
+                    if (tab == BottomNavTab.DUE && overdueCount > 0) CountBadge(overdueCount, large = true)
                 }
             }
 

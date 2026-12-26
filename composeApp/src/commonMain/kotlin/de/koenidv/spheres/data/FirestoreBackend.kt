@@ -1,5 +1,9 @@
 package de.koenidv.spheres.data
 
+import kotlinx.coroutines.delay
+import io.ktor.http.HttpStatusCode
+import io.ktor.client.statement.HttpResponse
+import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.domain.AppUser
 import de.koenidv.spheres.domain.BillingEntitlement
 import de.koenidv.spheres.domain.Entry
@@ -111,9 +115,9 @@ class FirestoreBackend(
     }
 
     suspend fun signInWithGoogle(): AppUser {
-        val nativeIdToken = signInWithGoogleNative(GOOGLE_OAUTH_CLIENT_ID)
-        if (!nativeIdToken.isNullOrBlank()) {
-            return signInWithGoogleIdToken(nativeIdToken)
+        val nativeToken = signInWithGoogleNative(GOOGLE_OAUTH_CLIENT_ID)
+        if (!nativeToken.isNullOrBlank()) {
+            return (if (isWebPlatform) signInWithGoogleAccessToken(nativeToken) else signInWithGoogleIdToken(nativeToken))
                 ?: throw Exception("Google sign-in failed")
         }
 
@@ -186,7 +190,10 @@ class FirestoreBackend(
     suspend fun signInWithGoogleIdToken(idToken: String): AppUser? =
         signInWithIdp("id_token=$idToken&providerId=google.com", idToken)
 
-    private suspend fun signInWithIdp(postBody: String, idToken: String): AppUser? {
+    private suspend fun signInWithGoogleAccessToken(accessToken: String): AppUser? =
+        signInWithIdp("access_token=${accessToken.encodeURLParameter()}&providerId=google.com", idToken = null)
+
+    private suspend fun signInWithIdp(postBody: String, idToken: String?): AppUser? {
         return try {
             val payload = buildJsonObject {
                 put("postBody", postBody)
@@ -206,7 +213,7 @@ class FirestoreBackend(
             val displayName = (respJson["displayName"] as? JsonPrimitive)?.content
             val email = (respJson["email"] as? JsonPrimitive)?.content
             val photoUrl = (respJson["photoUrl"] as? JsonPrimitive)?.content
-            val newIdToken = (respJson["idToken"] as? JsonPrimitive)?.content ?: idToken
+            val newIdToken = (respJson["idToken"] as? JsonPrimitive)?.content ?: idToken ?: return null
             val refreshToken = (respJson["refreshToken"] as? JsonPrimitive)?.content
 
             AppUser(
@@ -332,24 +339,24 @@ class FirestoreBackend(
     suspend fun fetchEntries(uid: String, idToken: String?): List<Entry>? =
         fetchCollection(uid, "entries", idToken)
 
-    suspend fun saveSphere(uid: String, sphere: Sphere, idToken: String?) {
-        saveDocument(uid, "spheres", sphere.id, sphere, idToken)
+    suspend fun saveSphere(uid: String, sphere: Sphere, idToken: String?, restoring: Boolean = false) {
+        saveDocument(uid, "spheres", sphere.id, sphere, idToken, restoring)
     }
 
     suspend fun deleteSphere(uid: String, id: String, idToken: String?) {
         deleteDocument(uid, "spheres", id, idToken)
     }
 
-    suspend fun saveEvent(uid: String, event: SocialEvent, idToken: String?) {
-        saveDocument(uid, "events", event.id, event, idToken)
+    suspend fun saveEvent(uid: String, event: SocialEvent, idToken: String?, restoring: Boolean = false) {
+        saveDocument(uid, "events", event.id, event, idToken, restoring)
     }
 
     suspend fun deleteEvent(uid: String, id: String, idToken: String?) {
         deleteDocument(uid, "events", id, idToken)
     }
 
-    suspend fun savePerson(uid: String, person: Person, idToken: String?) {
-        saveDocument(uid, "people", person.id, person, idToken)
+    suspend fun savePerson(uid: String, person: Person, idToken: String?, restoring: Boolean = false) {
+        saveDocument(uid, "people", person.id, person, idToken, restoring)
     }
 
     suspend fun deletePerson(uid: String, id: String, idToken: String?) {
@@ -364,10 +371,13 @@ class FirestoreBackend(
         deleteDocument(uid, "entries", id, idToken)
     }
 
-    suspend fun fetchEntitlement(uid: String, idToken: String?): BillingEntitlement? =
-        fetchCollection<BillingEntitlement>(uid, "billing", idToken)
-            ?.firstOrNull { it.id == "unlimited" || it.unlocked }
+    /** What the server knows about a purchase, or null when that couldn't be loaded. */
+    suspend fun fetchEntitlement(uid: String, idToken: String?): BillingEntitlement? {
+        val all = fetchCollection<BillingEntitlement>(uid, "billing", idToken) ?: return null
+        return all.firstOrNull { it.id == "unlimited" } ?: BillingEntitlement()
+    }
 
+    /** Only for giving Unlimited up. The server refuses to unlock it this way, see [claimPurchase]. */
     suspend fun saveEntitlement(uid: String, entitlement: BillingEntitlement, idToken: String?) {
         saveDocument(uid, "billing", entitlement.id, entitlement, idToken)
     }
@@ -482,6 +492,9 @@ class FirestoreBackend(
     var hasFailedWrites = false
         private set
 
+    /** Called when the server refuses to save something because the free version is full. */
+    var onLimitReached: () -> Unit = {}
+
     /** Loads a whole collection, or returns null when any part of it couldn't be loaded. */
     private suspend inline fun <reified T> fetchCollection(
         uid: String,
@@ -516,7 +529,9 @@ class FirestoreBackend(
         collection: String,
         id: String,
         item: T,
-        idToken: String?
+        idToken: String?,
+        /** Brings something back that was just deleted. */
+        restoring: Boolean = false
     ) {
         try {
             val url = "$FIRESTORE_BASE/users/$uid/$collection/$id"
@@ -524,14 +539,24 @@ class FirestoreBackend(
             val payload = buildJsonObject {
                 put("fields", fields)
             }
-            val response = client.patch(url) {
-                contentType(ContentType.Application.Json)
-                if (!idToken.isNullOrBlank()) {
-                    header("Authorization", "Bearer $idToken")
+            var attempts = 0
+            var response: HttpResponse
+            do {
+                // Above the limit, the server first has to notice the deletion before it can be undone
+                if (attempts > 0) delay(1500)
+                response = client.patch(url) {
+                    contentType(ContentType.Application.Json)
+                    if (!idToken.isNullOrBlank()) {
+                        header("Authorization", "Bearer $idToken")
+                    }
+                    setBody(payload)
                 }
-                setBody(payload)
+                attempts++
+            } while (restoring && response.status == HttpStatusCode.Forbidden && attempts < 8)
+            if (!response.status.isSuccess()) {
+                hasFailedWrites = true
+                if (response.status == HttpStatusCode.Forbidden && (collection == "people" || collection == "spheres")) onLimitReached()
             }
-            if (!response.status.isSuccess()) hasFailedWrites = true
         } catch (_: Exception) {
             hasFailedWrites = true
         }

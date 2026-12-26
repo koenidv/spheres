@@ -76,12 +76,12 @@ fun ActionSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 8.dp),
+            .padding(top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BigTile("Log interaction", "You saw or heard someone", IconName.CHAT, WeeklyPink, Modifier.weight(1f)) {
                 SpheresStore.openSheet(SheetState.PickPerson(LogMode.INTERACTION))
@@ -95,7 +95,7 @@ fun ActionSheet(
             Question("Just talked to…") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     quick.forEach { person ->
                         val accent = parseHexColor(intervalInfo(person.intervalDays).color)

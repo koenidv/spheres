@@ -177,7 +177,7 @@ private fun PersonPickerList(
                 text = "Saw a few people? Hold a name to pick more.",
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = Muted
                 ),
                 modifier = Modifier.padding(top = 8.dp, start = 4.dp)

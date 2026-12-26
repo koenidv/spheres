@@ -1,23 +1,24 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.platform.Haptic
+import de.koenidv.spheres.platform.haptic
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import de.koenidv.spheres.ui.components.DeleteButton
+import de.koenidv.spheres.ui.components.ColorField
+import de.koenidv.spheres.ui.components.SheetForm
 import de.koenidv.spheres.ui.components.HoldBackWhile
-import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,10 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
-import de.koenidv.spheres.domain.SPHERE_COLORS
-import de.koenidv.spheres.platform.currentTimeMillis
 import de.koenidv.spheres.ui.components.ButtonSize
-import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.PixelToggle
 import de.koenidv.spheres.ui.components.Field
 import de.koenidv.spheres.ui.components.IconName
@@ -48,12 +46,10 @@ import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
-import kotlinx.coroutines.delay
 
 @Composable
 fun EventSheet(
-    sheet: SheetState.EventEdit,
-    onNavigate: (String) -> Unit
+    sheet: SheetState.EventEdit
 ) {
     val state by SpheresStore.state.collectAsState()
     val existing = state.events.firstOrNull { it.id == sheet.eventId } ?: return
@@ -65,25 +61,10 @@ fun EventSheet(
     var sphereIds by remember { mutableStateOf(existing.sphereIds) }
     var color by remember { mutableStateOf(existing.color) }
     var note by remember { mutableStateOf(existing.note) }
-    var confirm by remember { mutableStateOf(false) }
     var alsoPeople by remember { mutableStateOf(false) }
     HoldBackWhile(name != existing.name || note != existing.note)
 
-    val onlyHere = remember(people, existing.id) {
-        people.count { p ->
-            p.eventIds.contains(existing.id) &&
-                p.intervalDays == null &&
-                p.eventIds.size == 1 &&
-                p.sphereIds.isEmpty()
-        }
-    }
-
-    LaunchedEffect(confirm) {
-        if (confirm) {
-            delay(4000)
-            confirm = false
-        }
-    }
+    val onlyHere = remember(people, existing.id) { SpheresStore.peopleOnlyAt(existing.id).size }
 
     val toggle = { id: String ->
         sphereIds = if (sphereIds.contains(id)) sphereIds - id else sphereIds + id
@@ -92,6 +73,7 @@ fun EventSheet(
     val save = {
         val n = name.trim()
         if (n.isNotEmpty()) {
+            haptic(Haptic.SUCCESS)
             SpheresStore.updateEvent(
                 id = existing.id,
                 name = n,
@@ -100,28 +82,12 @@ fun EventSheet(
                 color = color,
                 note = note.trim()
             )
-            SpheresStore.showToast("Event saved")
+            SpheresStore.showToast("Saved")
             SpheresStore.closeSheet()
         }
     }
 
-    val remove = {
-        if (!confirm) {
-            confirm = true
-        } else {
-            SpheresStore.deleteEvent(existing.id, deleteUntrackedMembers = alsoPeople)
-            SpheresStore.closeSheet()
-            onNavigate("/spheres")
-            SpheresStore.showToast("Event deleted")
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
+    SheetForm {
         PixelTextInput(
             value = name,
             onValueChange = { name = it },
@@ -153,30 +119,7 @@ fun EventSheet(
             }
         }
 
-        Field(label = "Color") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SPHERE_COLORS.forEach { c ->
-                    val isSelected = color == c
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .pixelClickable(PxClipShape, parseHexColor(c)) { color = c },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .background(Color.Black)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        ColorField(value = color, onChange = { color = it })
 
         Field(label = "Note (optional)") {
             PixelTextArea(
@@ -185,7 +128,6 @@ fun EventSheet(
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
         PixelButton(
             text = "Save",
             size = ButtonSize.LG,
@@ -194,47 +136,49 @@ fun EventSheet(
             onClick = save
         )
 
-        if (confirm && onlyHere > 0) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { alsoPeople = !alsoPeople }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (onlyHere > 0) {
+                Row(
                     modifier = Modifier
-                        .size(20.dp)
-                        .pixelFill(PxClipShape, if (alsoPeople) Ink else FieldBg),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .toggleable(value = alsoPeople, role = Role.Checkbox) {
+                            haptic(if (it) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
+                            alsoPeople = it
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (alsoPeople) {
-                        PixelIcon(
-                            name = IconName.CHECK,
-                            size = 14.dp,
-                            tint = Color.White
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .pixelFill(PxClipShape, if (alsoPeople) Ink else FieldBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (alsoPeople) {
+                            PixelIcon(
+                                name = IconName.CHECK,
+                                size = 14.dp,
+                                tint = Color.White
+                            )
+                        }
                     }
-                }
-                Text(
-                    text = "Also delete $onlyHere ${if (onlyHere == 1) "person" else "people"} only met here",
-                    style = TextStyle(
-                        fontFamily = SansFontFamily(),
-                        fontSize = 15.sp,
-                        color = Ink
+                    Text(
+                        text = "Also delete the ${if (onlyHere == 1) "person" else "$onlyHere people"} you only met here",
+                        style = TextStyle(
+                            fontFamily = SansFontFamily(),
+                            fontSize = 15.sp,
+                            color = Ink
+                        )
                     )
-                )
+                }
             }
-        }
 
-        PixelButton(
-            text = if (confirm) "Tap again to delete" else "Delete event",
-            variant = ButtonVariant.DANGER,
-            size = ButtonSize.MD,
-            fullWidth = true,
-            icon = IconName.TRASH,
-            onClick = remove
-        )
+            // The page of the event leaves by itself
+            DeleteButton("Delete event", onClick = {
+                SpheresStore.closeSheet()
+                SpheresStore.deleteEvent(existing.id, withPeopleOnlyHere = alsoPeople)
+            })
+        }
     }
 }

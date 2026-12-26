@@ -1,20 +1,20 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.withPrice
+import de.koenidv.spheres.ui.components.PixelAlert
+import de.koenidv.spheres.ui.components.PixelSwitch
+import de.koenidv.spheres.ui.components.DeleteButton
+import de.koenidv.spheres.ui.components.PixelDropdownItem
+import de.koenidv.spheres.ui.components.PixelDropdown
+import de.koenidv.spheres.ui.components.PixelTextButton
+import de.koenidv.spheres.ui.components.BackHeader
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.components.StatusBarFade
-import androidx.compose.foundation.layout.heightIn
-import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.domain.systemTimeZone
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import de.koenidv.spheres.ui.components.LocalBottomChromeInset
-import de.koenidv.spheres.ui.components.SteppedPolygonShape
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.window.Dialog
 import de.koenidv.spheres.ShortcutHelp
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.ui.components.LocalWindowClass
@@ -28,14 +28,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,7 +43,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -218,17 +214,9 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current)
         ) {
-            if (LocalWindowClass.current.isCompact) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 8.dp, top = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PixelIconButton(icon = IconName.BACK, onClick = { onNavigate("..") })
-                }
-            }
-            ScreenHeader(title = "Settings")
+            // The bar on the side leads here on bigger screens
+            if (LocalWindowClass.current.isCompact) BackHeader("Settings", onBack = { onNavigate("..") })
+            else ScreenHeader(title = "Settings")
 
             Column(
                 modifier = Modifier
@@ -313,7 +301,7 @@ fun SettingsScreen(
                                         ),
                                         modifier = Modifier.weight(1f)
                                     )
-                                    SpherePill(
+                                    if (state.unlimitedPrice.isNotBlank()) SpherePill(
                                         label = "${state.unlimitedPrice} · ONCE",
                                         color = tintColor(WeeklyPink, 35)
                                     )
@@ -344,7 +332,7 @@ fun SettingsScreen(
                                 )
 
                                 PixelButton(
-                                    text = if (state.isPurchasing) "Processing…" else "Unlock forever · ${state.unlimitedPrice}",
+                                    text = if (state.isPurchasing) "Processing…" else withPrice(if (isWebPlatform) "Get Unlimited" else "Unlock forever", state.unlimitedPrice),
                                     icon = IconName.SPARKLE,
                                     variant = ButtonVariant.PRIMARY,
                                     size = ButtonSize.MD,
@@ -355,24 +343,12 @@ fun SettingsScreen(
                                     }
                                 )
 
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 34.dp)
-                                        .clip(PxClipShape)
-                                        .clickable(enabled = !state.isPurchasing) { SpheresStore.restorePurchases() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Restore purchase",
-                                        style = TextStyle(
-                                            fontFamily = SansFontFamily(),
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 13.sp,
-                                            color = if (state.isPurchasing) Muted.copy(alpha = 0.4f) else Ink.copy(alpha = 0.78f)
-                                        )
-                                    )
-                                }
+                                PixelTextButton(
+                                    if (isWebPlatform) "I already have it" else "Restore purchase",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !state.isPurchasing,
+                                    onClick = { SpheresStore.restorePurchases() }
+                                )
                             }
                         }
                     }
@@ -417,34 +393,15 @@ fun SettingsScreen(
                                 PixelIconButton(
                                     icon = IconName.MORE,
                                     tint = Muted,
-                                    size = 36.dp,
                                     onClick = { accountMenuOpen = true }
                                 )
-                                DropdownMenu(
-                                    expanded = accountMenuOpen,
-                                    onDismissRequest = { accountMenuOpen = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = "Download my data",
-                                                style = TextStyle(
-                                                    fontFamily = SansFontFamily(),
-                                                    fontSize = 14.sp,
-                                                    color = Ink
-                                                )
-                                            )
-                                        },
-                                        onClick = {
-                                            accountMenuOpen = false
-                                            val now = currentTimeMillis()
-                                            val dateStr = Instant.fromEpochMilliseconds(now)
-                                                .toLocalDateTime(systemTimeZone())
-                                                .date.toString()
-                                            val jsonString = SpheresStore.exportData()
-                                            shareJsonFile("spheres-$dateStr.json", jsonString)
-                                        }
-                                    )
+                                PixelDropdown(open = accountMenuOpen, onDismiss = { accountMenuOpen = false }) {
+                                    PixelDropdownItem("Download my data") {
+                                        accountMenuOpen = false
+                                        val date = Instant.fromEpochMilliseconds(currentTimeMillis())
+                                            .toLocalDateTime(systemTimeZone()).date
+                                        shareJsonFile("spheres-$date.json", SpheresStore.exportData())
+                                    }
                                 }
                             }
                         }
@@ -462,27 +419,15 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (deleting) "Deleting account…" else "Delete account",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
-                                    color = DangerText.copy(alpha = if (deleting) 0.5f else 0.85f)
-                                ),
-                                modifier = Modifier
-                                    .clip(PxClipShape)
-                                    .clickable(enabled = !deleting) {
-                                        deleteError = null
-                                        deleteConfirm = true
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
+                        // Can't be undone, so this one asks first
+                        DeleteButton(
+                            text = if (deleting) "Deleting account…" else "Delete account",
+                            enabled = !deleting,
+                            onClick = {
+                                deleteError = null
+                                deleteConfirm = true
+                            }
+                        )
 
                         if (deleteError != null) {
                             Text(
@@ -521,41 +466,23 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            val knobOffset by animateDpAsState(
-                                targetValue = if (notificationsGranted) 28.dp else 4.dp,
-                                animationSpec = tween(150)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 56.dp, height = 32.dp)
-                                    .clip(PxClipShape)
-                                    .background(if (notificationsGranted) Ink else Ink.copy(alpha = 0.15f))
-                                    .clickable(enabled = notificationsSupported) {
-                                        if (notificationsGranted) {
-                                            SpheresStore.showToast("You can turn these off in your phone's settings.")
-                                        } else {
-                                            scope.launch {
-                                                val granted = PlatformNotifications.requestPermission()
-                                                notificationsGranted = granted
-                                                if (granted) {
-                                                    haptic(Haptic.TOGGLE_ON)
-                                                    SpheresStore.syncReminders()
-                                                }
-                                                SpheresStore.showToast(
-                                                    if (granted) "Reminders are on!" else "No problem, no reminders then"
-                                                )
-                                            }
+                            PixelSwitch(on = notificationsGranted, label = "Reminders", enabled = notificationsSupported, onChange = {
+                                if (notificationsGranted) {
+                                    SpheresStore.showToast("You can turn these off in your phone's settings.")
+                                } else {
+                                    scope.launch {
+                                        val granted = PlatformNotifications.requestPermission()
+                                        notificationsGranted = granted
+                                        if (granted) {
+                                            haptic(Haptic.TOGGLE_ON)
+                                            SpheresStore.syncReminders()
                                         }
+                                        SpheresStore.showToast(
+                                            if (granted) "Reminders are on!" else "No problem, no reminders then"
+                                        )
                                     }
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .offset(x = knobOffset, y = 4.dp)
-                                        .size(24.dp)
-                                        .pixelFill(PxClipShape, Color.White)
-                                )
-                            }
+                                }
+                            })
                         }
 
                         if (notificationsSupported) {
@@ -592,39 +519,20 @@ fun SettingsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
 
-                                if (phoneSupported) {
-                                    val phoneEnabled = state.phoneIntegrationEnabled
-                                    val phoneKnobOffset by animateDpAsState(
-                                        targetValue = if (phoneEnabled) 28.dp else 4.dp,
-                                        animationSpec = tween(150)
-                                    )
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 56.dp, height = 32.dp)
-                                            .pixelClickable(PxClipShape, if (phoneEnabled) Ink else Ink.copy(alpha = 0.15f)) {
-                                                if (phoneEnabled) {
-                                                    haptic(Haptic.TOGGLE_OFF)
-                                                    SpheresStore.setPhoneIntegrationEnabled(false)
-                                                } else {
-                                                    phoneDisclosure = true
-                                                }
-                                            }
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .offset(x = phoneKnobOffset, y = 4.dp)
-                                                .size(24.dp)
-                                                .pixelFill(PxClipShape, Color.White)
-                                        )
+                                PixelSwitch(on = state.phoneIntegrationEnabled, label = "Phone calls", onChange = { on ->
+                                    if (on) {
+                                        phoneDisclosure = true
+                                    } else {
+                                        haptic(Haptic.TOGGLE_OFF)
+                                        SpheresStore.setPhoneIntegrationEnabled(false)
                                     }
-                                }
+                                })
                             }
 
                             if (phoneSupported) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Works for people connected to a phone contact.",
+                                    text = "Works for people linked to a phone contact.",
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 13.sp,
@@ -685,94 +593,50 @@ fun SettingsScreen(
 
 @Composable
 private fun DeleteAccountDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
-    Dialog(onDismissRequest = onCancel) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth()
-                .clip(SteppedPolygonShape(steps = 3))
-                .background(Color.White)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Delete account?",
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
-            )
-            Text(
-                text = "Your account and all your people, notes and photos will be gone for good. This can't be undone.",
-                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            PixelButton(
-                text = "Delete everything",
-                icon = IconName.TRASH,
-                variant = ButtonVariant.DANGER,
-                fullWidth = true,
-                onClick = onConfirm
-            )
-            PixelButton(
-                text = "Cancel",
-                variant = ButtonVariant.SECONDARY,
-                fullWidth = true,
-                onClick = onCancel
-            )
-        }
+    PixelAlert("Delete account?", onDismiss = onCancel) {
+        Text(
+            text = "Your account and all your people, notes and photos will be gone for good. This can't be undone.",
+            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        PixelButton(
+            text = "Delete everything",
+            icon = IconName.TRASH,
+            variant = ButtonVariant.DANGER,
+            size = ButtonSize.LG,
+            fullWidth = true,
+            onClick = onConfirm
+        )
+        PixelTextButton("Cancel", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
     }
 }
 
 @Composable
 private fun PhoneIntegrationDisclosureDialog(onCancel: () -> Unit, onAccept: () -> Unit) {
-    val body = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 21.sp, color = Muted)
-    Dialog(onDismissRequest = onCancel) {
+    PixelAlert("Count your calls?", onDismiss = onCancel) {
         Column(
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth()
-                .clip(SteppedPolygonShape(steps = 3))
-                .background(Color.White)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Count your calls?",
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
-            )
-            Text(
-                text = "When you talk to someone for a while, Spheres can add an interaction for you. It needs notification access for that. " +
-                    "Android will open those settings next, and you turn on Spheres there.",
-                style = body
-            )
-            Text(
-                text = "What Spheres reads: only the notification your phone, WhatsApp, " +
-                    "Telegram or other calling apps show during a call. From it, Spheres uses the caller's " +
-                    "name or number, plus when the call started and how long it lasted.",
-                style = body
-            )
-            Text(
-                text = "What Spheres never does: read your other notifications or messages, " +
-                    "listen to calls, or look at your call history. Call details stay on your device and are " +
-                    "only used to add an interaction for someone you already have in Spheres.",
-                style = body
-            )
-            Text(
-                text = "Only calls over 10 minutes count. You can turn this off here, or any " +
-                    "time in Android's notification access settings.",
-                style = body
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            PixelButton(
-                text = "Continue",
-                variant = ButtonVariant.PRIMARY,
-                fullWidth = true,
-                onClick = onAccept
-            )
-            PixelButton(
-                text = "Not now",
-                variant = ButtonVariant.SECONDARY,
-                fullWidth = true,
-                onClick = onCancel
-            )
+            for (
+                text in listOf(
+                    "When you talk to someone for a while, Spheres can add an interaction for you. It needs notification access for that. " +
+                        "Android will open those settings next, and you turn on Spheres there.",
+                    "What Spheres reads: only the notification your phone, WhatsApp, " +
+                        "Telegram or other calling apps show during a call. From it, Spheres uses the caller's " +
+                        "name or number, plus when the call started and how long it lasted.",
+                    "What Spheres never does: read your other notifications or messages, " +
+                        "listen to calls, or look at your call history. Call details stay on your device and are " +
+                        "only used to add an interaction for someone you already have in Spheres.",
+                    "Only calls over 10 minutes count. You can turn this off here, or any " +
+                        "time in Android's notification access settings.",
+                )
+            ) {
+                Text(text = text, style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted))
+            }
         }
+        Spacer(modifier = Modifier.height(4.dp))
+        PixelButton(text = "Continue", size = ButtonSize.LG, fullWidth = true, onClick = onAccept)
+        PixelTextButton("Not now", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
     }
 }
