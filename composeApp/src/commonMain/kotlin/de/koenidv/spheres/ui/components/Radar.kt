@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.INTERVALS
+import de.koenidv.spheres.domain.UNTRACKED_COLOR
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
@@ -284,7 +285,8 @@ enum class DueStatus {
 data class RadarPerson(
     val id: String,
     val name: String,
-    val intervalDays: Int,
+    /** Null for someone without a rhythm. */
+    val intervalDays: Int?,
     val score: Int,
     val status: DueStatus,
     val avatar: AvatarConfig? = null,
@@ -298,6 +300,9 @@ data class RadarInterval(
 )
 
 val DEFAULT_RADAR_INTERVALS = INTERVALS.map { RadarInterval(it.days, it.label, it.color) }
+
+/** Where people without a rhythm are, if they're on the radar at all. Days is 0, which no rhythm has. */
+val UNTRACKED_RING = RadarInterval(0, "No rhythm", UNTRACKED_COLOR)
 
 private fun statusLabel(status: DueStatus): String = when (status) {
     DueStatus.OVERDUE -> "Overdue"
@@ -432,15 +437,20 @@ fun Radar(
     val bandsWithPeople = remember(people, intervals) {
         val map = intervals.associateWith { interval ->
             people.filter { p ->
-                intervals.minByOrNull { abs(it.days - p.intervalDays) } == interval
-            }.sortedWith(compareByDescending<RadarPerson> { 100 - it.score }.thenBy { it.name })
+                val days = p.intervalDays
+                if (days == null) interval.days == 0
+                else interval.days > 0 && intervals.filter { it.days > 0 }.minByOrNull { abs(it.days - days) } == interval
+            }.let { list ->
+                if (interval.days == 0) list.sortedBy { it.name }
+                else list.sortedWith(compareByDescending<RadarPerson> { 100 - it.score }.thenBy { it.name })
+            }
         }
         val empty = map.values.all { it.isEmpty() }
-        val shownIntervals = intervals.filterIndexed { index, i ->
-            if (empty) index < 3 else (map[i]?.isNotEmpty() == true)
+        val shownIntervals = intervals.filter { i ->
+            if (empty) i.days > 0 && intervals.filter { it.days > 0 }.indexOf(i) < 3 else (map[i]?.isNotEmpty() == true)
         }
         val list = shownIntervals.map { i -> Pair(i, map[i] ?: emptyList()) }
-        val hidden = if (empty) emptyList() else intervals.filter { !shownIntervals.contains(it) }
+        val hidden = if (empty) emptyList() else intervals.filter { it.days > 0 && !shownIntervals.contains(it) }
         Pair(list, hidden)
     }
 
@@ -533,7 +543,7 @@ fun Radar(
                         val color = parseHexColor(band.colorHex)
                         // The next band covers everything below its own arc
                         val bottom = if (si < shownBands.lastIndex) arcTopPx(si + 1) + dip else size.height + FILL_EXTRA.dp.toPx()
-                        drawBand(runs, arcTopPx(si).toFloat(), bottom, tintColor(color, 20), color)
+                        drawBand(runs, arcTopPx(si).toFloat(), bottom, tintColor(color, if (band.days == 0) 11 else 20), color)
                     }
                 }
 
@@ -691,7 +701,10 @@ private fun RadarPersonContent(
     bounce: State<Float>,
 ) {
     if (hovered) {
-        HoverTooltip(name = person.name, detail = "${statusLabel(person.status)} · ${band.label}")
+        HoverTooltip(
+            name = person.name,
+            detail = if (person.intervalDays == null) "No rhythm" else "${statusLabel(person.status)} · ${band.label}"
+        )
     }
     val selection by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
@@ -732,8 +745,10 @@ private fun RadarPersonContent(
             }
         }
 
-        Box(modifier = Modifier.padding(top = 4.dp)) {
-            HealthBar(score = person.score)
+        if (person.intervalDays != null) {
+            Box(modifier = Modifier.padding(top = 4.dp)) {
+                HealthBar(score = person.score)
+            }
         }
 
         Text(

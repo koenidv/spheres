@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.DeleteDialog
 import de.koenidv.spheres.ui.components.withPrice
 import de.koenidv.spheres.ui.components.PixelAlert
 import de.koenidv.spheres.ui.components.PixelSwitch
@@ -8,6 +9,7 @@ import de.koenidv.spheres.ui.components.PixelDropdownItem
 import de.koenidv.spheres.ui.components.PixelDropdown
 import de.koenidv.spheres.ui.components.PixelTextButton
 import de.koenidv.spheres.ui.components.BackHeader
+import de.koenidv.spheres.ui.components.RowChevron
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.components.StatusBarFade
@@ -138,6 +140,28 @@ private fun UsageBarRow(
     }
 }
 
+/** Leads to [CustomizeScreen]. */
+@Composable
+private fun CustomizeCard(unlocked: Boolean, onOpen: () -> Unit) {
+    Card(onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                CardLabel(title = "Customize", icon = IconName.SLIDERS)
+                Text(
+                    text = "Your own lists, dates, rhythms and interactions",
+                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 24.sp, color = Ink)
+                )
+                if (!unlocked) Text(
+                    text = "Comes with Unlimited",
+                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, color = Muted),
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            RowChevron()
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(
     onNavigate: (String) -> Unit,
@@ -179,7 +203,10 @@ fun SettingsScreen(
     }
 
     if (deleteConfirm) {
-        DeleteAccountDialog(
+        DeleteDialog(
+            title = "Delete account?",
+            text = "Your account and all your people, notes and photos will be gone for good. This can't be undone.",
+            confirmLabel = "Delete everything",
             onCancel = { deleteConfirm = false },
             onConfirm = {
                 deleteConfirm = false
@@ -353,6 +380,8 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                CustomizeCard(unlocked = state.isUnlimited, onOpen = { onNavigate("/settings/customize") })
 
                 Card {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -588,26 +617,6 @@ fun SettingsScreen(
             }
         }
         StatusBarFade(scrolled = { pageScroll.value })
-    }
-}
-
-@Composable
-private fun DeleteAccountDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
-    PixelAlert("Delete account?", onDismiss = onCancel) {
-        Text(
-            text = "Your account and all your people, notes and photos will be gone for good. This can't be undone.",
-            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        PixelButton(
-            text = "Delete everything",
-            icon = IconName.TRASH,
-            variant = ButtonVariant.DANGER,
-            size = ButtonSize.LG,
-            fullWidth = true,
-            onClick = onConfirm
-        )
-        PixelTextButton("Cancel", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
     }
 }
 

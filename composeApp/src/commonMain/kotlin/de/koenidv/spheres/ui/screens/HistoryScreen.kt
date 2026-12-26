@@ -37,6 +37,7 @@ import de.koenidv.spheres.domain.EntryKind
 import de.koenidv.spheres.domain.EntryOrigin
 import de.koenidv.spheres.domain.historySection
 import de.koenidv.spheres.domain.origin
+import de.koenidv.spheres.domain.type
 import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.EmptyState
 import de.koenidv.spheres.ui.components.EntryRow
@@ -46,21 +47,22 @@ import de.koenidv.spheres.ui.components.PixelButton
 import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.components.rememberLiveNow
 
-private enum class HistoryFilter(val label: String, val matches: (Entry) -> Boolean) {
-    ALL("All", { true }),
-    MEET("Met up", { it.kind == EntryKind.MEET }),
-    CALL("Calls", { it.kind == EntryKind.CALL }),
-    MESSAGE("Chats", { it.kind == EntryKind.MESSAGE }),
-    NOTE("Notes", { it.kind.isNote }),
-    DETECTED("Detected", { it.origin == EntryOrigin.CALL_DETECTION }),
-    ASSISTANT("By assistant", { it.origin == EntryOrigin.ASSISTANT }),
-}
+/** What to show. [key] is what survives rotating the screen. */
+private class HistoryFilter(val key: String, val label: String, val matches: (Entry) -> Boolean)
+
+private val ALL_FILTER = HistoryFilter("ALL", "All") { true }
+
+private val TRAILING_FILTERS = listOf(
+    HistoryFilter("NOTE", "Notes") { it.kind.isNote },
+    HistoryFilter("DETECTED", "Detected") { it.origin == EntryOrigin.CALL_DETECTION },
+    HistoryFilter("ASSISTANT", "By assistant") { it.origin == EntryOrigin.ASSISTANT },
+)
 
 /** Everything that was logged, with everyone, newest first. */
 @Composable
 fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
     val state by SpheresStore.state.collectAsState()
-    var picked by rememberSaveable { mutableStateOf(HistoryFilter.ALL.name) }
+    var picked by rememberSaveable { mutableStateOf(ALL_FILTER.key) }
     val now = rememberLiveNow()
 
     val people = remember(state.people) { state.people.associateBy { it.id } }
@@ -68,8 +70,16 @@ fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
         state.entries.filter { it.personId in people }.sortedByDescending { it.at }
     }
     // Only offers what there is something of
-    val filters = remember(all) { HistoryFilter.entries.filter { f -> f == HistoryFilter.ALL || all.any(f.matches) } }
-    val filter = filters.firstOrNull { it.name == picked } ?: HistoryFilter.ALL
+    val types = state.customization.interactionTypes
+    val filters = remember(all, types) {
+        // "Other" says nothing on its own
+        val own = types.filter { it.id != EntryKind.OTHER.value || it.label != "Other" }.map { t ->
+            val several = if (t.id == EntryKind.CALL.value && t.label == "Call" || t.id == EntryKind.MESSAGE.value && t.label == "Chat") "${t.label}s" else t.label
+            HistoryFilter("type:${t.id}", several) { it.type?.id == t.id }
+        }
+        (listOf(ALL_FILTER) + own + TRAILING_FILTERS).filter { f -> f === ALL_FILTER || all.any(f.matches) }
+    }
+    val filter = filters.firstOrNull { it.key == picked } ?: ALL_FILTER
     val sections = remember(all, filter, now) { all.filter(filter.matches).groupBy { historySection(it.at, now) } }
 
     val list = rememberLazyListState()
@@ -110,7 +120,7 @@ fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        filters.forEach { f -> Chip(label = f.label, selected = f == filter, onClick = { picked = f.name }) }
+                        filters.forEach { f -> Chip(label = f.label, selected = f == filter, onClick = { picked = f.key }) }
                     }
                 }
             }

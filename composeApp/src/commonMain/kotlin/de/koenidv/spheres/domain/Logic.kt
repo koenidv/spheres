@@ -66,9 +66,9 @@ data class IntervalInfo(val days: Int?, val label: String, val color: String)
 
 fun intervalInfo(days: Int?): IntervalInfo {
     if (days == null) return IntervalInfo(null, "No rhythm yet", UNTRACKED_COLOR)
-    val hit = INTERVALS.firstOrNull { it.days == days }
+    val hit = allRhythms.firstOrNull { it.days == days }
     if (hit != null) return IntervalInfo(hit.days, hit.label, hit.color)
-    return IntervalInfo(days, "Every $days days", UNTRACKED_COLOR)
+    return IntervalInfo(days, rhythmText(days), UNTRACKED_COLOR)
 }
 
 private val SHORT_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -215,6 +215,9 @@ private fun dayDiff(ts: Long, now: Long, tz: TimeZone = systemTimeZone()): Int {
     val startNow = startOfDayEpochMillis(now, tz)
     return round((startTs - startNow).toDouble() / DAY).toInt()
 }
+
+/** Whether [ts] was on a day before today. */
+fun isPastDay(ts: Long, now: Long = currentTimeMillis()): Boolean = dayDiff(ts, now) < 0
 
 private fun birthdayEpochMillis(year: Int, month: Int, day: Int, tz: TimeZone): Long {
     val maxDays = when (month) {

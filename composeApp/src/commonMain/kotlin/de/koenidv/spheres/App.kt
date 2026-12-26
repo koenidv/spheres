@@ -140,6 +140,7 @@ import de.koenidv.spheres.ui.components.SteppedPolygonShape
 import de.koenidv.spheres.ui.components.ToastHost
 import de.koenidv.spheres.ui.components.ToastMessage
 import de.koenidv.spheres.ui.components.rememberLiveNow
+import de.koenidv.spheres.ui.screens.CustomizeScreen
 import de.koenidv.spheres.ui.screens.DueScreen
 import de.koenidv.spheres.ui.screens.EventScreen
 import de.koenidv.spheres.ui.screens.MapScreen
@@ -484,6 +485,7 @@ private fun ShellContent(windowClass: WindowClass) {
             currentPath.startsWith("/spheres") -> "spheres"
             currentPath == "/map" -> "map"
             currentPath == "/settings" -> "settings"
+            currentPath == "/settings/customize" -> "customize"
             currentPath == "/history" -> "history"
             currentPath.startsWith("/people") -> "people"
             currentPath.startsWith("/person/") -> "person"
@@ -1011,7 +1013,7 @@ private fun ShellContent(windowClass: WindowClass) {
                                 selectedTab = selectedTab,
                                 selectedPath = navPath,
                                 searchSelected = navPath == "/people?search=1",
-                                settingsSelected = navPath == "/settings",
+                                settingsSelected = navPath.startsWith("/settings"),
                                 spheres = state.spheres,
                                 onTabSelect = selectTab,
                                 onAddClick = { SpheresStore.openSheet(SheetState.Action) },
@@ -1024,7 +1026,7 @@ private fun ShellContent(windowClass: WindowClass) {
                             NavRail(
                                 selectedTab = selectedTab,
                                 searchSelected = navPath == "/people?search=1",
-                                settingsSelected = navPath == "/settings",
+                                settingsSelected = navPath.startsWith("/settings"),
                                 onTabSelect = selectTab,
                                 onAddClick = { SpheresStore.openSheet(SheetState.Action) },
                                 onSearchClick = { if (currentPath != "/people?search=1") navigate("/people?search=1") },
@@ -1085,6 +1087,7 @@ private fun RouteContent(loc: String, onNavigate: (String) -> Unit) {
         loc == "/history" -> HistoryScreen(onNavigate = onNavigate)
         loc == "/map" -> MapScreen(onNavigate = onNavigate)
         loc == "/settings" -> SettingsScreen(onNavigate = onNavigate)
+        loc == "/settings/customize" -> CustomizeScreen(onNavigate = onNavigate)
         loc.startsWith("/spheres/") -> SphereScreen(
             id = loc.removePrefix("/spheres/"),
             onNavigate = onNavigate

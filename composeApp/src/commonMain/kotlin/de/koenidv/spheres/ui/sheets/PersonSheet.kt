@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.addLabel
+import de.koenidv.spheres.domain.giftList
 import de.koenidv.spheres.ui.components.withPrice
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.ui.components.DeleteButton
@@ -54,6 +56,7 @@ import de.koenidv.spheres.ui.theme.mixColors
 import de.koenidv.spheres.ui.theme.labelColors
 import de.koenidv.spheres.ui.components.TileLabel
 import de.koenidv.spheres.ui.components.Tile
+import de.koenidv.spheres.ui.components.tileRows
 import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -97,7 +100,8 @@ import de.koenidv.spheres.data.PlaceResult
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
-import de.koenidv.spheres.domain.INTERVALS
+import de.koenidv.spheres.domain.allRhythms
+import de.koenidv.spheres.domain.rhythmText
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.UNTRACKED_COLOR
 import de.koenidv.spheres.domain.birthdayToEpochMillis
@@ -567,8 +571,13 @@ class PersonDraft(
 
                                 Question("How often do you want to talk?") {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        (INTERVALS.map { Triple<Int?, String, String>(it.days, it.label, it.color) } + Triple(null, "Not now", UNTRACKED_COLOR))
-                                            .let { listOf(it.take(4), it.drop(4)) }
+                                        val rhythms = allRhythms
+                                        // A rhythm that was deleted since stays pickable for as long as they have it
+                                        val extra = interval?.takeIf { d -> rhythms.none { it.days == d } }
+                                        (rhythms.map { Triple<Int?, String, String>(it.days, it.label, it.color) } +
+                                            listOfNotNull(extra?.let { Triple<Int?, String, String>(it, rhythmText(it), UNTRACKED_COLOR) }) +
+                                            Triple(null, "Not now", UNTRACKED_COLOR))
+                                            .let { tileRows(it) }
                                             .forEach { row ->
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     row.forEach { (days, label, hex) ->
@@ -668,7 +677,7 @@ class PersonDraft(
                                                     row(f.id) {
                                                         FactRow(
                                                             fact = f,
-                                                            suggestions = SUGGESTED_FACTS.filter { s -> facts.none { it.label.trim().equals(s, ignoreCase = true) } },
+                                                            suggestions = (state.customization.detailSuggestions + SUGGESTED_FACTS).distinctBy { it.trim().lowercase() }.filter { s -> facts.none { it.label.trim().equals(s, ignoreCase = true) } },
                                                             focusLabel = focusLabel == f.id,
                                                             focusValue = focusValue == f.id,
                                                             onChange = { next -> facts = facts.map { if (it.id == f.id) next else it } },
@@ -692,11 +701,11 @@ class PersonDraft(
                                                     focusNote = true
                                                     noteOpen = true
                                                 }
-                                                SmallAction(IconName.PLUS, "Gift idea") {
+                                                state.customization.giftList?.let { list -> SmallAction(IconName.PLUS, list.addLabel) {
                                                     val gift = Gift(id = randomUuid(), text = "")
                                                     gifts = gifts + gift
                                                     focusValue = gift.id
-                                                }
+                                                } }
                                                 SmallAction(IconName.PLUS, "Detail") {
                                                     val fact = Fact(id = randomUuid(), label = "", value = "")
                                                     facts = facts + fact

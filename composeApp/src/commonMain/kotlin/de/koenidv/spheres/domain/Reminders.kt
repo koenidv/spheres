@@ -39,11 +39,14 @@ fun at9(ts: Long, tz: TimeZone = systemTimeZone()): Long = localDate(ts, tz).at9
  *   after their first reminder.
  * - Follow-ups: one per person on the chosen day; they are left out of that day's catch-ups.
  * - Birthdays: on the day, and a week ahead if there are open gift ideas.
+ * - Other important dates and open things on lists: on the day.
  */
 fun computeSchedule(
     people: List<Person>,
     entries: List<Entry>,
     now: Long = currentTimeMillis(),
+    dates: List<ImportantDate> = emptyList(),
+    listItems: List<ListItem> = emptyList(),
 ): List<PlatformReminderItem> {
     val tz = systemTimeZone()
     val today = localDate(now, tz)
@@ -110,6 +113,25 @@ fun computeSchedule(
             }
         }
     }
+    val names = people.associate { it.id to firstName(it.name) }
+    for (d in dates) {
+        val name = names[d.personId] ?: continue
+        val next = nextBirthday(d.asBirthday(), now)
+        val day = localDate(next.date, tz)
+        add(
+            id = "date:${d.id}:${day.year}",
+            day = day,
+            title = "$name: ${d.label}",
+            body = if ((next.turns ?: 0) > 0) "That's ${next.turns} ${if (next.turns == 1) "year" else "years"} today! Time to send some love." else "It's today. Time to send some love.",
+            personId = d.personId,
+        )
+    }
+    for (item in listItems) {
+        val name = names[item.personId] ?: continue
+        if (item.done || item.dueAt == null) continue
+        val day = localDate(item.dueAt, tz)
+        add("item:${item.id}:$day", day, "$name: ${item.text}", "You wanted to think of this today.", item.personId)
+    }
     return items.sortedBy { it.at }
 }
 
@@ -125,9 +147,11 @@ private fun joinNames(names: List<String>): String {
 fun syncReminderSchedule(
     people: List<Person>,
     entries: List<Entry>,
+    dates: List<ImportantDate> = emptyList(),
+    listItems: List<ListItem> = emptyList(),
     now: Long = currentTimeMillis(),
 ) {
-    val schedule = computeSchedule(people, entries, now)
+    val schedule = computeSchedule(people, entries, now, dates, listItems)
     val byPerson = entriesByPerson(entries)
     val overdue = people.count { p ->
         dueInfo(p, byPerson[p.id], now)?.status == DueStatus.OVERDUE

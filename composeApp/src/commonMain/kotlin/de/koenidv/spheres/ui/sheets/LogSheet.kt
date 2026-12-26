@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.isBuiltInType
+import de.koenidv.spheres.domain.addLabel
+import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.ui.components.DeleteButton
 import de.koenidv.spheres.domain.sameDay
 import de.koenidv.spheres.domain.origin
@@ -9,6 +12,10 @@ import de.koenidv.spheres.domain.EDITED_BY_USER
 import de.koenidv.spheres.ui.components.HoldBackWhile
 import de.koenidv.spheres.ui.components.TileLabel
 import de.koenidv.spheres.ui.components.Tile
+import de.koenidv.spheres.ui.components.tileRows
+import de.koenidv.spheres.ui.components.iconNamed
+import de.koenidv.spheres.domain.ListItem
+import de.koenidv.spheres.domain.exampleFor
 import de.koenidv.spheres.ui.components.rememberDatePicker
 import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.ui.theme.Amber
@@ -92,17 +99,7 @@ import de.koenidv.spheres.ui.theme.PixelFontFamily
 
 private class TileOption<T>(val value: T, val label: String, val icon: IconName, val color: Color)
 
-private val KINDS = listOf(
-    TileOption(InteractionKind.MEET, "Met up", IconName.COFFEE, WeeklyPink),
-    TileOption(InteractionKind.CALL, "Call", IconName.PHONE, QuarterlyBlue),
-    TileOption(InteractionKind.MESSAGE, "Chat", IconName.MESSAGE, HalfYearlyGreen),
-    TileOption(InteractionKind.OTHER, "Other", IconName.SPARKLE, MonthlyPurple),
-)
-
-private val NOTE_TYPES = listOf(
-    TileOption("note", "Note", IconName.NOTE, MonthlyPurple),
-    TileOption("gift", "Gift idea", IconName.GIFT, WeeklyPink),
-)
+private val NOTE = TileOption("note", "Note", IconName.NOTE, MonthlyPurple)
 
 /** Changes something that was logged before, in the form it was logged with. */
 @Composable
@@ -129,6 +126,8 @@ fun LogSheet(
     val isNote = sheet.mode == LogMode.NOTE
 
     var kind by remember { mutableStateOf(InteractionKind.entries.firstOrNull { it.toEntryKind() == existing?.kind } ?: InteractionKind.CHECKIN) }
+    // Kept as it was, even if the type was deleted since, until another tile is picked
+    var typeId by remember { mutableStateOf(existing?.typeId) }
     var whenChoice by remember { mutableStateOf(
             when {
                 existing == null || sameDay(existing.at, currentTimeMillis()) -> "today"
@@ -140,6 +139,19 @@ fun LogSheet(
     var text by remember { mutableStateOf(existing?.text.orEmpty()) }
     var quality by remember { mutableStateOf(existing?.quality) }
     var noteType by remember { mutableStateOf("note") }
+
+    val types = state.customization.interactionTypes
+    val kindOptions = remember(types) { types.map { TileOption(it.id, it.label, iconNamed(it.icon), parseHexColor(it.color)) } }
+    val pickedKind = typeId?.takeIf { id -> kind == InteractionKind.OTHER && types.any { it.id == id } } ?: kind.value
+
+    val ownLists = state.customization.lists.filter { it.id == GIFTS_LIST || state.isUnlimited }
+    val noteOptions = remember(ownLists) {
+        listOf(NOTE) + ownLists.map { TileOption("list:${it.id}", it.addLabel, iconNamed(it.icon), parseHexColor(it.color)) }
+    }
+    val noteList = ownLists.firstOrNull { "list:${it.id}" == noteType }
+    val isGift = noteList?.id == GIFTS_LIST
+    // A list that is gone falls back to a plain note
+    val noteChoice = if (noteType.startsWith("list:") && noteList == null) "note" else noteType
 
     HoldBackWhile(text.isNotBlank() && text != existing?.text)
 
@@ -153,6 +165,7 @@ fun LogSheet(
             }
             val changed = existing.copy(
                 kind = if (isNote) EntryKind.NOTE else kind.toEntryKind(),
+                typeId = if (isNote) existing.typeId else typeId.takeIf { kind == InteractionKind.OTHER },
                 text = text.trim(),
                 quality = quality,
                 // Keeps the time of day as long as the day is the same
@@ -165,7 +178,19 @@ fun LogSheet(
             SpheresStore.closeSheet()
         } else if (selectedPeople.isNotEmpty()) {
             haptic(Haptic.SUCCESS)
-            if (isNote && noteType == "gift" && person != null) {
+            if (isNote && noteList != null && !isGift && person != null) {
+                SpheresStore.saveItem(
+                    ListItem(
+                        id = randomUuid(),
+                        personId = person.id,
+                        listId = noteList.id,
+                        text = text.trim(),
+                        createdAt = currentTimeMillis()
+                    )
+                )
+                SpheresStore.showToast("Saved for $name")
+                SpheresStore.closeSheet()
+            } else if (isNote && isGift && person != null) {
                 val newGift = Gift(
                     id = randomUuid(),
                     text = text.trim(),
@@ -189,7 +214,8 @@ fun LogSheet(
                         kind = entryKind,
                         text = trimmedText,
                         at = entryAt,
-                        quality = quality
+                        quality = quality,
+                        typeId = typeId.takeIf { !isNote && kind == InteractionKind.OTHER }
                     )
                 }
                 SpheresStore.showToast(
@@ -208,7 +234,8 @@ fun LogSheet(
 
     val others = selectedPeople.size - 2
     val titleText = when {
-        isNote && noteType == "gift" -> "A gift for $name"
+        isNote && isGift && noteList?.addLabel != noteList?.name -> "A gift for $name"
+        isNote && noteList != null -> "${noteList.name} · $name"
         isNote -> "A note about $name"
         others == 0 -> "You, $name & ${firstName(selectedPeople[1].name)}"
         others > 0 -> "You, $name & ${others + 1} more"
@@ -239,7 +266,8 @@ fun LogSheet(
                 people = selectedPeople,
                 accent = accent,
                 mood = quality,
-                activity = if (isNote) NOTE_TYPES.first { it.value == noteType }.icon else KINDS.firstOrNull { it.value == kind }?.icon
+                activity = if (isNote) noteOptions.firstOrNull { it.value == noteChoice }?.icon
+                    else kindOptions.firstOrNull { it.value == pickedKind }?.icon
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
@@ -267,12 +295,28 @@ fun LogSheet(
         if (isNote && existing != null) {
             // Stays a note
         } else if (isNote) {
-            Tiles(options = NOTE_TYPES, selected = noteType, onSelect = { noteType = it })
+            Tiles(
+                options = noteOptions,
+                selected = noteChoice,
+                onSelect = { noteType = it },
+                most = if (noteOptions.size > 2) 3 else 4
+            )
         } else {
             Tiles(
-                options = KINDS,
-                selected = kind,
-                onSelect = { kind = if (kind == it) InteractionKind.CHECKIN else it }
+                options = kindOptions,
+                selected = pickedKind,
+                onSelect = { picked ->
+                    if (picked == pickedKind) {
+                        kind = InteractionKind.CHECKIN
+                        typeId = null
+                    } else if (isBuiltInType(picked)) {
+                        kind = InteractionKind.fromValue(picked)
+                        typeId = null
+                    } else {
+                        kind = InteractionKind.OTHER
+                        typeId = picked
+                    }
+                }
             )
 
             Question("How was it?") {
@@ -311,10 +355,11 @@ fun LogSheet(
             onValueChange = { text = it },
             placeholder = when {
                 !isNote -> "Any stories to remember?"
-                noteType == "note" -> "Loves oat milk, hates Mondays…"
+                noteList != null -> exampleFor(noteList.id)
+                noteChoice == "note" -> "Loves oat milk, hates Mondays…"
                 else -> "What would make $name smile?"
             },
-            minLines = if (isNote && noteType == "note") 4 else 2,
+            minLines = if (isNote && noteChoice == "note") 4 else 2,
             modifier = Modifier.autoFocus(enabled = isNote && existing == null)
         )
 
@@ -425,20 +470,24 @@ internal fun Question(text: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun <T> Tiles(options: List<TileOption<T>>, selected: T, onSelect: (T) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
-            val on = option.value == selected
-            val strong = remember(option.color) { labelColors(option.color) }
-            Tile(
-                on = on,
-                fill = if (on) strong.fill else tintColor(option.color, 18),
-                shadow = if (on) mixColors(strong.fill, Ink, 0.7f) else tintColor(option.color, 42),
-                onClick = { onSelect(option.value) },
-                modifier = Modifier.weight(1f)
-            ) {
-                PixelIcon(name = option.icon, size = 28.dp, tint = if (on) strong.text else strong.fill)
-                TileLabel(option.label, if (on) strong.text else Ink)
+private fun <T> Tiles(options: List<TileOption<T>>, selected: T, onSelect: (T) -> Unit, most: Int = 4) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tileRows(options, most).forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { option ->
+                    val on = option.value == selected
+                    val strong = remember(option.color) { labelColors(option.color) }
+                    Tile(
+                        on = on,
+                        fill = if (on) strong.fill else tintColor(option.color, 18),
+                        shadow = if (on) mixColors(strong.fill, Ink, 0.7f) else tintColor(option.color, 42),
+                        onClick = { onSelect(option.value) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        PixelIcon(name = option.icon, size = 28.dp, tint = if (on) strong.text else strong.fill)
+                        TileLabel(option.label, if (on) strong.text else Ink)
+                    }
+                }
             }
         }
     }

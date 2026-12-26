@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
+import de.koenidv.spheres.domain.allRhythms
 import de.koenidv.spheres.domain.contactScore
 import de.koenidv.spheres.domain.dueInfo
 import de.koenidv.spheres.domain.entriesByPerson
@@ -43,7 +44,9 @@ import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.LocalWindowClass
 import de.koenidv.spheres.ui.components.PixelIconButton
 import de.koenidv.spheres.ui.components.Radar
+import de.koenidv.spheres.ui.components.RadarInterval
 import de.koenidv.spheres.ui.components.RadarPerson
+import de.koenidv.spheres.ui.components.UNTRACKED_RING
 import de.koenidv.spheres.ui.components.rememberLiveNow
 import de.koenidv.spheres.ui.components.ScreenHeader
 import de.koenidv.spheres.ui.theme.Ink
@@ -68,12 +71,18 @@ fun RadarScreen(
     var factIndex by remember { mutableStateOf(0) }
     val fact = if (facts.isEmpty()) null else facts[factIndex % facts.size]
     val filterSphere = remember(spheres, filterSphereId) { spheres.firstOrNull { it.id == filterSphereId } }
-    val shownPeople = remember(tracked, filterSphere, events) {
+    val showUntracked = state.customization.showUntracked
+    val shownPeople = remember(people, tracked, showUntracked, filterSphere, events) {
+        val base = if (showUntracked) people else tracked
         if (filterSphere != null) {
-            tracked.filter { inSphere(it, filterSphere.id, events) }
+            base.filter { inSphere(it, filterSphere.id, events) }
         } else {
-            tracked
+            base
         }
+    }
+    val rhythms = allRhythms
+    val intervals = remember(rhythms, showUntracked) {
+        rhythms.map { RadarInterval(it.days, it.label, it.color) } + listOfNotNull(UNTRACKED_RING.takeIf { showUntracked })
     }
 
     val byPerson = remember(entries) { entriesByPerson(entries) }
@@ -82,8 +91,9 @@ fun RadarScreen(
     val radarPeople = remember(shownPeople, byPerson, now) {
         shownPeople.map { p ->
             val pEntries = byPerson[p.id]
-            val cs = contactScore(p, pEntries, now)?.score ?: 100
-            val di = dueInfo(p, pEntries, now)
+            val hasRhythm = p.intervalDays != null
+            val cs = if (hasRhythm) contactScore(p, pEntries, now)?.score ?: 100 else 100
+            val di = if (hasRhythm) dueInfo(p, pEntries, now) else null
             val st = when (di?.status) {
                 de.koenidv.spheres.domain.DueStatus.OVERDUE -> DueStatus.OVERDUE
                 de.koenidv.spheres.domain.DueStatus.SOON -> DueStatus.SOON
@@ -92,7 +102,7 @@ fun RadarScreen(
             RadarPerson(
                 id = p.id,
                 name = p.name,
-                intervalDays = p.intervalDays ?: 30,
+                intervalDays = p.intervalDays,
                 score = cs,
                 status = st,
                 avatar = p.avatar,
@@ -185,10 +195,11 @@ fun RadarScreen(
             Radar(
                 people = radarPeople,
                 onPersonClick = { id -> onNavigate("/people/$id") },
+                intervals = intervals,
                 onAddClick = { intervalDays ->
                     SpheresStore.openSheet(
                         SheetState.AddPerson(
-                            intervalDays = intervalDays,
+                            intervalDays = intervalDays.takeIf { it > 0 },
                             sphereId = filterSphere?.id
                         )
                     )

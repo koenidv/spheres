@@ -86,4 +86,40 @@ class RemindersTest {
         assertEquals(listOf("Ada's birthday is in a week", "Ada's birthday is today"), items.map { it.title })
         assertEquals("They turn 30! Time to send some love.", items[1].body)
     }
+
+    private fun ada() = Person(id = "p", name = "Ada Lovelace", createdAt = now)
+
+    @Test
+    fun importantDateRemindsOnTheDayWithItsYears() {
+        val date = ImportantDate(id = "d", personId = "p", label = "Anniversary", month = 6, day = 20, year = 2020, createdAt = now)
+        val item = computeSchedule(listOf(ada()), emptyList(), now, dates = listOf(date)).single()
+        assertEquals(time(20, 9), item.at)
+        assertEquals("Ada: Anniversary", item.title)
+        assertEquals("That's 6 years today! Time to send some love.", item.body)
+        assertEquals("p", item.personId)
+
+        val first = computeSchedule(listOf(ada()), emptyList(), now, dates = listOf(date.copy(year = 2025))).single()
+        assertEquals("That's 1 year today! Time to send some love.", first.body)
+
+        val noYear = computeSchedule(listOf(ada()), emptyList(), now, dates = listOf(date.copy(year = null))).single()
+        assertEquals("It's today. Time to send some love.", noYear.body)
+    }
+
+    @Test
+    fun importantDateOfADeletedPersonIsLeftOut() {
+        val date = ImportantDate(id = "d", personId = "gone", label = "Anniversary", month = 6, day = 20, createdAt = now)
+        assertTrue(computeSchedule(listOf(ada()), emptyList(), now, dates = listOf(date)).isEmpty())
+    }
+
+    @Test
+    fun listItemRemindsOnItsDayUnlessDoneOrWithoutOne() {
+        val item = ListItem(id = "i", personId = "p", listId = "promises", text = "Help with the move", dueAt = time(10, 14), createdAt = now)
+        val planned = computeSchedule(listOf(ada()), emptyList(), now, listItems = listOf(item)).single()
+        assertEquals(time(10, 9), planned.at)
+        assertEquals("Ada: Help with the move", planned.title)
+        assertEquals("p", planned.personId)
+
+        assertTrue(computeSchedule(listOf(ada()), emptyList(), now, listItems = listOf(item.copy(done = true))).isEmpty())
+        assertTrue(computeSchedule(listOf(ada()), emptyList(), now, listItems = listOf(item.copy(dueAt = null))).isEmpty())
+    }
 }

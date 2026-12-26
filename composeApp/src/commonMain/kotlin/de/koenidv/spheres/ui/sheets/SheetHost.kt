@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.addLabel
+import de.koenidv.spheres.domain.giftList
 import de.koenidv.spheres.domain.firstName
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.layout
@@ -58,8 +60,18 @@ fun SheetHost(
     val title = when (activeSheet) {
         is SheetState.AddPerson, is SheetState.EditPerson -> draft?.title
         is SheetState.AboutEdit -> "About ${nameOf(activeSheet.personId)}"
-        is SheetState.GiftEdit -> "A gift for ${nameOf(activeSheet.personId)}"
+        is SheetState.GiftEdit -> {
+            val list = state.customization.giftList
+            if (list == null || list.addLabel != list.name) "A gift for ${nameOf(activeSheet.personId)}" else "${list.name} · ${nameOf(activeSheet.personId)}"
+        }
         is SheetState.FactEdit -> "Remember about ${nameOf(activeSheet.personId)}"
+        is SheetState.ItemEdit -> state.customization.lists.firstOrNull { it.id == activeSheet.listId }?.name?.let { "$it · ${nameOf(activeSheet.personId)}" }
+        is SheetState.DateEdit -> "A day for ${nameOf(activeSheet.personId)}"
+        is SheetState.ListEdit -> if (activeSheet.listId != null) "Edit list" else "New list"
+        is SheetState.RhythmEdit -> if (activeSheet.days != null) "Edit rhythm" else "New rhythm"
+        is SheetState.InteractionTypeEdit -> if (activeSheet.typeId != null) "Edit type" else "New type"
+        is SheetState.PersonPage -> "Person page"
+        is SheetState.DetailSuggestions -> "Details to ask for"
         is SheetState.SphereEdit -> if (activeSheet.sphereId != null) "Edit sphere" else "New sphere"
         is SheetState.EventEdit -> "Edit event"
         is SheetState.LocationEdit -> "Location"
@@ -117,6 +129,13 @@ fun SheetHost(
                 is SheetState.AboutEdit -> AboutSheet(sheet = current)
                 is SheetState.GiftEdit -> GiftSheet(sheet = current)
                 is SheetState.FactEdit -> FactSheet(sheet = current)
+                is SheetState.ItemEdit -> ItemSheet(sheet = current)
+                is SheetState.DateEdit -> DateSheet(sheet = current)
+                is SheetState.ListEdit -> ListSheet(sheet = current)
+                is SheetState.RhythmEdit -> RhythmSheet(sheet = current)
+                is SheetState.InteractionTypeEdit -> InteractionTypeSheet(sheet = current)
+                is SheetState.PersonPage -> PersonPageSheet()
+                is SheetState.DetailSuggestions -> DetailSuggestionsSheet()
                 is SheetState.SphereEdit -> SphereSheet(sheet = current)
                 is SheetState.EventEdit -> EventSheet(sheet = current)
                 is SheetState.LocationEdit -> LocationSheet(sheet = current)

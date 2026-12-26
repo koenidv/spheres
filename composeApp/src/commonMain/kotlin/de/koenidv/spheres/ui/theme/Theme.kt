@@ -209,3 +209,6 @@ fun SpheresTheme(content: @Composable () -> Unit) {
         }
     }
 }
+
+/** [color] strong enough for text and icons on a light tint of itself. */
+fun strongOnTint(color: Color): Color = labelColors(color).let { if (it.text == Color.White) it.fill else mixColors(it.fill, Ink, 0.62f) }

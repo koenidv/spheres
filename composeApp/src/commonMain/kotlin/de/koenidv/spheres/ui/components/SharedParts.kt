@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.layout.layout
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -104,8 +106,8 @@ fun PixelTextButton(
 }
 
 /**
- * Deletes right away. Whatever it deletes has to offer an undo. What can't be undone asks first instead, with
- * a [ButtonVariant.DANGER] button.
+ * Deletes right away. Whatever it deletes has to offer an undo. What can't be undone, or changes things for
+ * everyone at once, asks first with a [DeleteDialog].
  */
 @Composable
 fun DeleteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
@@ -389,6 +391,27 @@ fun PixelAlert(title: String, onDismiss: () -> Unit, maxWidth: Dp = 400.dp, cont
             )
             content()
         }
+    }
+}
+
+/** Asks before something is deleted. [text] says what happens to everything that depends on it. */
+@Composable
+fun DeleteDialog(title: String, text: String, confirmLabel: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    PixelAlert(title, onDismiss = onCancel) {
+        Text(
+            text = text,
+            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        PixelButton(
+            text = confirmLabel,
+            icon = IconName.TRASH,
+            variant = ButtonVariant.DANGER,
+            size = ButtonSize.LG,
+            fullWidth = true,
+            onClick = onConfirm
+        )
+        PixelTextButton("Cancel", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
     }
 }
 

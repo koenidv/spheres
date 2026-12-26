@@ -28,6 +28,8 @@ import de.koenidv.spheres.domain.EntryOrigin
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.origin
+import de.koenidv.spheres.domain.type
+import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.domain.relativeDays
 import de.koenidv.spheres.ui.theme.Amber
 import de.koenidv.spheres.ui.theme.HalfYearlyGreen
@@ -66,6 +68,10 @@ private val KIND_COLOR = mapOf(
     EntryKind.OTHER to MonthlyPurple,
     EntryKind.NOTE to Color(0xFF9A9A9A)
 )
+
+/** What to call this. "Other" only makes sense next to the rest, so it's an "Interaction" here. */
+internal fun entryLabel(entry: Entry): String =
+    entry.type?.takeIf { it.id != EntryKind.OTHER.value || it.label != "Other" }?.label ?: KIND_LABEL[entry.kind] ?: "Interaction"
 
 /** Says that this wasn't logged by hand. */
 @Composable
@@ -109,10 +115,10 @@ fun EntryRow(entry: Entry, person: Person? = null, onPersonClick: () -> Unit = {
         if (person != null) {
             Box(modifier = Modifier.clickable(onClickLabel = "Open ${person.name}", onClick = onPersonClick).padding(end = 6.dp, bottom = 4.dp)) {
                 PersonAvatar(person = person, colorHex = intervalInfo(person.intervalDays).color, size = 44.dp)
-                KindIcon(entry.kind, 22.dp, Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp))
+                KindIcon(entry, 22.dp, Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp))
             }
         } else {
-            KindIcon(entry.kind, 36.dp)
+            KindIcon(entry, 36.dp)
         }
         Column(modifier = Modifier.weight(1f)) {
             if (person != null) {
@@ -130,7 +136,7 @@ fun EntryRow(entry: Entry, person: Person? = null, onPersonClick: () -> Unit = {
                 )
             }
             Text(
-                text = "${KIND_LABEL[entry.kind] ?: "Interaction"} · ${relativeDays(entry.at)}",
+                text = "${entryLabel(entry)} · ${relativeDays(entry.at)}",
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
                     fontWeight = FontWeight.Medium,
@@ -157,12 +163,13 @@ fun EntryRow(entry: Entry, person: Person? = null, onPersonClick: () -> Unit = {
 }
 
 @Composable
-private fun KindIcon(kind: EntryKind, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    val color = KIND_COLOR[kind] ?: MonthlyPurple
+private fun KindIcon(entry: Entry, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val own = entry.type
+    val color = own?.let { parseHexColor(it.color) } ?: KIND_COLOR[entry.kind] ?: MonthlyPurple
     Box(
         modifier = modifier.size(size).pixelFill(PxClipShape, tintColor(color, 24)),
         contentAlignment = Alignment.Center
     ) {
-        PixelIcon(name = KIND_ICON[kind] ?: IconName.SPARKLE, size = if (size > 30.dp) 20.dp else 14.dp, tint = labelColors(color).fill)
+        PixelIcon(name = own?.let { iconNamed(it.icon) } ?: KIND_ICON[entry.kind] ?: IconName.SPARKLE, size = if (size > 30.dp) 20.dp else 14.dp, tint = labelColors(color).fill)
     }
 }

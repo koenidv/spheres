@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.addLabel
+import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.LocalDetailPaneDepth
@@ -24,6 +26,7 @@ import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.ui.components.StatusBarFade
 import de.koenidv.spheres.ui.theme.mixColors
 import de.koenidv.spheres.ui.theme.labelColors
+import de.koenidv.spheres.ui.theme.strongOnTint
 import de.koenidv.spheres.ui.theme.MonthlyPurple
 import de.koenidv.spheres.ui.theme.QuarterlyBlue
 import de.koenidv.spheres.ui.theme.WeeklyPink
@@ -78,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -104,8 +108,21 @@ import de.koenidv.spheres.domain.Birthday
 import de.koenidv.spheres.domain.DAY
 import de.koenidv.spheres.domain.DueStatus
 import de.koenidv.spheres.domain.Entry
-import de.koenidv.spheres.domain.Gift
-import de.koenidv.spheres.domain.INTERVALS
+import de.koenidv.spheres.domain.CustomList
+import de.koenidv.spheres.domain.Customization
+import de.koenidv.spheres.domain.ImportantDate
+import de.koenidv.spheres.domain.ListItem
+import de.koenidv.spheres.domain.allRhythms
+import de.koenidv.spheres.domain.asBirthday
+import de.koenidv.spheres.domain.formatDay
+import de.koenidv.spheres.domain.isPastDay
+import de.koenidv.spheres.domain.itemsOn
+import de.koenidv.spheres.ui.components.iconNamed
+import de.koenidv.spheres.ui.sheets.CARD_ABOUT
+import de.koenidv.spheres.ui.sheets.CARD_DATES
+import de.koenidv.spheres.ui.sheets.CARD_DETAILS
+import de.koenidv.spheres.ui.sheets.listCardKey
+import de.koenidv.spheres.ui.sheets.personCards
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.contactScore
 import de.koenidv.spheres.platform.currentTimeMillis
@@ -227,6 +244,11 @@ fun PersonScreen(
     val entries = remember(allEntries, person.id) {
         allEntries.filter { it.personId == person.id }.sortedByDescending { it.at }
     }
+
+    val custom = state.customization
+    val lists = remember(custom.lists, state.items, person.id) { custom.lists.map { it to itemsOn(it.id, person.id, state.items) } }
+    val emptyLists = lists.filter { (list, items) -> (if (list.id == GIFTS_LIST) person.gifts.isEmpty() else items.isEmpty()) && listCardKey(list.id) !in custom.hiddenCards }.map { it.first }
+    val dates = remember(state.dates, person.id) { state.dates.filter { it.personId == person.id } }
 
     val info = intervalInfo(person.intervalDays)
     val accentColor = parseHexColor(info.color)
@@ -494,10 +516,23 @@ fun PersonScreen(
                     }
                 }
 
-                person.birthday?.let { BirthdayCard(birthday = it, onClick = rememberBirthdayPicker(person)) }
-                GiftsCard(person = person)
-                if (person.note.isNotBlank()) AboutCard(person = person)
-                if (person.facts.isNotEmpty()) DetailsCard(person = person)
+                for (card in personCards(custom)) key(card.key) {
+                    if (card.key in custom.hiddenCards) return@key
+                    when (card.key) {
+                        CARD_DATES -> {
+                            val pickBirthday = rememberBirthdayPicker(person)
+                            val birthday = person.birthday
+                            if (dates.isNotEmpty()) DatesCard(person, dates, onBirthday = pickBirthday)
+                            else if (birthday != null) BirthdayCard(birthday = birthday, onClick = pickBirthday)
+                        }
+                        CARD_ABOUT -> if (person.note.isNotBlank()) AboutCard(person = person)
+                        CARD_DETAILS -> if (person.facts.isNotEmpty()) DetailsCard(person = person)
+                        else -> lists.firstOrNull { listCardKey(it.first.id) == card.key }?.let { (list, items) ->
+                            if (list.id == GIFTS_LIST) { if (person.gifts.isNotEmpty()) GiftsCard(person, list) }
+                            else if (items.isNotEmpty()) OwnListCard(person, list, items)
+                        }
+                    }
+                }
             }
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 if (maxWidth >= 760.dp) {
@@ -510,7 +545,7 @@ fun PersonScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             body()
-                            AddMore(person = person)
+                            AddMore(person, custom, emptyLists, canCustomize = state.isUnlimited)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             TimelineCard(entries = entries)
@@ -523,7 +558,7 @@ fun PersonScreen(
                     ) {
                         body()
                         TimelineCard(entries = entries)
-                        AddMore(person = person)
+                        AddMore(person, custom, emptyLists, canCustomize = state.isUnlimited)
                     }
                 }
             }
@@ -834,7 +869,7 @@ private fun OptInIntervalChips(selectedDays: Int?, onChange: (Int?) -> Unit) {
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        for (i in INTERVALS) {
+        for (i in allRhythms) {
             val c = parseHexColor(i.color)
             Chip(
                 label = i.label,
@@ -851,8 +886,7 @@ private fun OptInIntervalChips(selectedDays: Int?, onChange: (Int?) -> Unit) {
     }
 }
 
-@Composable
-private fun BirthdayCard(birthday: Birthday, onClick: () -> Unit) {
+private fun birthdayText(birthday: Birthday): String {
     val next = nextBirthday(birthday)
     val recent = recentBirthday(birthday)
     val whenText = when (next.inDays) {
@@ -866,18 +900,35 @@ private fun BirthdayCard(birthday: Birthday, onClick: () -> Unit) {
         next.turns != null -> " · ${next.turns - 1} years old"
         else -> ""
     }
+    return "${formatBirthday(birthday.copy(year = null))}$sub"
+}
+
+/** "12 March · in 5 days · 10 years" */
+private fun dateText(day: Birthday): String {
+    val next = nextBirthday(day)
+    val whenText = when (next.inDays) {
+        0 -> "today"
+        1 -> "tomorrow"
+        else -> relativeDays(next.date)
+    }
+    val years = next.turns?.takeIf { it > 0 }?.let { " · $it ${if (it == 1) "year" else "years"}" }.orEmpty()
+    return "${formatBirthday(day.copy(year = null))} · $whenText$years"
+}
+
+@Composable
+private fun BirthdayCard(birthday: Birthday, onClick: () -> Unit) {
     Card(color = Amber, onClick = onClick) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CardLabel(title = "Birthday", icon = IconName.CAKE, color = Amber)
-            CardText("${formatBirthday(birthday.copy(year = null))}$sub")
+            CardText(birthdayText(birthday))
         }
     }
 }
 
-/** A box in the card's colour, filled once the gift was given. */
+/** A box in the card's colour, filled once it's done. */
 @Composable
-private fun GiftCheck(done: Boolean, label: String, onChange: (Boolean) -> Unit) {
-    val strong = remember { labelColors(WeeklyPink).fill }
+private fun DoneCheck(done: Boolean, label: String, color: Color, onChange: (Boolean) -> Unit) {
+    val strong = remember(color) { labelColors(color).fill }
     Box(
         modifier = Modifier
             .toggleable(value = done, role = Role.Checkbox) {
@@ -901,42 +952,60 @@ private fun rememberBirthdayPicker(person: Person): () -> Unit =
         SpheresStore.updatePerson(person.id) { it.copy(birthday = epochMillisToBirthday(picked)) }
     }
 
-/** Tapping the box ticks an idea off, tapping the text changes it. */
+/** Something to tick off. [due] says when it's for, in red with [late]. */
+private class CheckItem(
+    val id: String,
+    val text: String,
+    val done: Boolean,
+    val menu: MenuSubject,
+    val onDone: (Boolean) -> Unit,
+    val onOpen: () -> Unit,
+    val due: String? = null,
+    val late: Boolean = false
+)
+
+/** Tapping a box ticks something off, tapping its text changes it. */
 @Composable
-private fun GiftsCard(person: Person) {
-    Card(color = WeeklyPink) {
+private fun ChecklistCard(title: String, icon: IconName, color: Color, items: List<CheckItem>, addLabel: String, onAdd: () -> Unit) {
+    Card(color = color) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            CardLabel(title = "Gift ideas", icon = IconName.GIFT, color = WeeklyPink)
-            if (person.gifts.isEmpty()) {
-                CardText("Heard ${firstName(person.name)} wish for something? Keep it here for the next birthday.", color = Ink.copy(alpha = 0.7f))
-            }
-            for (g in person.gifts) {
+            CardLabel(title = title, icon = icon, color = color)
+            for (item in items) key(item.id) {
                 Row(
-                    modifier = Modifier.contextMenu(MenuSubject.OfGift(person.id, g.id)),
+                    modifier = Modifier.contextMenu(item.menu),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GiftCheck(done = g.done, label = g.text) { done ->
-                        SpheresStore.updatePerson(person.id) { p ->
-                            p.copy(gifts = p.gifts.map { if (it.id == g.id) it.copy(done = done) else it })
-                        }
-                    }
-                    CardText(
-                        text = g.text,
-                        color = if (g.done) Ink.copy(alpha = 0.4f) else Ink,
-                        decoration = if (g.done) TextDecoration.LineThrough else null,
+                    DoneCheck(done = item.done, label = item.text, color = color, onChange = item.onDone)
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .hoverHighlight()
-                            .clickable { SpheresStore.openSheet(SheetState.GiftEdit(person.id, g.id)) }
+                            .clickable(onClick = item.onOpen)
                             .padding(vertical = 10.dp)
-                    )
+                    ) {
+                        CardText(
+                            text = item.text,
+                            color = if (item.done) Ink.copy(alpha = 0.4f) else Ink,
+                            decoration = if (item.done) TextDecoration.LineThrough else null
+                        )
+                        if (item.due != null && !item.done) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                val tint = if (item.late) DangerText else Ink.copy(alpha = 0.6f)
+                                PixelIcon(name = IconName.CALENDAR, size = 14.dp, tint = tint)
+                                Text(
+                                    text = item.due,
+                                    style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, color = tint)
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            val strong = remember { labelColors(WeeklyPink).fill }
+            val strong = remember(color) { strongOnTint(color) }
             Row(
                 modifier = Modifier
                     .hoverHighlight()
-                    .clickable { SpheresStore.openSheet(SheetState.GiftEdit(person.id)) }
+                    .clickable(onClick = onAdd)
                     .heightIn(min = 40.dp)
                     .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -946,9 +1015,86 @@ private fun GiftsCard(person: Person) {
                     PixelIcon(name = IconName.PLUS, size = 16.dp, tint = strong)
                 }
                 Text(
-                    text = "Add an idea",
+                    text = addLabel,
                     style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp, color = strong)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GiftsCard(person: Person, list: CustomList) {
+    ChecklistCard(
+        title = list.name,
+        icon = iconNamed(list.icon),
+        color = parseHexColor(list.color),
+        items = person.gifts.map { g ->
+            CheckItem(
+                id = g.id,
+                text = g.text,
+                done = g.done,
+                menu = MenuSubject.OfGift(person.id, g.id),
+                onDone = { done -> SpheresStore.updatePerson(person.id) { p -> p.copy(gifts = p.gifts.map { if (it.id == g.id) it.copy(done = done) else it }) } },
+                onOpen = { SpheresStore.openSheet(SheetState.GiftEdit(person.id, g.id)) }
+            )
+        },
+        addLabel = "Add an idea",
+        onAdd = { SpheresStore.openSheet(SheetState.GiftEdit(person.id)) }
+    )
+}
+
+/** One of the user's own lists. */
+@Composable
+private fun OwnListCard(person: Person, list: CustomList, items: List<ListItem>) {
+    ChecklistCard(
+        title = list.name,
+        icon = iconNamed(list.icon),
+        color = parseHexColor(list.color),
+        items = items.map { item ->
+            CheckItem(
+                id = item.id,
+                text = item.text,
+                done = item.done,
+                menu = MenuSubject.OfItem(item.id),
+                onDone = { SpheresStore.saveItem(item.copy(done = it)) },
+                onOpen = { SpheresStore.openSheet(SheetState.ItemEdit(person.id, list.id, item.id)) },
+                due = item.dueAt?.let { "${formatDay(it)} · ${relativeDays(it)}" },
+                late = item.dueAt != null && isPastDay(item.dueAt)
+            )
+        },
+        addLabel = "Add something",
+        onAdd = { SpheresStore.openSheet(SheetState.ItemEdit(person.id, list.id)) }
+    )
+}
+
+/** The birthday and every other day that matters, the next one first. */
+@Composable
+private fun DatesCard(person: Person, dates: List<ImportantDate>, onBirthday: () -> Unit) {
+    Card(color = Amber) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CardLabel(title = "Dates", icon = IconName.CALENDAR, color = Amber)
+            val rows = listOfNotNull(person.birthday?.let { null to it }) + dates.map { it to it.asBirthday() }
+            for ((date, day) in rows.sortedBy { nextBirthday(it.second).inDays }) key(date?.id ?: "birthday") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (date != null) Modifier.contextMenu(MenuSubject.OfDate(date.id)) else Modifier)
+                        .hoverHighlight()
+                        .clickable { if (date != null) SpheresStore.openSheet(SheetState.DateEdit(person.id, date.id)) else onBirthday() }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PixelIcon(name = if (date == null) IconName.CAKE else IconName.HEART, size = 20.dp, tint = strongOnTint(Amber))
+                    Column(modifier = Modifier.weight(1f)) {
+                        CardText(date?.label ?: "Birthday")
+                        Text(
+                            text = if (date == null) birthdayText(day) else dateText(day),
+                            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Ink.copy(alpha = 0.6f))
+                        )
+                    }
+                }
             }
         }
     }
@@ -957,24 +1103,47 @@ private fun GiftsCard(person: Person) {
 /** What isn't known about someone yet, one tap away. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddMore(person: Person) {
+private fun AddMore(person: Person, custom: Customization, emptyLists: List<CustomList>, canCustomize: Boolean) {
     val pickBirthday = rememberBirthdayPicker(person)
+    var expanded by remember(person.id) { mutableStateOf(false) }
+    class More(val label: String, val icon: IconName = IconName.PLUS, val onClick: () -> Unit)
+
+    fun shown(card: String) = card !in custom.hiddenCards
+    val all = buildList {
+        if (person.birthday == null && shown(CARD_DATES)) add(More("Birthday", onClick = pickBirthday))
+        if (person.locationLabel() == null) add(More("City") { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) })
+        if (person.note.isBlank() && shown(CARD_ABOUT)) {
+            add(More("About ${firstName(person.name)}") { SpheresStore.openSheet(SheetState.AboutEdit(person.id)) })
+        }
+        for (list in emptyLists) {
+            add(More(list.addLabel, iconNamed(list.icon)) {
+                SpheresStore.openSheet(if (list.id == GIFTS_LIST) SheetState.GiftEdit(person.id) else SheetState.ItemEdit(person.id, list.id))
+            })
+        }
+        if (shown(CARD_DETAILS)) {
+            for (label in custom.detailSuggestions) {
+                if (person.facts.any { it.label.trim().equals(label, ignoreCase = true) }) continue
+                add(More(label) { SpheresStore.openSheet(SheetState.FactEdit(person.id, label = label)) })
+            }
+            add(More("Detail") { SpheresStore.openSheet(SheetState.FactEdit(person.id)) })
+        }
+        if (canCustomize && shown(CARD_DATES)) add(More("Date", IconName.CALENDAR) { SpheresStore.openSheet(SheetState.DateEdit(person.id)) })
+    }
+    if (all.isEmpty()) return
+    // One more is as big as the button that would show it
+    val few = if (expanded || all.size <= MORE_PREVIEW + 1) all else all.take(MORE_PREVIEW)
     Question("What else do you know?") {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (person.birthday == null) SmallAction(IconName.PLUS, "Birthday", onClick = pickBirthday)
-            if (person.locationLabel() == null) {
-                SmallAction(IconName.PLUS, "City") { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) }
-            }
-            if (person.note.isBlank()) {
-                SmallAction(IconName.PLUS, "About ${firstName(person.name)}") { SpheresStore.openSheet(SheetState.AboutEdit(person.id)) }
-            }
-            SmallAction(IconName.PLUS, "Detail") { SpheresStore.openSheet(SheetState.FactEdit(person.id)) }
+            for (more in few) SmallAction(more.icon, more.label, onClick = more.onClick)
+            if (few.size < all.size) SmallAction(IconName.MORE, "${all.size - few.size} more") { expanded = true }
         }
     }
 }
+
+private const val MORE_PREVIEW = 6
 
 @Composable
 private fun AboutCard(person: Person) {

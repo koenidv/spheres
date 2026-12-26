@@ -6,6 +6,9 @@ import io.ktor.client.statement.HttpResponse
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.domain.AppUser
 import de.koenidv.spheres.domain.BillingEntitlement
+import de.koenidv.spheres.domain.Customization
+import de.koenidv.spheres.domain.ImportantDate
+import de.koenidv.spheres.domain.ListItem
 import de.koenidv.spheres.domain.Entry
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.SocialEvent
@@ -371,6 +374,38 @@ class FirestoreBackend(
         deleteDocument(uid, "entries", id, idToken)
     }
 
+    suspend fun fetchItems(uid: String, idToken: String?): List<ListItem>? =
+        fetchCollection(uid, "items", idToken)
+
+    suspend fun saveItem(uid: String, item: ListItem, idToken: String?) {
+        saveDocument(uid, "items", item.id, item, idToken)
+    }
+
+    suspend fun deleteItem(uid: String, id: String, idToken: String?) {
+        deleteDocument(uid, "items", id, idToken)
+    }
+
+    suspend fun fetchDates(uid: String, idToken: String?): List<ImportantDate>? =
+        fetchCollection(uid, "dates", idToken)
+
+    suspend fun saveDate(uid: String, date: ImportantDate, idToken: String?) {
+        saveDocument(uid, "dates", date.id, date, idToken)
+    }
+
+    suspend fun deleteDate(uid: String, id: String, idToken: String?) {
+        deleteDocument(uid, "dates", id, idToken)
+    }
+
+    /** Null if it couldn't be loaded, and the defaults if nothing was customized. */
+    suspend fun fetchCustomization(uid: String, idToken: String?): Customization? {
+        val all = fetchCollection<Customization>(uid, "settings", idToken) ?: return null
+        return all.firstOrNull { it.id == Customization.ID } ?: Customization()
+    }
+
+    suspend fun saveCustomization(uid: String, customization: Customization, idToken: String?) {
+        saveDocument(uid, "settings", customization.id, customization, idToken)
+    }
+
     /** What the server knows about a purchase, or null when that couldn't be loaded. */
     suspend fun fetchEntitlement(uid: String, idToken: String?): BillingEntitlement? {
         val all = fetchCollection<BillingEntitlement>(uid, "billing", idToken) ?: return null
@@ -487,13 +522,16 @@ class FirestoreBackend(
         }
     }
 
+    /** What the server only takes from the free version up to a point, or not at all. */
+    private val LIMITED = setOf("people", "spheres", "items", "dates", "settings")
+
     /** True once a write didn't reach the server, so remote data may be behind this device. */
     @Volatile
     var hasFailedWrites = false
         private set
 
     /** Called when the server refuses to save something because the free version is full. */
-    var onLimitReached: () -> Unit = {}
+    var onLimitReached: (collection: String) -> Unit = {}
 
     /** Loads a whole collection, or returns null when any part of it couldn't be loaded. */
     private suspend inline fun <reified T> fetchCollection(
@@ -534,8 +572,10 @@ class FirestoreBackend(
         restoring: Boolean = false
     ) {
         try {
-            val url = "$FIRESTORE_BASE/users/$uid/$collection/$id"
             val fields = encodeFirestoreFields(item)
+            // Only touches what this version knows about, and keeps what a newer one may have added
+            val mask = fields.keys.joinToString("&") { "updateMask.fieldPaths=$it" }
+            val url = "$FIRESTORE_BASE/users/$uid/$collection/$id?$mask"
             val payload = buildJsonObject {
                 put("fields", fields)
             }
@@ -555,7 +595,7 @@ class FirestoreBackend(
             } while (restoring && response.status == HttpStatusCode.Forbidden && attempts < 8)
             if (!response.status.isSuccess()) {
                 hasFailedWrites = true
-                if (response.status == HttpStatusCode.Forbidden && (collection == "people" || collection == "spheres")) onLimitReached()
+                if (response.status == HttpStatusCode.Forbidden && collection in LIMITED) onLimitReached(collection)
             }
         } catch (_: Exception) {
             hasFailedWrites = true

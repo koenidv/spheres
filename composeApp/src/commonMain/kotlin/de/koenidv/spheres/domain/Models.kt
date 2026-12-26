@@ -161,6 +161,32 @@ data class Entry(
     val createdAt: Long,
     /** Who logged it, see [origin]. A plain string, so a value from a newer version doesn't break loading. */
     val source: String? = null,
+    /** One of [Customization.interactionTypes]. The [kind] is [EntryKind.OTHER] then, which is what older apps show. */
+    val typeId: String? = null,
+)
+
+/** Something on one of the user's own lists about someone. Not part of [Person], as apps up to 1.4 would erase it there. */
+@Serializable
+data class ListItem(
+    val id: String,
+    val personId: String,
+    val listId: String,
+    val text: String,
+    val done: Boolean = false,
+    val dueAt: Long? = null,
+    val createdAt: Long,
+)
+
+/** A day that comes around every year, other than the birthday. */
+@Serializable
+data class ImportantDate(
+    val id: String,
+    val personId: String,
+    val label: String,
+    val month: Int,
+    val day: Int,
+    val year: Int? = null,
+    val createdAt: Long,
 )
 
 /** The [Entry.source] of an entry the user edited. It counts as theirs from then on, whoever logged it. */

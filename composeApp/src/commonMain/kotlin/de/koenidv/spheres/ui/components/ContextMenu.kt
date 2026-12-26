@@ -89,6 +89,9 @@ sealed interface MenuSubject {
     /** Something that was logged. [withPerson] if it isn't already on their page. */
     data class OfEntry(val id: String, val withPerson: Boolean = false) : MenuSubject
     data class OfGift(val personId: String, val id: String) : MenuSubject
+    /** Something on one of the user's lists. */
+    data class OfItem(val id: String) : MenuSubject
+    data class OfDate(val id: String) : MenuSubject
     data class OfFact(val personId: String, val id: String) : MenuSubject
 }
 
@@ -233,7 +236,7 @@ private fun menuFor(
         }
         is MenuSubject.OfEntry -> state.entries.firstOrNull { it.id == subject.id }?.let { entry ->
             val person = state.people.firstOrNull { it.id == entry.personId }
-            val kind = KIND_LABEL[entry.kind] ?: "Interaction"
+            val kind = entryLabel(entry)
             MenuContent(if (subject.withPerson && person != null) "$kind · ${person.name}" else kind, listOfNotNull(
                 entry.text.takeIf { it.isNotBlank() }?.let(::copy),
                 delete { SpheresStore.deleteEntry(entry.id) }
@@ -244,6 +247,15 @@ private fun menuFor(
                 copy(gift.text),
                 delete { SpheresStore.deleteGift(subject.personId, gift) }
             ))
+        }
+        is MenuSubject.OfItem -> state.items.firstOrNull { it.id == subject.id }?.let { item ->
+            MenuContent(item.text, listOf(
+                copy(item.text),
+                delete { SpheresStore.deleteItem(item) }
+            ))
+        }
+        is MenuSubject.OfDate -> state.dates.firstOrNull { it.id == subject.id }?.let { date ->
+            MenuContent(date.label, listOf(delete { SpheresStore.deleteDate(date) }))
         }
         is MenuSubject.OfFact -> state.people.firstOrNull { it.id == subject.personId }?.facts?.firstOrNull { it.id == subject.id }?.let { fact ->
             MenuContent(fact.label, listOf(

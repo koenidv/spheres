@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,7 +63,10 @@ import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.DAY
 import de.koenidv.spheres.domain.DueInfo
 import de.koenidv.spheres.domain.DueStatus
-import de.koenidv.spheres.domain.INTERVALS
+import de.koenidv.spheres.domain.ImportantDate
+import de.koenidv.spheres.domain.ListItem
+import de.koenidv.spheres.domain.allRhythms
+import de.koenidv.spheres.domain.asBirthday
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.SocialEvent
 import de.koenidv.spheres.domain.Sphere
@@ -110,7 +114,14 @@ private const val CHECK_IN_COLOR = "#3fbf9f"
 private const val LATER_COLOR = "#9d7ce7"
 
 private data class CheckRow(val person: Person, val due: DueInfo, val priority: Double)
-private data class BirthdayRow(val person: Person, val inDays: Int, val turns: Int?)
+/** A birthday, or an important date if [date] is set. */
+private data class BirthdayRow(val person: Person, val inDays: Int, val turns: Int?, val date: ImportantDate? = null)
+private data class ItemRow(val person: Person, val item: ListItem)
+
+private fun startOfToday(now: Long): Long {
+    val tz = systemTimeZone()
+    return Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
+}
 
 private fun dueText(due: DueInfo, label: String): String {
     val n = due.daysLeft
@@ -179,7 +190,7 @@ fun DueScreen(
             .sortedBy { it.followUpAt ?: 0L }
     }
 
-    val birthdays = remember(people, byPerson, now) {
+    val birthdays = remember(people, byPerson, state.dates, now) {
         val list = mutableListOf<BirthdayRow>()
         for (p in people) {
             val b = p.birthday ?: continue
@@ -195,7 +206,23 @@ fun DueScreen(
                 }
             }
         }
+        val names = people.associateBy { it.id }
+        for (d in state.dates) {
+            val p = names[d.personId] ?: continue
+            val nb = nextBirthday(d.asBirthday(), now)
+            if (nb.inDays <= 30) list.add(BirthdayRow(p, nb.inDays, nb.turns, d))
+        }
         list.sortedBy { it.inDays }
+    }
+
+    val listItems = remember(people, state.items, state.customization.lists, now) {
+        val byId = people.associateBy { it.id }
+        val listIds = state.customization.lists.map { it.id }.toSet()
+        val limit = startOfToday(now) + 8 * DAY
+        state.items
+            .filter { it.dueAt != null && !it.done && it.listId in listIds && it.personId in byId && it.dueAt < limit }
+            .sortedBy { it.dueAt }
+            .map { ItemRow(byId.getValue(it.personId), it) }
     }
 
     val suggestions = remember(people, byPerson, now) {
@@ -213,12 +240,12 @@ fun DueScreen(
         "$waiting ${if (waiting == 1) "person would" else "people would"} love to hear from you."
     }
 
-    val caughtUp = overdue.isEmpty() && soon.isEmpty() && suggestions.isEmpty() && birthdays.isEmpty() && followUps.isEmpty()
+    val caughtUp = overdue.isEmpty() && soon.isEmpty() && suggestions.isEmpty() && birthdays.isEmpty() && followUps.isEmpty() && listItems.isEmpty()
     val shownSuggestions = if (showAllSuggestions) suggestions else suggestions.take(4)
 
     PublishPersonOrder(
-        remember(followUps, overdue, soon, birthdays, shownSuggestions) {
-            (followUps.map { it.id } + overdue.map { it.person.id } + soon.map { it.person.id } +
+        remember(followUps, listItems, overdue, soon, birthdays, shownSuggestions) {
+            (followUps.map { it.id } + listItems.map { it.person.id } + overdue.map { it.person.id } + soon.map { it.person.id } +
                 birthdays.map { it.person.id } + shownSuggestions.map { it.person.id }).distinct()
         }
     )
@@ -421,6 +448,34 @@ fun DueScreen(
                 }
             }
 
+            if (listItems.isNotEmpty()) {
+                SectionTitle("From your lists", Modifier.padding(horizontal = 16.dp), count = listItems.size)
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val todayStart = startOfToday(now)
+                    for ((person, item) in listItems) {
+                        val dueAt = item.dueAt ?: continue
+                        val markDone = {
+                            SpheresStore.saveItem(item.copy(done = true))
+                            SpheresStore.showToast("Done!", undo = { SpheresStore.saveItem(item) })
+                        }
+                        key(item.id) {
+                            DueRow(
+                                person = person,
+                                score = scores[person.id],
+                                sub = "${item.text} · ${relativeDays(dueAt, now)}",
+                                subColor = if (dueAt < todayStart) DangerText else Muted,
+                                onOpen = { onNavigate("/people/${person.id}") },
+                                actions = { RowAction(IconName.CHECK, "Done", strong = true, onClick = markDone) },
+                                swipeRight = SwipeAction("Done", IconName.CHECK, CHECK_IN_COLOR, markDone)
+                            )
+                        }
+                    }
+                }
+            }
+
             if (overdue.isNotEmpty()) {
                 SectionTitle("Overdue", Modifier.padding(horizontal = 16.dp), count = overdue.size)
                 Column(
@@ -490,13 +545,17 @@ fun DueScreen(
             }
 
             if (birthdays.isNotEmpty()) {
-                SectionTitle("Birthdays", Modifier.padding(horizontal = 16.dp), count = birthdays.size)
+                val hasDates = birthdays.any { it.date != null }
+                SectionTitle(if (hasDates) "Dates" else "Birthdays", Modifier.padding(horizontal = 16.dp), count = birthdays.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    for ((person, inDays, turns) in birthdays) {
-                        val giftsCount = person.gifts.count { !it.done }
+                    for (row in birthdays) {
+                        val person = row.person
+                        val inDays = row.inDays
+                        val turns = row.turns
+                        val date = row.date
                         val past = inDays < 0
                         val whenText = if (past) {
                             if (-inDays == 1) "yesterday" else "${-inDays} days ago"
@@ -507,41 +566,49 @@ fun DueScreen(
                                 else -> "in $inDays days"
                             }
                         }
-                        val base = person.birthday?.let { formatBirthday(it.copy(year = null)) } ?: ""
-                        val age = if (turns != null) {
-                            if (past) "turned $turns " else "turns $turns "
+                        val giftsCount = if (date == null) person.gifts.count { !it.done } else 0
+                        val sub = if (date != null) {
+                            val years = if (turns != null && turns > 0) " · $turns ${if (turns == 1) "year" else "years"}" else ""
+                            "${date.label} · $whenText$years"
                         } else {
-                            if (past) "was " else ""
+                            val base = person.birthday?.let { formatBirthday(it.copy(year = null)) } ?: ""
+                            val age = if (turns != null) {
+                                if (past) "turned $turns " else "turns $turns "
+                            } else {
+                                if (past) "was " else ""
+                            }
+                            val giftPart = if (giftsCount > 0 && !past) {
+                                " · $giftsCount gift ${if (giftsCount == 1) "idea" else "ideas"}"
+                            } else ""
+                            "$base · $age$whenText$giftPart"
                         }
-                        val giftPart = if (giftsCount > 0 && !past) {
-                            " · $giftsCount gift ${if (giftsCount == 1) "idea" else "ideas"}"
-                        } else ""
-                        val sub = "$base · $age$whenText$giftPart"
 
-                        DueRow(
-                            person = person,
-                            score = scores[person.id],
-                            sub = sub,
-                            subColor = Muted,
-                            onOpen = { onNavigate("/people/${person.id}") },
-                            actions = {
-                                if (past || inDays == 0) {
-                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
-                                } else {
-                                    PixelIcon(
-                                        name = if (giftsCount > 0) IconName.GIFT else IconName.CAKE,
-                                        size = 24.dp,
-                                        tint = Color(0xFFEB78B0),
-                                        modifier = Modifier.padding(end = 8.dp)
-                                    )
-                                }
-                            },
-                            swipeRight = if (past || inDays == 0) {
-                                SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
-                                    SpheresStore.quickCheckIn(person.id)
-                                }
-                            } else null
-                        )
+                        key(person.id, date?.id) {
+                            DueRow(
+                                person = person,
+                                score = scores[person.id],
+                                sub = sub,
+                                subColor = Muted,
+                                onOpen = { onNavigate("/people/${person.id}") },
+                                actions = {
+                                    if (past || inDays == 0) {
+                                        RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
+                                    } else {
+                                        PixelIcon(
+                                            name = if (date != null) IconName.CALENDAR else if (giftsCount > 0) IconName.GIFT else IconName.CAKE,
+                                            size = 24.dp,
+                                            tint = if (date != null) Color(0xFFF0A83C) else Color(0xFFEB78B0),
+                                            modifier = Modifier.padding(end = 8.dp)
+                                        )
+                                    }
+                                },
+                                swipeRight = if (past || inDays == 0) {
+                                    SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
+                                        SpheresStore.quickCheckIn(person.id)
+                                    }
+                                } else null
+                            )
+                        }
                     }
                 }
             }
@@ -774,7 +841,7 @@ private fun SuggestionRow(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    for (i in INTERVALS) {
+                    for (i in allRhythms) {
                         Chip(
                             label = i.label,
                             color = parseHexColor(i.color),

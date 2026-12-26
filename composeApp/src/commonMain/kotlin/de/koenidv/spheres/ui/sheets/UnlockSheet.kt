@@ -60,6 +60,7 @@ import de.koenidv.spheres.ui.components.SpherePill
 import de.koenidv.spheres.ui.theme.Amber
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.MonthlyPurple
+import de.koenidv.spheres.ui.theme.QuarterlyBlue
 import de.koenidv.spheres.ui.theme.Muted
 import de.koenidv.spheres.ui.theme.PixelFontFamily
 import de.koenidv.spheres.ui.theme.SansFontFamily
@@ -179,6 +180,8 @@ fun UnlockSheet(
                 Pair("WHAT A PARTY", Amber)
             PaywallReason.Assistant ->
                 Pair("AI ASSISTANT", MonthlyPurple)
+            PaywallReason.Customize ->
+                Pair("MAKE IT YOURS", WeeklyPink)
             PaywallReason.Settings ->
                 Pair("SPHERES UNLIMITED", parseHexColor("#3fbf9f"))
         }
@@ -189,6 +192,7 @@ fun UnlockSheet(
         PaywallReason.SpheresLimit -> "More worlds to gather"
         is PaywallReason.EventGraceEnded -> "Keep the momentum going"
         PaywallReason.Assistant -> "Let your assistant help"
+        PaywallReason.Customize -> "Spheres, your way"
         PaywallReason.Settings -> "Keep everyone close"
     }
 
@@ -201,6 +205,8 @@ fun UnlockSheet(
             "The party bonus for ${reason.eventName ?: "this event"} is over. Get Unlimited and keep adding everyone you meet."
         PaywallReason.Assistant ->
             "Connect Claude, OpenClaw and others. They look things up and log interactions for you."
+        PaywallReason.Customize ->
+            "Keep track of promises, lent books or travel plans, and stay in touch in your own rhythm."
         PaywallReason.Settings ->
             "One tiny purchase, room for all the people in your life."
     }
@@ -272,6 +278,12 @@ fun UnlockSheet(
                     tint = MonthlyPurple,
                     title = "All your spheres and events",
                     subtitle = "As many groups and parties as life brings"
+                )
+                PerkRow(
+                    icon = IconName.SLIDERS,
+                    tint = QuarterlyBlue,
+                    title = "Make it yours",
+                    subtitle = "Your own lists, dates, rhythms and interactions"
                 )
                 PerkRow(
                     icon = IconName.CHAT,

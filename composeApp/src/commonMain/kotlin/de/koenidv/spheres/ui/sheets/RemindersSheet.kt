@@ -71,7 +71,7 @@ import kotlinx.coroutines.launch
 fun RemindersSheet() {
     val state = remember { SpheresStore.state.value }
     val newest = remember { state.people.maxByOrNull { it.createdAt } } ?: return
-    val next = remember { computeSchedule(state.people, state.entries).firstOrNull() }
+    val next = remember { computeSchedule(state.people, state.entries, dates = state.dates, listItems = state.items).firstOrNull() }
     // Birthdays only have the person in their id
     val person = remember {
         val id = next?.personId ?: next?.id?.split(":")?.getOrNull(1)

@@ -1,5 +1,7 @@
 package de.koenidv.spheres.data
 
+import de.koenidv.spheres.domain.INTERVALS
+import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.domain.systemTimeZone
 import de.koenidv.spheres.BuildFlags
@@ -16,6 +18,10 @@ import de.koenidv.spheres.domain.EventLimitStatus
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
 import de.koenidv.spheres.domain.Fact
 import de.koenidv.spheres.domain.Gift
+import de.koenidv.spheres.domain.CustomList
+import de.koenidv.spheres.domain.Customization
+import de.koenidv.spheres.domain.ImportantDate
+import de.koenidv.spheres.domain.ListItem
 import de.koenidv.spheres.domain.InteractionKind
 import de.koenidv.spheres.domain.MIN_PHONE_CALL_DURATION_SECONDS
 import de.koenidv.spheres.domain.Person
@@ -35,6 +41,9 @@ import de.koenidv.spheres.domain.hashPhoneNumbers
 import de.koenidv.spheres.domain.matchPersonForCall
 import de.koenidv.spheres.domain.parseQuickAdd
 import de.koenidv.spheres.domain.syncReminderSchedule
+import de.koenidv.spheres.domain.useInteractionTypes
+import de.koenidv.spheres.domain.useRhythms
+import de.koenidv.spheres.domain.CustomRhythm
 import de.koenidv.spheres.domain.toEntryKind
 import de.koenidv.spheres.domain.wasEventCreatedBeforeLimit
 import de.koenidv.spheres.platform.NotificationActionBridge
@@ -64,6 +73,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
@@ -76,6 +87,7 @@ sealed interface PaywallReason {
     data object SpheresLimit : PaywallReason
     data class EventGraceEnded(val eventName: String? = null) : PaywallReason
     data object Assistant : PaywallReason
+    data object Customize : PaywallReason
     data object Settings : PaywallReason
 }
 
@@ -92,8 +104,22 @@ sealed interface SheetState {
     data class AboutEdit(val personId: String) : SheetState
     /** A new one without [giftId]. */
     data class GiftEdit(val personId: String, val giftId: String? = null) : SheetState
+    /** Something on one of the user's lists. A new one without [itemId]. */
+    data class ItemEdit(val personId: String, val listId: String, val itemId: String? = null) : SheetState
+    /** A new one without [dateId]. */
+    data class DateEdit(val personId: String, val dateId: String? = null) : SheetState
+    /** A new one without [listId]. */
+    data class ListEdit(val listId: String? = null) : SheetState
+    /** A new one without [days]. */
+    data class RhythmEdit(val days: Int? = null) : SheetState
+    /** A new one without [typeId]. */
+    data class InteractionTypeEdit(val typeId: String? = null) : SheetState
+    /** What's on a person's page, and in which order. */
+    data object PersonPage : SheetState
+    /** The details to ask for on everyone's page. */
+    data object DetailSuggestions : SheetState
     /** A new one without [factId]. */
-    data class FactEdit(val personId: String, val factId: String? = null) : SheetState
+    data class FactEdit(val personId: String, val factId: String? = null, val label: String? = null) : SheetState
     data class SphereEdit(val sphereId: String? = null) : SheetState
     data class EventEdit(val eventId: String) : SheetState
     data class LocationEdit(val personId: String) : SheetState
@@ -146,6 +172,9 @@ data class AppState(
     val events: List<SocialEvent> = emptyList(),
     val people: List<Person> = emptyList(),
     val entries: List<Entry> = emptyList(),
+    val items: List<ListItem> = emptyList(),
+    val dates: List<ImportantDate> = emptyList(),
+    val customization: Customization = Customization(),
     val paywallEnabled: Boolean = BuildFlags.PAYWALL_ENABLED,
     val isUnlimited: Boolean = !BuildFlags.PAYWALL_ENABLED,
     val unlimitedPrice: String = DEFAULT_UNLIMITED_PRICE,
@@ -207,7 +236,14 @@ object SpheresStore {
             }
         }
         loadCachedAuthAndData()
-        backend.onLimitReached = { showToast("Your free version is full, so this wasn't saved") }
+        scope.launch { state.map { it.customization.rhythms to it.customization.hiddenRhythms }.distinctUntilChanged().collect { (own, hidden) -> useRhythms(own, hidden) } }
+        scope.launch { state.map { it.customization.interactionTypes }.distinctUntilChanged().collect(::useInteractionTypes) }
+        backend.onLimitReached = { collection ->
+            showToast(
+                if (collection == "people" || collection == "spheres") "Your free version is full, so this wasn't saved"
+                else "This comes with Unlimited, so it wasn't saved"
+            )
+        }
         if (BuildFlags.PAYWALL_ENABLED) {
             PlatformBilling.initialize { verified, platform, purchaseToken ->
                 if (verified) {
@@ -272,7 +308,9 @@ object SpheresStore {
         val people = if (!pStr.isNullOrBlank()) try { json.decodeFromString<List<Person>>(pStr) } catch (_: Exception) { emptyList() } else emptyList()
         val entries = if (!entStr.isNullOrBlank()) try { json.decodeFromString<List<Entry>>(entStr) } catch (_: Exception) { emptyList() } else emptyList()
 
-        val hasData = spheres.isNotEmpty() || events.isNotEmpty() || people.isNotEmpty() || entries.isNotEmpty()
+        val extras = cachedExtras(uid)
+
+        val hasData = extras != Extras() || spheres.isNotEmpty() || events.isNotEmpty() || people.isNotEmpty() || entries.isNotEmpty()
         if (hasData) {
             val sortedSpheres = sortSpheres(spheres)
             val sortedEvents = sortEvents(events)
@@ -283,12 +321,58 @@ object SpheresStore {
                     events = sortedEvents,
                     people = normPeople,
                     entries = entries,
+                    items = extras.items,
+                    dates = extras.dates,
+                    customization = extras.customization,
                     dataReady = true
                 )
             }
-            syncReminderSchedule(normPeople, entries)
+            planReminders()
         }
     }
+
+    /** What came with customizing the app. */
+    private data class Extras(
+        val items: List<ListItem> = emptyList(),
+        val dates: List<ImportantDate> = emptyList(),
+        val customization: Customization = Customization(),
+    )
+
+    private inline fun <reified T> cached(uid: String, name: String, fallback: T): T {
+        val saved = PlatformStorage.getString("cache_${uid}_$name")
+        if (saved.isNullOrBlank()) return fallback
+        return try {
+            json.decodeFromString<T>(saved)
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    private fun cachedExtras(uid: String) = Extras(
+        items = cached(uid, "items", emptyList()),
+        dates = cached(uid, "dates", emptyList()),
+        customization = cached(uid, "customize", Customization()),
+    )
+
+    private fun persistExtras(uid: String, extras: Extras) {
+        PlatformStorage.putString("cache_${uid}_items", json.encodeToString(extras.items))
+        PlatformStorage.putString("cache_${uid}_dates", json.encodeToString(extras.dates))
+        PlatformStorage.putString("cache_${uid}_customize", json.encodeToString(extras.customization))
+    }
+
+    /** What couldn't be loaded stays as it is here. */
+    private suspend fun fetchExtras(uid: String, token: String?): Extras = coroutineScope {
+        val items = async { backend.fetchItems(uid, token) }
+        val dates = async { backend.fetchDates(uid, token) }
+        val customization = async { backend.fetchCustomization(uid, token) }
+        Extras(
+            items = items.await() ?: state.value.items,
+            dates = dates.await() ?: state.value.dates,
+            customization = customization.await() ?: state.value.customization,
+        )
+    }
+
+    private fun planReminders() = state.value.let { syncReminderSchedule(it.people, it.entries, it.dates, it.items) }
 
     private fun persistLocalData(
         uid: String,
@@ -317,7 +401,8 @@ object SpheresStore {
                 }
             }
         }
-        val (remoteSpheres, remoteEvents, remotePeople, remoteEntries, remoteEntitlement) = coroutineScope {
+        val (remoteSpheres, remoteEvents, remotePeople, remoteEntries, remoteEntitlement, extras) = coroutineScope {
+            val extrasDeferred = async { fetchExtras(uid, token) }
             val spheresDeferred = async { backend.fetchSpheres(uid, token) }
             val eventsDeferred = async { backend.fetchEvents(uid, token) }
             val peopleDeferred = async { backend.fetchPeople(uid, token) }
@@ -331,6 +416,7 @@ object SpheresStore {
                 people = peopleDeferred.await() ?: state.value.people,
                 entries = entriesDeferred.await() ?: state.value.entries,
                 entitlement = entitlementDeferred?.await(),
+                extras = extrasDeferred.await(),
             )
         }
         if (BuildFlags.PAYWALL_ENABLED) {
@@ -350,12 +436,13 @@ object SpheresStore {
             }
         }
 
-        val hasRemote = remoteSpheres.isNotEmpty() || remoteEvents.isNotEmpty() || remotePeople.isNotEmpty() || remoteEntries.isNotEmpty()
+        val hasRemote = extras != Extras() || remoteSpheres.isNotEmpty() || remoteEvents.isNotEmpty() || remotePeople.isNotEmpty() || remoteEntries.isNotEmpty()
         if (hasRemote || !state.value.dataReady) {
             val sortedSpheres = sortSpheres(remoteSpheres)
             val sortedEvents = sortEvents(remoteEvents)
             val normPeople = normalizePeople(remotePeople)
             persistLocalData(uid, sortedSpheres, sortedEvents, normPeople, remoteEntries)
+            persistExtras(uid, extras)
             _state.update {
                 it.copy(
                     user = if (pendingUser != null) activeUser else it.user,
@@ -364,11 +451,14 @@ object SpheresStore {
                     events = sortedEvents,
                     people = normPeople,
                     entries = remoteEntries,
+                    items = extras.items,
+                    dates = extras.dates,
+                    customization = extras.customization,
                     dataReady = true
                 )
             }
             migrate()
-            syncReminderSchedule(normPeople, remoteEntries)
+            planReminders()
         } else if (pendingUser != null) {
             _state.update { it.copy(user = activeUser, authReady = true) }
         }
@@ -389,6 +479,7 @@ object SpheresStore {
             // Changes that never reached the server would be reverted by loading its state
             if (backend.hasFailedWrites) return@launch
             coroutineScope {
+                val extrasDeferred = async { fetchExtras(uid, token) }
                 val spheresDeferred = async { backend.fetchSpheres(uid, token) }
                 val eventsDeferred = async { backend.fetchEvents(uid, token) }
                 val peopleDeferred = async { backend.fetchPeople(uid, token) }
@@ -397,17 +488,23 @@ object SpheresStore {
                 val events = sortEvents(eventsDeferred.await() ?: return@coroutineScope)
                 val people = normalizePeople(peopleDeferred.await() ?: return@coroutineScope)
                 val entries = entriesDeferred.await() ?: return@coroutineScope
+                val extras = extrasDeferred.await()
                 var applied = false
                 _state.update {
                     // Skip when something was edited here meanwhile; the next refresh catches up
                     applied = it.user?.uid == uid && !backend.hasFailedWrites &&
                         it.spheres === before.spheres && it.events === before.events &&
-                        it.people === before.people && it.entries === before.entries
-                    if (applied) it.copy(spheres = spheres, events = events, people = people, entries = entries) else it
+                        it.people === before.people && it.entries === before.entries &&
+                        it.items === before.items && it.dates === before.dates && it.customization === before.customization
+                    if (applied) it.copy(
+                        spheres = spheres, events = events, people = people, entries = entries,
+                        items = extras.items, dates = extras.dates, customization = extras.customization
+                    ) else it
                 }
                 if (applied) {
                     persistLocalData(uid, spheres, events, people, entries)
-                    syncReminderSchedule(people, entries)
+                    persistExtras(uid, extras)
+                    planReminders()
                 }
             }
         }
@@ -487,6 +584,7 @@ object SpheresStore {
         val people: List<Person>,
         val entries: List<Entry>,
         val entitlement: BillingEntitlement?,
+        val extras: Extras,
     )
 
     private fun migrate() {
@@ -583,7 +681,7 @@ object SpheresStore {
             apple.authorizationCode?.let { backend.revokeAppleToken(token, it) }
         }
         backend.deleteAccount(token)
-        listOf("spheres", "events", "people", "entries", "unlimited", "billing_platform", "billing_token", "discarded_photos").forEach {
+        listOf("spheres", "events", "people", "entries", "items", "dates", "customize", "unlimited", "billing_platform", "billing_token", "discarded_photos").forEach {
             PlatformStorage.putString("cache_${uid}_$it", null)
         }
         signOut()
@@ -600,6 +698,9 @@ object SpheresStore {
                 events = emptyList(),
                 people = emptyList(),
                 entries = emptyList(),
+                items = emptyList(),
+                dates = emptyList(),
+                customization = Customization(),
                 isUnlimited = !BuildFlags.PAYWALL_ENABLED,
                 isPurchasing = false,
                 pendingTransfer = null,
@@ -645,7 +746,11 @@ object SpheresStore {
                     sheet
                 }
             }
-            else -> sheet
+            else -> if (sheet != null && needsUnlimited(sheet) && !current.isUnlimited) {
+                SheetState.Paywall(reason = PaywallReason.Customize, returnTo = sheet)
+            } else {
+                sheet
+            }
         }
         sheetTrail = when {
             current.sheet == null || gated == null -> emptyList()
@@ -654,6 +759,15 @@ object SpheresStore {
             else -> sheetTrail
         }
         _state.update { it.copy(sheet = gated) }
+    }
+
+    /** Adding to lists and dates, and everything on the screen for customizing. What's already there can still be changed. */
+    private fun needsUnlimited(sheet: SheetState): Boolean = when (sheet) {
+        is SheetState.ItemEdit -> sheet.itemId == null
+        is SheetState.DateEdit -> sheet.dateId == null
+        is SheetState.ListEdit, is SheetState.RhythmEdit, is SheetState.InteractionTypeEdit,
+        SheetState.PersonPage, SheetState.DetailSuggestions -> true
+        else -> false
     }
 
     /** One step back, or closed if this was the first sheet. */
@@ -1154,7 +1268,7 @@ object SpheresStore {
                 }
                 backend.savePerson(user.uid, toSave, user.idToken)
             }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
         ReminderPrompt.personAdded()
         return id
@@ -1170,7 +1284,7 @@ object SpheresStore {
         }
         scope.launch {
             state.value.user?.let { backend.savePerson(it.uid, updated, it.idToken) }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
     }
 
@@ -1211,6 +1325,8 @@ object SpheresStore {
     private class RemovedPeople(
         val people: List<Person>,
         val entries: List<Entry>,
+        val items: List<ListItem>,
+        val dates: List<ImportantDate>,
         val contactIds: Map<String, String>,
         val removal: Job
     )
@@ -1218,22 +1334,28 @@ object SpheresStore {
     private fun removePeople(people: List<Person>): RemovedPeople {
         val ids = people.map { it.id }.toSet()
         val entries = state.value.entries.filter { it.personId in ids }
+        val items = state.value.items.filter { it.personId in ids }
+        val dates = state.value.dates.filter { it.personId in ids }
         val contactIds = getLocalContactLinks().filterKeys { it in ids }
         changePeopleAndEntries(
             people = { list -> list.filter { it.id !in ids } },
             entries = { list -> list.filter { it.personId !in ids } }
         )
+        changeItems { list -> list - items.toSet() }
+        changeDates { list -> list - dates.toSet() }
         contactIds.keys.forEach { setLocalContactId(it, null) }
         val removal = scope.launch {
             val user = state.value.user ?: return@launch
             coroutineScope {
                 people.forEach { launch { backend.deletePerson(user.uid, it.id, user.idToken) } }
                 entries.forEach { launch { backend.deleteEntry(user.uid, it.id, user.idToken) } }
+                items.forEach { launch { backend.deleteItem(user.uid, it.id, user.idToken) } }
+                dates.forEach { launch { backend.deleteDate(user.uid, it.id, user.idToken) } }
             }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
         discardPhotosLater(people.mapNotNull { it.photoUrl })
-        return RemovedPeople(people, entries, contactIds, removal)
+        return RemovedPeople(people, entries, items, dates, contactIds, removal)
     }
 
     /** Brings deleted people back just as they were. */
@@ -1245,6 +1367,8 @@ object SpheresStore {
             people = { list -> list.filter { it.id !in personIds } + removed.people },
             entries = { list -> list.filter { it.id !in entryIds } + removed.entries }
         )
+        changeItems { list -> list - removed.items.toSet() + removed.items }
+        changeDates { list -> list - removed.dates.toSet() + removed.dates }
         removed.contactIds.forEach { (personId, contactId) -> setLocalContactId(personId, contactId) }
         scope.launch {
             removed.removal.join()
@@ -1255,8 +1379,10 @@ object SpheresStore {
                     .forEach { launch { backend.savePerson(user.uid, it, user.idToken, restoring = true) } }
                 state.value.entries.filter { it.id in entryIds }
                     .forEach { launch { backend.saveEntry(user.uid, it, user.idToken) } }
+                removed.items.forEach { launch { backend.saveItem(user.uid, it, user.idToken) } }
+                removed.dates.forEach { launch { backend.saveDate(user.uid, it, user.idToken) } }
             }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
     }
 
@@ -1332,6 +1458,154 @@ object SpheresStore {
             remove = { p -> p.copy(facts = p.facts.filter { it.id != fact.id }) },
             putBack = { p -> p.copy(facts = p.facts.take(index) + fact + p.facts.drop(index)) }
         )
+    }
+
+    private fun changeItems(change: (List<ListItem>) -> List<ListItem>) = _state.update { s ->
+        val updated = change(s.items)
+        s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_items", json.encodeToString(updated)) }
+        s.copy(items = updated)
+    }
+
+    private fun changeDates(change: (List<ImportantDate>) -> List<ImportantDate>) = _state.update { s ->
+        val updated = change(s.dates)
+        s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_dates", json.encodeToString(updated)) }
+        s.copy(dates = updated)
+    }
+
+    /** Adds [item], or replaces the one with its id. */
+    fun saveItem(item: ListItem) {
+        changeItems { list -> if (list.any { it.id == item.id }) list.map { if (it.id == item.id) item else it } else list + item }
+        scope.launch {
+            state.value.user?.let { backend.saveItem(it.uid, item, it.idToken) }
+            planReminders()
+        }
+    }
+
+    fun deleteItem(item: ListItem) {
+        val removal = removeItems(listOf(item))
+        showToast("Deleted") { putBackItems(listOf(item), removal) }
+    }
+
+    private fun removeItems(items: List<ListItem>): Job {
+        val ids = items.map { it.id }.toSet()
+        changeItems { list -> list.filter { it.id !in ids } }
+        return scope.launch {
+            state.value.user?.let { user ->
+                coroutineScope { items.forEach { launch { backend.deleteItem(user.uid, it.id, user.idToken) } } }
+            }
+            planReminders()
+        }
+    }
+
+    private fun putBackItems(items: List<ListItem>, removal: Job) {
+        val ids = items.map { it.id }.toSet()
+        changeItems { list -> list.filter { it.id !in ids } + items }
+        scope.launch {
+            removal.join()
+            state.value.user?.let { user ->
+                coroutineScope { items.forEach { launch { backend.saveItem(user.uid, it, user.idToken) } } }
+            }
+            planReminders()
+        }
+    }
+
+    /** Adds [date], or replaces the one with its id. */
+    fun saveDate(date: ImportantDate) {
+        changeDates { list -> if (list.any { it.id == date.id }) list.map { if (it.id == date.id) date else it } else list + date }
+        scope.launch {
+            state.value.user?.let { backend.saveDate(it.uid, date, it.idToken) }
+            planReminders()
+        }
+    }
+
+    fun deleteDate(date: ImportantDate) {
+        changeDates { list -> list.filter { it.id != date.id } }
+        val removal = scope.launch {
+            state.value.user?.let { backend.deleteDate(it.uid, date.id, it.idToken) }
+            planReminders()
+        }
+        showToast("${date.label} deleted") {
+            changeDates { list -> list.filter { it.id != date.id } + date }
+            scope.launch {
+                removal.join()
+                state.value.user?.let { backend.saveDate(it.uid, date, it.idToken) }
+                planReminders()
+            }
+        }
+    }
+
+    private var customizeJob: Job? = null
+
+    /** Changes how the app is set up, or offers Unlimited to those who can't. True if it was changed. */
+    fun customize(change: (Customization) -> Customization): Boolean {
+        if (!state.value.isUnlimited) {
+            openSheet(SheetState.Paywall(PaywallReason.Customize))
+            return false
+        }
+        _state.update { s ->
+            val updated = change(s.customization)
+            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_customize", json.encodeToString(updated)) }
+            s.copy(customization = updated)
+        }
+        val before = customizeJob
+        customizeJob = scope.launch {
+            // One after the other, so the last change is the one that stays
+            before?.join()
+            state.value.let { s -> s.user?.let { backend.saveCustomization(it.uid, s.customization, it.idToken) } }
+        }
+        return true
+    }
+
+    /** Adds [next], or replaces [before] with it. Everyone who had [before] goes along. */
+    fun saveRhythm(before: CustomRhythm?, next: CustomRhythm) {
+        val saved = customize { c ->
+            val moved = before?.days?.takeIf { d -> d != next.days && INTERVALS.any { it.days == d } }
+            c.copy(
+                rhythms = c.rhythms.filter { it.days != before?.days && it.days != next.days } + next,
+                hiddenRhythms = (c.hiddenRhythms - next.days + listOfNotNull(moved)).distinct()
+            )
+        }
+        if (!saved) return
+        if (before != null && before.days != next.days) {
+            state.value.people.filter { it.intervalDays == before.days }
+                .forEach { p -> updatePerson(p.id) { it.copy(intervalDays = next.days) } }
+        }
+        showToast(if (before != null) "Saved" else "${next.label} is ready to use")
+    }
+
+    /** Whoever has this rhythm keeps it, without a ring of its own. */
+    fun deleteRhythm(rhythm: CustomRhythm) {
+        val before = state.value.customization
+        val saved = customize { c ->
+            c.copy(
+                rhythms = c.rhythms.filter { it.days != rhythm.days },
+                hiddenRhythms = if (INTERVALS.any { it.days == rhythm.days }) (c.hiddenRhythms + rhythm.days).distinct() else c.hiddenRhythms
+            )
+        }
+        if (saved) showToast("${rhythm.label} deleted") {
+            customize { c ->
+                c.copy(
+                    rhythms = c.rhythms.filter { it.days != rhythm.days } + before.rhythms.filter { it.days == rhythm.days },
+                    hiddenRhythms = c.hiddenRhythms - rhythm.days
+                )
+            }
+        }
+    }
+
+    /** Deletes a list with everything on it, for everyone. */
+    fun deleteList(list: CustomList) {
+        val index = state.value.customization.lists.indexOfFirst { it.id == list.id }
+        if (index < 0) return
+        if (!customize { c -> c.copy(lists = c.lists.filter { it.id != list.id }) }) return
+        val items = state.value.items.filter { it.listId == list.id }
+        val removal = removeItems(items)
+        val gifts = if (list.id == GIFTS_LIST) state.value.people.filter { it.gifts.isNotEmpty() }.associate { it.id to it.gifts } else emptyMap()
+        for (id in gifts.keys) updatePerson(id) { it.copy(gifts = emptyList()) }
+        showToast("${list.name} deleted") {
+            for ((id, before) in gifts) updatePerson(id) { p -> p.copy(gifts = before + p.gifts) }
+            customize { c -> c.copy(lists = c.lists.filter { it.id != list.id }.let { it.take(index) + list + it.drop(index) }) }
+            putBackItems(items, removal)
+        }
     }
 
     fun deleteLocation(personId: String) {
@@ -1454,6 +1728,7 @@ object SpheresStore {
         at: Long? = null,
         quality: Quality? = null,
         source: String? = null,
+        typeId: String? = null,
     ): String {
         val id = randomUuid()
         val t = currentTimeMillis()
@@ -1466,6 +1741,7 @@ object SpheresStore {
             at = at ?: t,
             createdAt = t,
             source = source,
+            typeId = typeId,
         )
         _state.update { s ->
             val updated = s.entries + entry
@@ -1474,7 +1750,7 @@ object SpheresStore {
         }
         scope.launch {
             state.value.user?.let { backend.saveEntry(it.uid, entry, it.idToken) }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
         val person = state.value.people.firstOrNull { it.id == personId }
         if (!kind.isNote && person?.followUpAt != null && person.followUpAt <= t + DAY) {
@@ -1497,7 +1773,7 @@ object SpheresStore {
         }
         scope.launch {
             state.value.user?.let { backend.saveEntry(it.uid, updated, it.idToken) }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
     }
 
@@ -1509,7 +1785,7 @@ object SpheresStore {
             scope.launch {
                 removal.join()
                 state.value.user?.let { backend.saveEntry(it.uid, entry, it.idToken) }
-                syncReminderSchedule(state.value.people, state.value.entries)
+                planReminders()
             }
         }
     }
@@ -1518,7 +1794,7 @@ object SpheresStore {
         changePeopleAndEntries(entries = { list -> list.filter { it.id != id } })
         return scope.launch {
             state.value.user?.let { backend.deleteEntry(it.uid, id, it.idToken) }
-            syncReminderSchedule(state.value.people, state.value.entries)
+            planReminders()
         }
     }
 
@@ -1538,7 +1814,7 @@ object SpheresStore {
     }
 
     /** Plans reminders again, needed once notifications were allowed. */
-    fun syncReminders() = syncReminderSchedule(state.value.people, state.value.entries)
+    fun syncReminders() = planReminders()
 
     fun snooze(personId: String, days: Int) {
         val person = state.value.people.firstOrNull { it.id == personId }
@@ -1632,6 +1908,9 @@ object SpheresStore {
             val events: List<SocialEvent>,
             val people: List<Person>,
             val entries: List<Entry>,
+            val listItems: List<ListItem>,
+            val dates: List<ImportantDate>,
+            val customization: Customization,
         )
         val payload = ExportPayload(
             exportedAt = Instant.fromEpochMilliseconds(currentTimeMillis()).toString(),
@@ -1639,6 +1918,9 @@ object SpheresStore {
             events = s.events,
             people = s.people,
             entries = s.entries,
+            listItems = s.items,
+            dates = s.dates,
+            customization = s.customization,
         )
         return Json { prettyPrint = true }.encodeToString(payload)
     }

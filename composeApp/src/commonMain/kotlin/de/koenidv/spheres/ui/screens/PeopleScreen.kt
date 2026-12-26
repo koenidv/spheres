@@ -48,7 +48,7 @@ import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.DueStatus
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
-import de.koenidv.spheres.domain.INTERVALS
+import de.koenidv.spheres.domain.allRhythms
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.SocialEvent
 import de.koenidv.spheres.domain.contactScore
@@ -170,10 +170,10 @@ fun PeopleScreen(
     val intervalLabel = when (intervalFilter) {
         null -> "Rhythm"
         -1 -> "No rhythm"
-        else -> INTERVALS.firstOrNull { it.days == intervalFilter }?.label ?: "Rhythm"
+        else -> allRhythms.firstOrNull { it.days == intervalFilter }?.label ?: "Rhythm"
     }
     val intervalColor = intervalFilter?.takeIf { it != -1 }?.let { days ->
-        INTERVALS.firstOrNull { it.days == days }?.color?.let { parseHexColor(it) }
+        allRhythms.firstOrNull { it.days == days }?.color?.let { parseHexColor(it) }
     }
 
     val scoreLabel = when (scoreFilter) {
@@ -376,7 +376,7 @@ fun PeopleScreen(
             FilterKind.INTERVAL -> listOf(
                 PopupMenuOption(null, "Any rhythm", selected = intervalFilter == null),
                 PopupMenuOption("-1", "No rhythm", selected = intervalFilter == -1),
-            ) + INTERVALS.map { spec ->
+            ) + allRhythms.map { spec ->
                 PopupMenuOption(
                     spec.days.toString(),
                     spec.label,

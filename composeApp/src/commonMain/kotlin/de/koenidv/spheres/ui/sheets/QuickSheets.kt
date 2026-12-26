@@ -15,7 +15,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import de.koenidv.spheres.domain.DAY
 import de.koenidv.spheres.domain.Fact
+import de.koenidv.spheres.domain.ImportantDate
+import de.koenidv.spheres.domain.ListItem
+import de.koenidv.spheres.domain.asBirthday
+import de.koenidv.spheres.domain.birthdayToEpochMillis
+import de.koenidv.spheres.domain.epochMillisToBirthday
+import de.koenidv.spheres.domain.exampleFor
+import de.koenidv.spheres.platform.currentTimeMillis
+import de.koenidv.spheres.ui.components.DatePickerField
+import de.koenidv.spheres.ui.components.IconName
+import de.koenidv.spheres.ui.components.PixelIconButton
+import de.koenidv.spheres.ui.components.rememberDatePicker
+import de.koenidv.spheres.ui.theme.Ink
+import de.koenidv.spheres.ui.theme.Muted
+import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.domain.Gift
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.firstName
@@ -92,12 +112,12 @@ fun GiftSheet(sheet: SheetState.GiftEdit) {
 fun FactSheet(sheet: SheetState.FactEdit) {
     val person = rememberPerson(sheet.personId) ?: return
     val fact = remember { person.facts.firstOrNull { it.id == sheet.factId } }
-    var label by remember { mutableStateOf(fact?.label.orEmpty()) }
+    var label by remember { mutableStateOf(fact?.label ?: sheet.label.orEmpty()) }
     var value by remember { mutableStateOf(fact?.value.orEmpty()) }
     // Changes when a suggestion was picked, to go on with what it's about
     var labelPicked by remember { mutableStateOf(false) }
     QuickForm(
-        changed = label != fact?.label.orEmpty() || value != fact?.value.orEmpty(),
+        changed = label != (fact?.label ?: sheet.label.orEmpty()) || value != fact?.value.orEmpty(),
         canSave = value.isNotBlank(),
         onSave = {
             val next = Fact(id = fact?.id ?: randomUuid(), label = label.trim().ifEmpty { "Detail" }, value = value.trim())
@@ -115,10 +135,10 @@ fun FactSheet(sheet: SheetState.FactEdit) {
                 value = label,
                 onValueChange = { label = it },
                 placeholder = "What is it about?",
-                modifier = Modifier.autoFocus(enabled = fact == null)
+                modifier = Modifier.autoFocus(enabled = fact == null && sheet.label == null)
             )
             val suggestions = remember {
-                SUGGESTED_FACTS.filter { s -> person.facts.none { it.label.trim().equals(s, ignoreCase = true) } }
+                (SpheresStore.state.value.customization.detailSuggestions + SUGGESTED_FACTS).distinctBy { it.lowercase() }.filter { s -> person.facts.none { it.label.trim().equals(s, ignoreCase = true) } }
             }
             if (fact == null && label.isBlank() && suggestions.isNotEmpty()) {
                 FlowRow(
@@ -138,7 +158,105 @@ fun FactSheet(sheet: SheetState.FactEdit) {
                 onValueChange = { value = it },
                 placeholder = "What should you remember?",
                 minLines = 2,
-                modifier = Modifier.autoFocus(enabled = fact != null || labelPicked)
+                modifier = Modifier.autoFocus(enabled = fact != null || sheet.label != null || labelPicked)
+            )
+        }
+    }
+}
+
+/** Something on one of the user's lists, and the day it's for. */
+@Composable
+fun ItemSheet(sheet: SheetState.ItemEdit) {
+    val item = remember { SpheresStore.state.value.items.firstOrNull { it.id == sheet.itemId } }
+    var text by remember { mutableStateOf(item?.text.orEmpty()) }
+    var dueAt by remember { mutableStateOf(item?.dueAt) }
+    QuickForm(
+        changed = text != item?.text.orEmpty() || dueAt != item?.dueAt,
+        canSave = text.isNotBlank(),
+        onSave = {
+            SpheresStore.saveItem(
+                item?.copy(text = text.trim(), dueAt = dueAt)
+                    ?: ListItem(randomUuid(), sheet.personId, sheet.listId, text.trim(), dueAt = dueAt, createdAt = currentTimeMillis())
+            )
+        },
+        deleteLabel = "Delete",
+        onDelete = item?.let { { SpheresStore.deleteItem(it) } }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelTextArea(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = exampleFor(sheet.listId),
+                minLines = 2,
+                modifier = Modifier.autoFocus()
+            )
+            val due = dueAt
+            if (due == null) {
+                val pickDay = rememberDatePicker(initialDateMillis = currentTimeMillis() + 7 * DAY) { dueAt = it }
+                SmallAction(IconName.CALENDAR, "Remind me on a day", onClick = pickDay)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DatePickerField(dateMillis = due, onDateSelected = { dueAt = it }, modifier = Modifier.weight(1f))
+                    PixelIconButton(icon = IconName.CLOSE, onClick = { dueAt = null }, tint = Ink.copy(alpha = 0.45f))
+                }
+            }
+        }
+    }
+}
+
+private val SUGGESTED_DATES = listOf("Wedding anniversary", "Name day", "Child's birthday", "The day we met")
+
+/** A day that comes around every year. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DateSheet(sheet: SheetState.DateEdit) {
+    val date = remember { SpheresStore.state.value.dates.firstOrNull { it.id == sheet.dateId } }
+    val dayBefore = remember { date?.let { birthdayToEpochMillis(it.asBirthday()) } }
+    var label by remember { mutableStateOf(date?.label.orEmpty()) }
+    var day by remember { mutableStateOf(dayBefore) }
+    QuickForm(
+        changed = label != date?.label.orEmpty() || day != dayBefore,
+        canSave = label.isNotBlank() && day != null,
+        onSave = {
+            // Without a year, only a newly picked day brings one
+            val picked = if (day == dayBefore && date != null) date.asBirthday() else epochMillisToBirthday(day!!)
+            SpheresStore.saveDate(
+                ImportantDate(
+                    id = date?.id ?: randomUuid(),
+                    personId = sheet.personId,
+                    label = label.trim(),
+                    month = picked.month,
+                    day = picked.day,
+                    year = picked.year,
+                    createdAt = date?.createdAt ?: currentTimeMillis()
+                )
+            )
+        },
+        deleteLabel = "Delete date",
+        onDelete = date?.let { { SpheresStore.deleteDate(it) } }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelTextInput(
+                value = label,
+                onValueChange = { label = it },
+                placeholder = "What happens that day?",
+                modifier = Modifier.autoFocus(enabled = date == null)
+            )
+            if (label.isBlank()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SUGGESTED_DATES.forEach { s -> Chip(label = s, onClick = { label = s }) }
+                }
+            }
+            val shown = day
+            if (shown == null) {
+                val pickDay = rememberDatePicker(initialDateMillis = currentTimeMillis()) { day = it }
+                SmallAction(IconName.CALENDAR, "Pick the day", onClick = pickDay)
+            } else {
+                DatePickerField(dateMillis = shown, onDateSelected = { day = it })
+            }
+            Text(
+                text = "We'll remind you every year. The year it started tells how long it's been.",
+                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
             )
         }
     }

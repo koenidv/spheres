@@ -90,3 +90,16 @@ fun TileLabel(text: String, color: Color) {
         )
     )
 }
+
+/** Splits options over rows of up to [most], as evenly as possible, with the longer rows on top. */
+fun <T> tileRows(options: List<T>, most: Int = 4): List<List<T>> {
+    if (options.isEmpty()) return emptyList()
+    val rows = (options.size + most - 1) / most
+    val short = options.size / rows
+    val longer = options.size % rows
+    var from = 0
+    return List(rows) { i ->
+        val size = if (i < longer) short + 1 else short
+        options.subList(from, from + size).also { from += size }
+    }
+}

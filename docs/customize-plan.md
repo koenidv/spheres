@@ -89,3 +89,7 @@ Deploying and store uploads wait for your go.
 - **All of one list**: everything lent out, across all people, on one screen.
 - **Starter sets**: "Close friends", "Networking" or "Family" switch on fitting lists and rhythms in one tap.
 
+## Changed while building
+- Gift ideas is a list like any other, on by default. The gifts themselves stay on `Person`, so 1.4 keeps working.
+- The built-in rhythms and interaction types can be renamed, restyled and deleted too. Deleted ones come back as a chip.
+- Deleting a list, rhythm or interaction type asks first, because it changes something for everyone. Undo is still offered.

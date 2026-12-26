@@ -1,0 +1,106 @@
+package de.koenidv.spheres.domain
+
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class CustomizationTest {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun rhythmsAreWrittenInTheLargestUnitThatFits() {
+        assertEquals(1 to RhythmUnit.WEEK, rhythmUnits(7))
+        assertEquals(2 to RhythmUnit.WEEK, rhythmUnits(14))
+        assertEquals(3 to RhythmUnit.WEEK, rhythmUnits(21))
+        assertEquals(1 to RhythmUnit.MONTH, rhythmUnits(30))
+        assertEquals(2 to RhythmUnit.MONTH, rhythmUnits(60))
+        assertEquals(3 to RhythmUnit.MONTH, rhythmUnits(90))
+        assertEquals(10 to RhythmUnit.DAY, rhythmUnits(10))
+        assertEquals(1 to RhythmUnit.YEAR, rhythmUnits(365))
+
+        assertEquals("Every week", rhythmText(7))
+        assertEquals("Every 3 weeks", rhythmText(21))
+        assertEquals("Every 2 months", rhythmText(60))
+        assertEquals("Every 10 days", rhythmText(10))
+    }
+
+    @Test
+    fun ownRhythmsJoinTheBuiltInOnesInOrder() {
+        try {
+            useRhythms(
+                listOf(
+                    CustomRhythm(days = 21, label = "Three weeks", color = "#111111"),
+                    CustomRhythm(days = 10, label = "Ten days", color = "#222222"),
+                    // Same days as "Monthly", so it replaces that
+                    CustomRhythm(days = 30, label = "Mine", color = "#333333"),
+                )
+            )
+            assertEquals(listOf(7, 10, 14, 21, 30, 90, 180, 365), allRhythms.map { it.days })
+            assertEquals("Mine", intervalInfo(30).label)
+            assertEquals("Ten days", intervalInfo(10).label)
+            assertEquals("#222222", intervalInfo(10).color)
+            // Built-in ones can go, but never all of them without anything instead
+            useRhythms(listOf(CustomRhythm(days = 10, label = "Ten days", color = "#222222")), hidden = listOf(7, 365))
+            assertEquals(listOf(10, 14, 30, 90, 180), allRhythms.map { it.days })
+            useRhythms(emptyList(), hidden = INTERVALS.map { it.days })
+            assertEquals(INTERVALS, allRhythms)
+            // Not an own rhythm any more, so it's written out
+            useRhythms(emptyList())
+            assertEquals("Every 3 weeks", intervalInfo(21).label)
+            assertEquals(INTERVALS.map { it.days }, allRhythms.map { it.days })
+        } finally {
+            useRhythms(emptyList())
+        }
+    }
+
+    @Test
+    fun entriesKnowTheirType() {
+        fun entry(kind: EntryKind, typeId: String? = null) = Entry(id = "e", personId = "p", kind = kind, at = 1, createdAt = 1, typeId = typeId)
+        try {
+            assertEquals("Met up", entry(EntryKind.MEET).type?.label)
+            assertNull(entry(EntryKind.CHECKIN).type)
+            assertNull(entry(EntryKind.NOTE).type)
+            // One changed, one deleted, one added
+            useInteractionTypes(
+                INTERACTION_TYPES.filter { it.id != "call" }.map { if (it.id == "meet") it.copy(label = "Coffee") else it } +
+                    InteractionType("t", "Letter", "letter", "#111111")
+            )
+            assertEquals("Coffee", entry(EntryKind.MEET).type?.label)
+            assertNull(entry(EntryKind.CALL).type)
+            assertEquals("Letter", entry(EntryKind.OTHER, "t").type?.label)
+            assertEquals("Other", entry(EntryKind.OTHER, "deleted").type?.label)
+        } finally {
+            useInteractionTypes(INTERACTION_TYPES)
+        }
+    }
+
+    @Test
+    fun oldEntriesStillLoad() {
+        val entry = json.decodeFromString<Entry>("""{"id":"e","personId":"p","kind":"call","at":1,"createdAt":2}""")
+        assertEquals(EntryKind.CALL, entry.kind)
+        assertNull(entry.typeId)
+        assertNull(entry.source)
+
+        val newer = json.decodeFromString<Entry>("""{"id":"e","personId":"p","kind":"other","at":1,"createdAt":2,"typeId":"t","fromTheFuture":[1,2]}""")
+        assertEquals("t", newer.typeId)
+    }
+
+    @Test
+    fun customizationLoadsWithMissingAndUnknownFields() {
+        val empty = json.decodeFromString<Customization>("{}")
+        assertEquals(Customization.ID, empty.id)
+        assertEquals(listOf(GIFTS_LIST), empty.lists.map { it.id })
+        assertTrue(json.decodeFromString<Customization>("""{"lists":[]}""").lists.isEmpty())
+        assertTrue(empty.rhythms.isEmpty() && empty.cardOrder.isEmpty())
+        assertEquals(false, empty.showUntracked)
+
+        val newer = json.decodeFromString<Customization>(
+            """{"lists":[{"id":"a","name":"A","icon":"star","color":"#fff","extra":1}],"showUntracked":true,"somethingNew":{"x":1}}"""
+        )
+        assertEquals(listOf("a"), newer.lists.map { it.id })
+        assertEquals(true, newer.showUntracked)
+    }
+}
