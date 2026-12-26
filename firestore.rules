@@ -1,8 +1,96 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Free accounts hold 25 people and 3 spheres. The apps stop there and offer Unlimited. The numbers here are a
+    // little higher because server/usage is updated a moment after each change: without that margin, deleting
+    // someone and adding someone else right after could be refused.
+    function peopleCap() { return 30; }
+    function spheresCap() { return 5; }
+
+    function userDoc(uid, path) {
+      return /databases/$(database)/documents/users/$(uid)/$(path[0])/$(path[1]);
+    }
+
+    // Only the server can unlock this, see billing below
+    function isUnlimited(uid) {
+      return exists(userDoc(uid, ['billing', 'unlimited']))
+        && get(userDoc(uid, ['billing', 'unlimited'])).data.get('unlocked', false) == true;
+    }
+
+    // Counted by the countPeople and countSpheres functions
+    function hasRoom(uid, kind, cap) {
+      return !exists(userDoc(uid, ['server', 'usage']))
+        || get(userDoc(uid, ['server', 'usage'])).data.get(kind, 0) < cap;
+    }
+
+    // Undoing a deletion always works, even for someone above the limit
+    function wasJustDeleted(uid, id) {
+      return exists(userDoc(uid, ['server', 'usage']))
+        && id in get(userDoc(uid, ['server', 'usage'])).data.get('deleted', {});
+    }
+
+    // An event started with room left takes in everyone met there for a day
+    function isPartyBonus(uid) {
+      let events = request.resource.data.get('eventIds', []);
+      return events.size() > 0
+        && exists(userDoc(uid, ['events', events[0]]))
+        && bonusRuns(get(userDoc(uid, ['events', events[0]])).data);
+    }
+    function bonusRuns(event) {
+      return event.get('createdBeforeLimit', false) == true
+        && event.createdAt > request.time.toMillis() - 86400000
+        && event.createdAt < request.time.toMillis() + 3600000;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /{collection}/{id=**} {
+        allow read: if isOwner(uid);
+        allow write: if isOwner(uid) && !(collection in ['people', 'spheres', 'events', 'billing', 'server']);
+      }
+
+      match /people/{id} {
+        allow update, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && (
+          hasRoom(uid, 'people', peopleCap()) || isUnlimited(uid) || wasJustDeleted(uid, id) || isPartyBonus(uid)
+        );
+      }
+
+      match /spheres/{id} {
+        allow update, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && (
+          hasRoom(uid, 'spheres', spheresCap()) || isUnlimited(uid) || wasJustDeleted(uid, id)
+        );
+      }
+
+      match /events/{id} {
+        allow delete: if isOwner(uid);
+        allow create: if isOwner(uid) && (
+          request.resource.data.get('createdBeforeLimit', false) != true
+          || hasRoom(uid, 'people', peopleCap()) || isUnlimited(uid) || wasJustDeleted(uid, id)
+        );
+        // The party bonus can't be turned on or started again later
+        allow update: if isOwner(uid) && (
+          request.resource.data.get('createdBeforeLimit', false) != true
+          || (resource.data.get('createdBeforeLimit', false) == true
+            && request.resource.data.createdAt == resource.data.createdAt)
+          || hasRoom(uid, 'people', peopleCap()) || isUnlimited(uid)
+        );
+      }
+
+      // Purchases are checked and unlocked by the verifyPurchase function. Apps up to 1.4 also save what they know
+      // about a purchase, which may add to an unlocked account but never unlock one.
+      match /billing/{id} {
+        allow create, update: if isOwner(uid) && request.resource.data.get('unlocked', false) != true;
+        allow update: if isOwner(uid)
+          && resource.data.get('unlocked', false) == true
+          && resource.data.get('purchaseToken', null) in [null, request.resource.data.get('purchaseToken', null)];
+      }
     }
   }
 }

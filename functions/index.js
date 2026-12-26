@@ -1,11 +1,13 @@
 const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const { GoogleAuth } = require("google-auth-library");
 const { mcpHandler, mcpTokenHandler } = require("./mcp/http");
 const { revokeTokens } = require("./mcp/tokens");
+const { onItemWritten } = require("./usage");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -386,6 +388,15 @@ exports.deleteAccount = onRequest(async (req, res) => {
   logger.info("Deleted account", { uid });
   res.status(200).json({ status: "deleted" });
 });
+
+/** Keep count for the limits of the free version, which firestore.rules enforce. Next to the database. */
+const countOn = (collection) =>
+  onDocumentWritten({ document: `users/{uid}/${collection}/{id}`, region: "europe-west3", maxInstances: 10 }, (event) =>
+    onItemWritten(db, event)
+  );
+exports.countPeople = countOn("people");
+exports.countSpheres = countOn("spheres");
+exports.countEvents = countOn("events");
 
 const paywallEnabled = process.env.PAYWALL_ENABLED !== "false";
 
