@@ -1,4 +1,3 @@
-const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
@@ -8,6 +7,8 @@ const { GoogleAuth } = require("google-auth-library");
 const { mcpHandler, mcpTokenHandler } = require("./mcp/http");
 const { revokeTokens } = require("./mcp/tokens");
 const { onItemWritten } = require("./usage");
+const { defineSecret } = require("firebase-functions/params");
+const { StoreUnavailable, storeChecks, verifyPurchaseHandler, decodeJwsPayload } = require("./purchases");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -16,6 +17,14 @@ const ANDROID_PACKAGE_NAME = "dev.koeni.spheres";
 const PLAY_SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 
 const googleAuth = new GoogleAuth({ scopes: [PLAY_SCOPE] });
+
+/** An App Store Connect key for in-app purchases, as JSON: { keyId, issuerId, privateKey } */
+const appleKey = defineSecret("APPLE_IAP_KEY");
+
+const checks = storeChecks({
+  playToken: async () => (await (await googleAuth.getClient()).getAccessToken()).token,
+  appleKey: () => JSON.parse(appleKey.value()),
+});
 
 async function revokeByPurchaseToken(purchaseToken, reason) {
   if (!purchaseToken) return 0;
@@ -45,34 +54,6 @@ async function revokeByPurchaseToken(purchaseToken, reason) {
     await batch.commit();
   }
   return updated;
-}
-
-async function revokeUserEntitlement(uid, reason) {
-  if (!uid) return false;
-  const ref = db.doc(`users/${uid}/billing/unlimited`);
-  const snap = await ref.get();
-  if (!snap.exists || snap.data()?.unlocked !== true) return false;
-  await ref.set(
-    {
-      unlocked: false,
-      revokedAt: Date.now(),
-      revocationReason: reason,
-    },
-    { merge: true }
-  );
-  return true;
-}
-
-function decodeJwsPayload(jws) {
-  if (typeof jws !== "string") return null;
-  const parts = jws.split(".");
-  if (parts.length !== 3) return null;
-  try {
-    const json = Buffer.from(parts[1], "base64url").toString("utf8");
-    return JSON.parse(json);
-  } catch {
-    return null;
-  }
 }
 
 async function fetchPlayVoidedPurchases(pageToken = null) {
@@ -137,26 +118,20 @@ exports.playBillingWebhook = onRequest(async (req, res) => {
     return;
   }
 
+  // Anyone can call this, so it's only a hint to ask Google
   const oneTime = notification.oneTimeProductNotification;
-  if (oneTime && oneTime.notificationType === 2) {
-    const count = await revokeByPurchaseToken(oneTime.purchaseToken, "play_rtdn_canceled");
-    logger.info("Revoked Play one-time product via RTDN", { count, sku: oneTime.sku });
-  }
-
-  const voided = notification.voidedPurchaseNotification;
-  if (voided?.purchaseToken) {
-    const count = await revokeByPurchaseToken(voided.purchaseToken, "play_rtdn_voided");
-    logger.info("Revoked Play voided purchase via RTDN", { count });
+  const token = oneTime?.notificationType === 2 ? oneTime.purchaseToken : notification.voidedPurchaseNotification?.purchaseToken;
+  if (typeof token === "string" && token) {
+    if (!(await revokeUnlessValid("android", token, "play_rtdn", res))) return;
   }
 
   res.status(200).send("OK");
 });
 
 /**
- * Apple App Store Server Notifications v2 webhook.
- * Handles REFUND and REVOKE events by matching originalTransactionId or appAccountToken.
+ * Apple App Store Server Notifications v2 webhook, for refunds and purchases that were taken back.
  */
-exports.appStoreWebhook = onRequest(async (req, res) => {
+exports.appStoreWebhook = onRequest({ secrets: [appleKey] }, async (req, res) => {
   if (req.method !== "POST") {
     res.status(405).send("Method Not Allowed");
     return;
@@ -168,25 +143,30 @@ exports.appStoreWebhook = onRequest(async (req, res) => {
     return;
   }
 
+  // Anyone can call this, so it's only a hint to ask Apple
   const type = payload.notificationType;
   if (type === "REFUND" || type === "REVOKE") {
-    const tx = decodeJwsPayload(payload.data?.signedTransactionInfo);
-    const originalTxId = tx?.originalTransactionId ? String(tx.originalTransactionId) : null;
-    const appAccountToken = tx?.appAccountToken || null;
-
-    let revoked = 0;
-    if (originalTxId) {
-      revoked += await revokeByPurchaseToken(originalTxId, `app_store_${type.toLowerCase()}`);
-    }
-    if (revoked === 0 && appAccountToken) {
-      const didRevoke = await revokeUserEntitlement(appAccountToken, `app_store_${type.toLowerCase()}`);
-      if (didRevoke) revoked += 1;
-    }
-    logger.info("Processed App Store revocation", { type, revoked });
+    const id = decodeJwsPayload(payload.data?.signedTransactionInfo)?.originalTransactionId;
+    if (id && !(await revokeUnlessValid("ios", String(id), `app_store_${type.toLowerCase()}`, res))) return;
   }
 
   res.status(200).send("OK");
 });
+
+/** False if the store couldn't be asked. The response is then sent, and makes the store notify again later. */
+async function revokeUnlessValid(platform, purchaseToken, reason, res) {
+  try {
+    const { valid, token } = await checks[platform](purchaseToken);
+    const revoked = valid ? 0 : await revokeByPurchaseToken(token || purchaseToken, reason);
+    logger.info("Checked a purchase after a store notification", { platform, valid, revoked });
+    return true;
+  } catch (err) {
+    if (!(err instanceof StoreUnavailable)) throw err;
+    logger.error("Purchase could not be checked", { platform, reason: err.message });
+    res.status(503).send("Store unavailable");
+    return false;
+  }
+}
 
 /**
  * Verifies the Bearer Firebase ID token on the request. Responds with 401 and returns null when invalid.
@@ -207,150 +187,11 @@ async function authenticate(req, res) {
   }
 }
 
-/**
- * On-demand purchase verification & 1-to-1 account claim / transfer endpoint.
- * Verifies the caller's Firebase ID token, checks Play Developer API when available,
- * and enforces that a single purchaseToken / transactionId belongs to at most one uid.
- */
-exports.verifyPurchase = onRequest(async (req, res) => {
-  if (req.method !== "POST") {
-    res.status(405).send("Method Not Allowed");
-    return;
-  }
-
-  const uid = await authenticate(req, res);
-  if (!uid) return;
-
-  const { platform, productId, purchaseToken, allowTransfer = false } = req.body || {};
-  if (!platform || !productId || !purchaseToken || (platform !== "android" && platform !== "ios")) {
-    res.status(400).json({ error: "platform ('android'|'ios'), productId, and purchaseToken are required" });
-    return;
-  }
-
-  if (platform === "android") {
-    try {
-      const client = await googleAuth.getClient();
-      const tokenRes = await client.getAccessToken();
-      const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${ANDROID_PACKAGE_NAME}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`;
-      const playRes = await fetch(url, {
-        headers: { Authorization: `Bearer ${tokenRes.token}` },
-      });
-
-      if (playRes.ok) {
-        const purchase = await playRes.json();
-        // purchaseState: 0 = Purchased, 1 = Canceled, 2 = Pending
-        if (purchase.purchaseState !== 0) {
-          await db.doc(`users/${uid}/billing/unlimited`).set(
-            {
-              unlocked: false,
-              productId,
-              platform: "android",
-              revokedAt: Date.now(),
-              revocationReason: "play_verify_not_purchased",
-            },
-            { merge: true }
-          );
-          res.status(403).json({ status: "not_purchased", unlocked: false, purchaseState: purchase.purchaseState });
-          return;
-        }
-      } else if (playRes.status === 400 || playRes.status === 404 || playRes.status === 410) {
-        const detail = await playRes.text();
-        res.status(403).json({ status: "invalid_purchase", unlocked: false, detail });
-        return;
-      } else {
-        // E.g. 401/403 when Play Console service-account permissions aren't linked yet
-        logger.warn("Play API verification skipped due to status", { status: playRes.status });
-      }
-    } catch (err) {
-      logger.warn("Play API verification error, continuing with claim check", { message: err?.message });
-    }
-  }
-
-  const claimId = crypto
-    .createHash("sha256")
-    .update(`${platform}:${String(purchaseToken)}`)
-    .digest("hex");
-  const claimRef = db.doc(`billing_claims/${claimId}`);
-  const userBillingRef = db.doc(`users/${uid}/billing/unlimited`);
-  const now = Date.now();
-
-  const outcome = await db.runTransaction(async (tx) => {
-    const claimSnap = await tx.get(claimRef);
-    const existing = claimSnap.exists ? claimSnap.data() : null;
-
-    if (existing && existing.ownerUid && existing.ownerUid !== uid) {
-      if (!allowTransfer) {
-        return { status: "owned_by_other", unlocked: false };
-      }
-      const prevBillingRef = db.doc(`users/${existing.ownerUid}/billing/unlimited`);
-      tx.set(
-        prevBillingRef,
-        {
-          unlocked: false,
-          revokedAt: now,
-          revocationReason: "transferred_to_other_account",
-        },
-        { merge: true }
-      );
-      tx.set(
-        claimRef,
-        {
-          ownerUid: uid,
-          platform,
-          productId,
-          purchaseToken: String(purchaseToken),
-          claimedAt: now,
-          transferredFrom: existing.ownerUid,
-        },
-        { merge: true }
-      );
-      tx.set(
-        userBillingRef,
-        {
-          unlocked: true,
-          unlockedAt: now,
-          productId,
-          platform,
-          purchaseToken: String(purchaseToken),
-          revokedAt: null,
-        },
-        { merge: true }
-      );
-      return { status: "transferred", unlocked: true };
-    }
-
-    tx.set(
-      claimRef,
-      {
-        ownerUid: uid,
-        platform,
-        productId,
-        purchaseToken: String(purchaseToken),
-        claimedAt: now,
-      },
-      { merge: true }
-    );
-    tx.set(
-      userBillingRef,
-      {
-        unlocked: true,
-        unlockedAt: now,
-        productId,
-        platform,
-        purchaseToken: String(purchaseToken),
-        revokedAt: null,
-      },
-      { merge: true }
-    );
-    return { status: "claimed", unlocked: true };
-  });
-
-  if (outcome.status === "owned_by_other") {
-    res.status(409).json(outcome);
-    return;
-  }
-  res.status(200).json(outcome);
-});
+/** Checks a purchase with its store and unlocks Unlimited for the caller. */
+exports.verifyPurchase = onRequest(
+  { secrets: [appleKey] },
+  verifyPurchaseHandler({ db, authenticate, checks, revoke: revokeByPurchaseToken })
+);
 
 /**
  * Permanently deletes the caller's account: all Firestore data, uploaded photos,
