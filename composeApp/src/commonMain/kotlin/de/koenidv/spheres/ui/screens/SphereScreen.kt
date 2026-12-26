@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.MenuSubject
 import androidx.compose.runtime.LaunchedEffect
 import de.koenidv.spheres.ui.components.EventCard
 import de.koenidv.spheres.ui.components.ListGap
@@ -343,6 +344,7 @@ fun SphereScreen(
                                 subtitle = if (p.intervalDays != null) "${st.first} · ${info.label}" else st.first,
                                 subtitleColor = st.second,
                                 score = score,
+                                menu = MenuSubject.OfPerson(p.id, inSphere = sphere.id),
                                 onClick = { onNavigate("/people/${p.id}") }
                             )
                         }

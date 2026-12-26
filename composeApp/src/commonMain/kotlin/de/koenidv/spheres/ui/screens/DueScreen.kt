@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.MenuSubject
+import de.koenidv.spheres.ui.components.contextMenu
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -12,7 +14,6 @@ import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.domain.systemTimeZone
-import de.koenidv.spheres.ui.components.personContextMenu
 import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.PublishPersonOrder
 import de.koenidv.spheres.ui.components.LocalSelectedPersonId
@@ -618,7 +619,7 @@ private fun DueRow(
                         .then(
                             if (LocalSelectedPersonId.current == person.id) Modifier.background(Ink.copy(alpha = 0.06f)) else Modifier
                         )
-                        .personContextMenu(person.id)
+                        .contextMenu(MenuSubject.OfPerson(person.id))
                         .hoverHighlight()
                         .clickable(onClick = onOpen),
                     verticalAlignment = Alignment.CenterVertically,
@@ -700,7 +701,7 @@ private fun SuggestionRow(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .personContextMenu(person.id)
+                            .contextMenu(MenuSubject.OfPerson(person.id))
                             .hoverHighlight()
                             .clickable(onClick = onOpen),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -49,7 +49,7 @@ private val KIND_ICON = mapOf(
     EntryKind.NOTE to IconName.NOTE
 )
 
-private val KIND_LABEL = mapOf(
+internal val KIND_LABEL = mapOf(
     EntryKind.CHECKIN to "Check-in",
     EntryKind.MEET to "Met up",
     EntryKind.CALL to "Call",
@@ -99,6 +99,7 @@ fun EntryRow(entry: Entry, person: Person? = null, onPersonClick: () -> Unit = {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .contextMenu(MenuSubject.OfEntry(entry.id, withPerson = person != null))
             .hoverHighlight()
             .clickable { SpheresStore.openSheet(SheetState.EditEntry(entry.id)) }
             .padding(vertical = 4.dp),

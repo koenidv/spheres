@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.LocalContextMenu
+import de.koenidv.spheres.ui.components.MenuSubject
+import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.foundation.background
@@ -35,13 +38,10 @@ import de.koenidv.spheres.domain.dueInfo
 import de.koenidv.spheres.domain.entriesByPerson
 import de.koenidv.spheres.domain.funFacts
 import de.koenidv.spheres.domain.inSphere
-import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.components.DueStatus
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.LocalWindowClass
 import de.koenidv.spheres.ui.components.PixelIconButton
-import de.koenidv.spheres.ui.components.PersonMenu
-import de.koenidv.spheres.ui.components.PersonMenuTarget
 import de.koenidv.spheres.ui.components.Radar
 import de.koenidv.spheres.ui.components.RadarPerson
 import de.koenidv.spheres.ui.components.rememberLiveNow
@@ -61,7 +61,6 @@ fun RadarScreen(
     val events = state.events
 
     var filterSphereId by remember { mutableStateOf<String?>(null) }
-    var menuTarget by remember { mutableStateOf<PersonMenuTarget?>(null) }
 
     val tracked = remember(people) { people.filter { it.intervalDays != null } }
     val facts = remember(people, entries, events) { funFacts(people, entries, events) }
@@ -111,13 +110,6 @@ fun RadarScreen(
         } else {
             countText
         }
-    }
-
-    val targetPerson = remember(menuTarget, people) {
-        people.firstOrNull { it.id == menuTarget?.id }
-    }
-    val targetPersonColor = remember(targetPerson) {
-        intervalInfo(targetPerson?.intervalDays).color
     }
 
     val density = LocalDensity.current.density
@@ -181,6 +173,7 @@ fun RadarScreen(
                             label = s.name,
                             selected = filterSphereId == s.id,
                             dot = parseHexColor(s.color),
+                            modifier = Modifier.contextMenu(MenuSubject.OfSphere(s.id)),
                             onClick = { filterSphereId = s.id }
                         )
                     }
@@ -192,9 +185,6 @@ fun RadarScreen(
             Radar(
                 people = radarPeople,
                 onPersonClick = { id -> onNavigate("/people/$id") },
-                onPersonLongPress = { id, x, y, w, h, avatarSize ->
-                    menuTarget = PersonMenuTarget(id, x, y, w, h, avatarSize)
-                },
                 onAddClick = { intervalDays ->
                     SpheresStore.openSheet(
                         SheetState.AddPerson(
@@ -206,39 +196,10 @@ fun RadarScreen(
                 minHeightDp = minRadarHeightDp,
                 scrollOffsetDp = { scrollState.value / density },
                 viewportHeightDp = viewportHeightDp,
-                animated = state.sheet == null && menuTarget == null,
+                animated = state.sheet == null && LocalContextMenu.current.target == null,
                 modifier = Modifier.fillMaxWidth()
             )
         }
         StatusBarFade(scrolled = { scrollState.value })
-
-        PersonMenu(
-            target = menuTarget,
-            personName = targetPerson?.name ?: "",
-            colorHex = targetPersonColor,
-            avatar = targetPerson?.avatar,
-            photoUrl = targetPerson?.photoUrl,
-            onClose = { menuTarget = null },
-            onCheckIn = { id ->
-                SpheresStore.quickCheckIn(id)
-                menuTarget = null
-            },
-            onLogInteraction = { id ->
-                menuTarget = null
-                SpheresStore.openSheet(SheetState.Log(id, de.koenidv.spheres.data.LogMode.INTERACTION))
-            },
-            onAddNote = { id ->
-                menuTarget = null
-                SpheresStore.openSheet(SheetState.Log(id, de.koenidv.spheres.data.LogMode.NOTE))
-            },
-            onSnooze = { id, days ->
-                SpheresStore.snooze(id, days)
-                menuTarget = null
-            },
-            onOpen = { id ->
-                menuTarget = null
-                onNavigate("/people/$id")
-            }
-        )
     }
 }

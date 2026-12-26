@@ -275,6 +275,7 @@ fun NavSidebar(
                         SidebarRow(
                             selected = selectedPath == route,
                             onClick = { onSphereClick(route) },
+                            modifier = Modifier.contextMenu(MenuSubject.OfSphere(sphere.id)),
                             height = 40.dp
                         ) { color ->
                             Box(

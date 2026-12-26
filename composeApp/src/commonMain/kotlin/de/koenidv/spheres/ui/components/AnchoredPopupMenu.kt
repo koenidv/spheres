@@ -183,6 +183,7 @@ fun AnchoredPopupMenu(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 44.dp)
+                                        .hoverHighlight()
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,

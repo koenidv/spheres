@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.hoverHighlight
+import de.koenidv.spheres.ui.components.MenuSubject
+import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.withPrice
 import androidx.compose.runtime.LaunchedEffect
 import de.koenidv.spheres.ui.components.ListGap
@@ -636,6 +639,7 @@ fun EventScreen(
                         EventRow(
                             person = person,
                             eventColor = eventColor,
+                            eventId = event.id,
                             onOpen = { onNavigate("/people/${person.id}") }
                         )
                     }
@@ -650,6 +654,7 @@ fun EventScreen(
 private fun EventRow(
     person: Person,
     eventColor: Color,
+    eventId: String,
     onOpen: () -> Unit
 ) {
     var isEditing by remember { mutableStateOf(false) }
@@ -678,6 +683,8 @@ private fun EventRow(
                 Row(
                     modifier = Modifier
                         .weight(1f)
+                        .contextMenu(MenuSubject.OfPerson(person.id, atEvent = eventId))
+                        .hoverHighlight()
                         .clickable(onClick = onOpen),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

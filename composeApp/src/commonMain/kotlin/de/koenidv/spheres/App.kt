@@ -102,11 +102,11 @@ import de.koenidv.spheres.ui.components.LocalRadarFullWidth
 import de.koenidv.spheres.ui.components.LocalRadarTargetWidth
 import de.koenidv.spheres.ui.components.LocalSelectedPersonId
 import de.koenidv.spheres.ui.components.LocalSelectedRoute
-import de.koenidv.spheres.ui.components.LocalOpenPersonMenu
+import de.koenidv.spheres.ui.components.LocalContextMenu
 import de.koenidv.spheres.ui.components.LocalPersonOrder
 import de.koenidv.spheres.ui.components.LocalScreenActive
-import de.koenidv.spheres.ui.components.PersonMenuHost
-import de.koenidv.spheres.ui.components.PersonMenuTarget
+import de.koenidv.spheres.ui.components.ContextMenuHost
+import de.koenidv.spheres.ui.components.ContextMenuState
 import de.koenidv.spheres.ui.components.PersonOrder
 import de.koenidv.spheres.ui.components.PredictiveBackEasing
 import de.koenidv.spheres.ui.theme.Line
@@ -655,11 +655,11 @@ private fun ShellContent(windowClass: WindowClass) {
     }
 
     val personOrder = remember { PersonOrder() }
-    var personMenu by remember { mutableStateOf<PersonMenuTarget?>(null) }
+    val contextMenu = remember { ContextMenuState() }
 
     // Once the first person is in and nothing else is open. At an event there are more names to jot down first.
     val offerReminders by ReminderPrompt.due.collectAsState()
-    val busy = state.sheet != null || personMenu != null || state.toast?.undo != null || currentPath.startsWith("/events/")
+    val busy = state.sheet != null || contextMenu.target != null || state.toast?.undo != null || currentPath.startsWith("/events/")
     LaunchedEffect(offerReminders, busy) {
         if (!offerReminders || busy) return@LaunchedEffect
         delay(1600)
@@ -712,7 +712,7 @@ private fun ShellContent(windowClass: WindowClass) {
         if (e.type != KeyEventType.KeyDown) return@key false
         if (e.key == Key.Escape) {
             return@key when {
-                personMenu != null -> { personMenu = null; true }
+                contextMenu.target != null -> { contextMenu.target = null; true }
                 state.sheet != null -> { SpheresStore.backSheet(); true }
                 !rootFocused -> {
                     focusManager.clearFocus(force = true)
@@ -728,7 +728,7 @@ private fun ShellContent(windowClass: WindowClass) {
                 else -> false
             }
         }
-        if (state.sheet != null || personMenu != null) return@key false
+        if (state.sheet != null || contextMenu.target != null) return@key false
         val cmd = e.isMetaPressed || e.isCtrlPressed
         if (cmd) {
             val shortcut = when (e.key) {
@@ -798,7 +798,7 @@ private fun ShellContent(windowClass: WindowClass) {
             LocalBottomChromeInset provides bottomInset,
             LocalPersonOrder provides personOrder,
             LocalPaneBack provides paneBack,
-            LocalOpenPersonMenu provides { personMenu = it }
+            LocalContextMenu provides contextMenu
         ) {
             val screens: @Composable () -> Unit = {
             if (state.dataReady) {
@@ -1054,11 +1054,7 @@ private fun ShellContent(windowClass: WindowClass) {
             SheetHost(onNavigate = navigate)
             val shortcutHelpOpen by ShortcutHelp.open.collectAsState()
             if (shortcutHelpOpen) ShortcutsDialog(onClose = { ShortcutHelp.open.value = false })
-            PersonMenuHost(
-                target = personMenu,
-                onClose = { personMenu = null },
-                onNavigate = navigate
-            )
+            ContextMenuHost(contextMenu, onNavigate = navigate)
             DatePickerHost()
 
             ToastHost(

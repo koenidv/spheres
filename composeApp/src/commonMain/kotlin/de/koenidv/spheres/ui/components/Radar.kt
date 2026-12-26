@@ -61,17 +61,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -333,6 +328,7 @@ private class BesideAnchor(private val gap: Int) : PopupPositionProvider {
 /** What a mouse resting on someone gets to see. */
 @Composable
 internal fun HoverTooltip(name: String, detail: String) {
+    if (LocalContextMenu.current.target != null) return
     val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
     Popup(popupPositionProvider = remember(gap) { BesideAnchor(gap) }) {
         Column(
@@ -417,7 +413,6 @@ fun RadarBadge(status: DueStatus, bounce: State<Float>, modifier: Modifier = Mod
 fun Radar(
     people: List<RadarPerson>,
     onPersonClick: (String) -> Unit,
-    onPersonLongPress: (id: String, anchorX: Float, anchorY: Float, anchorWidth: Float, anchorHeight: Float, avatarSize: Dp) -> Unit,
     onAddClick: (intervalDays: Int) -> Unit,
     modifier: Modifier = Modifier,
     minHeightDp: Float = 0f,
@@ -426,7 +421,6 @@ fun Radar(
     viewportHeightDp: Float = Float.MAX_VALUE,
     animated: Boolean = true,
 ) {
-    val haptic = LocalHapticFeedback.current
     val selectedId = LocalSelectedPersonId.current
     val density = LocalDensity.current.density
     val scrollBucket by remember(scrollOffsetDp, viewportHeightDp) {
@@ -610,7 +604,6 @@ fun Radar(
                                             }
                                         }
                                     } else {
-                                        val coordsRef = remember(person.id) { arrayOfNulls<LayoutCoordinates>(1) }
                                         val hoverSource = remember(person.id) { MutableInteractionSource() }
                                         val hovered by hoverSource.collectIsHoveredAsState()
 
@@ -618,41 +611,10 @@ fun Radar(
                                             modifier = Modifier
                                                 .offset { cellOffset(si, c) }
                                                 .size(layout.cellW.dp, layout.cellH.dp)
-                                                .onGloballyPositioned { coords ->
-                                                    coordsRef[0] = coords
-                                                }
                                                 .hoverable(hoverSource)
                                                 .pointerHoverIcon(PointerIcon.Hand)
-                                                .onSecondaryClick {
-                                                    val bounds = coordsRef[0]?.boundsInWindow()
-                                                    onPersonLongPress(
-                                                        person.id,
-                                                        bounds?.left ?: 0f,
-                                                        bounds?.top ?: 0f,
-                                                        bounds?.width ?: 0f,
-                                                        bounds?.height ?: 0f,
-                                                        layout.avatar.dp
-                                                    )
-                                                }
-                                                .pointerInput(person.id) {
-                                                    detectTapGestures(
-                                                        onLongPress = {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            val bounds = coordsRef[0]?.boundsInWindow()
-                                                            onPersonLongPress(
-                                                                person.id,
-                                                                bounds?.left ?: 0f,
-                                                                bounds?.top ?: 0f,
-                                                                bounds?.width ?: 0f,
-                                                                bounds?.height ?: 0f,
-                                                                layout.avatar.dp
-                                                            )
-                                                        },
-                                                        onTap = {
-                                                            onPersonClick(person.id)
-                                                        }
-                                                    )
-                                                }
+                                                .contextMenu(MenuSubject.OfPerson(person.id), avatarSize = layout.avatar.dp)
+                                                .pointerInput(person.id) { detectTapGestures { onPersonClick(person.id) } }
                                                 .padding(top = 2.dp),
                                             contentAlignment = Alignment.TopCenter
                                         ) {

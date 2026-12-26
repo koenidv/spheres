@@ -1,5 +1,8 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.hoverHighlight
+import de.koenidv.spheres.ui.components.MenuSubject
+import de.koenidv.spheres.ui.components.contextMenu
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -523,6 +526,8 @@ private fun SelectionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (isOpen) Modifier.background(Color(0xFFEEF3FF)) else Modifier)
+                    .contextMenu(MenuSubject.OfPerson(p.id))
+                    .hoverHighlight()
                     .clickable { onOpen(p.id) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

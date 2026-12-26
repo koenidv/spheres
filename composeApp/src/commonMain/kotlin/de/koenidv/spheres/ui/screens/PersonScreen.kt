@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.MenuSubject
+import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.LocalDetailPaneDepth
 import de.koenidv.spheres.ui.components.ListGap
 import de.koenidv.spheres.ui.components.PixelTextButton
@@ -339,6 +341,7 @@ fun PersonScreen(
                             SpherePill(
                                 label = s.name,
                                 color = parseHexColor(s.color),
+                                modifier = Modifier.contextMenu(MenuSubject.OfSphere(s.id)),
                                 onClick = { onNavigate("/spheres/${s.id}") }
                             )
                         }
@@ -351,7 +354,7 @@ fun PersonScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     for (e in metAtEvents) {
-                        FactLine(icon = IconName.PARTY, text = e.name) { onNavigate("/events/${e.id}") }
+                        FactLine(icon = IconName.PARTY, text = e.name, modifier = Modifier.contextMenu(MenuSubject.OfEvent(e.id))) { onNavigate("/events/${e.id}") }
                     }
                 }
             }
@@ -692,11 +695,11 @@ private fun PlacePill(text: String) {
 
 /** A small thing to know about someone, with an icon in front. */
 @Composable
-private fun FactLine(icon: IconName, text: String, onClick: (() -> Unit)? = null) {
+private fun FactLine(icon: IconName, text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier
+        modifier = modifier
             .widthIn(max = 220.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .then(if (onClick != null) Modifier.hoverHighlight().clickable(onClick = onClick) else Modifier)
             .padding(vertical = 4.dp)
@@ -908,7 +911,10 @@ private fun GiftsCard(person: Person) {
                 CardText("Heard ${firstName(person.name)} wish for something? Keep it here for the next birthday.", color = Ink.copy(alpha = 0.7f))
             }
             for (g in person.gifts) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.contextMenu(MenuSubject.OfGift(person.id, g.id)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     GiftCheck(done = g.done, label = g.text) { done ->
                         SpheresStore.updatePerson(person.id) { p ->
                             p.copy(gifts = p.gifts.map { if (it.id == g.id) it.copy(done = done) else it })
@@ -995,6 +1001,7 @@ private fun DetailsCard(person: Person) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .contextMenu(MenuSubject.OfFact(person.id, f.id))
                         .hoverHighlight()
                         .clickable { SpheresStore.openSheet(SheetState.FactEdit(person.id, f.id)) }
                         .padding(vertical = 6.dp),

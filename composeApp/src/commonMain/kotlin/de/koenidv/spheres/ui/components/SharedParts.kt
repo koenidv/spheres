@@ -235,14 +235,21 @@ fun RowChevron() {
 
 /** Someone in a list, opening their page. */
 @Composable
-fun PersonRow(person: Person, subtitle: String, score: Int?, onClick: () -> Unit, subtitleColor: Color = Muted) {
+fun PersonRow(
+    person: Person,
+    subtitle: String,
+    score: Int?,
+    onClick: () -> Unit,
+    subtitleColor: Color = Muted,
+    menu: MenuSubject = MenuSubject.OfPerson(person.id)
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pixelFill(PxClipShape, CardBg)
             .hoverHighlight()
             .then(if (LocalSelectedPersonId.current == person.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
-            .personContextMenu(person.id)
+            .contextMenu(menu)
             .pixelClickable(PxClipShape, onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -294,7 +301,7 @@ fun MiniTag(label: String, color: Color) {
 @Composable
 fun EventCard(event: SocialEvent, metCount: Int, tags: List<Sphere>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val eventColor = parseHexColor(event.color)
-    PixelPanel(modifier = modifier, color = eventColor, raised = true, onClick = onClick) {
+    PixelPanel(modifier = modifier.contextMenu(MenuSubject.OfEvent(event.id)), color = eventColor, raised = true, onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

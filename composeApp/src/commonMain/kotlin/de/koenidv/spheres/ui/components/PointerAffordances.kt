@@ -25,10 +25,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import de.koenidv.spheres.ui.theme.Ink
-
-val LocalOpenPersonMenu = compositionLocalOf<(PersonMenuTarget) -> Unit> { {} }
 
 class PersonOrder {
     var ids: List<String> = emptyList()
@@ -86,15 +83,6 @@ fun Modifier.onSecondaryClick(onClick: (windowPosition: Offset) -> Unit): Modifi
                 }
             }
         }
-}
-
-@Composable
-fun Modifier.personContextMenu(personId: String): Modifier {
-    val open = LocalOpenPersonMenu.current
-    val size = with(LocalDensity.current) { RADAR_AVATAR_SIZE.toPx() }
-    return onSecondaryClick { p ->
-        open(PersonMenuTarget(personId, p.x - size / 2f, p.y - size / 2f, size, size))
-    }
 }
 
 /**

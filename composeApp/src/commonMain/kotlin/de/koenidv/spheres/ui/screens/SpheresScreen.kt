@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.MenuSubject
+import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.RowChevron
 import de.koenidv.spheres.ui.components.EventCard
 import de.koenidv.spheres.ui.components.ListGap
@@ -231,6 +233,7 @@ fun SpheresScreen(
                         val metCount = people.count { it.eventIds.contains(e.id) }
                         val eventColor = parseHexColor(e.color)
                         PixelPanel(
+                            modifier = Modifier.contextMenu(MenuSubject.OfEvent(e.id)),
                             color = eventColor,
                             onClick = { onNavigate("/events/${e.id}") }
                         ) {
@@ -515,7 +518,7 @@ private fun SphereCard(
 ) {
     val sphereColor = parseHexColor(sphere.color)
     PixelPanel(
-        modifier = Modifier.selectedOutline(selected),
+        modifier = Modifier.selectedOutline(selected).contextMenu(MenuSubject.OfSphere(sphere.id)),
         color = sphereColor,
         raised = true,
         onClick = onClick

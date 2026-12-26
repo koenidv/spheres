@@ -352,6 +352,8 @@ fun MapPin(
                 // Stays where it is while the pin lifts, or its lower edge would slip away from the mouse
                 .hoverable(hoverSource)
                 .then(if (onClick != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                // Tapping a group shows who's in it, and each of them has their own
+                .then(if (onClick != null && single) Modifier.contextMenu(MenuSubject.OfPerson(people[0].id)) else Modifier)
                 .offset(y = -lift)
                 .then(
                     if (onClick != null) Modifier.clickable(
