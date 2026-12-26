@@ -277,7 +277,7 @@ fun SphereScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(
                         text = "Add members",
                         icon = IconName.USERS,

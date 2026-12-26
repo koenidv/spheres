@@ -23,7 +23,6 @@ import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.unit.Dp
@@ -343,7 +342,7 @@ fun SpheresScreen(
                             metCount = metCount,
                             tags = remember(spheres, event.sphereIds) { spheres.filter { it.id in event.sphereIds } },
                             onClick = { onNavigate("/events/${event.id}") },
-                            modifier = Modifier.selectedOutline(LocalSelectedRoute.current == "/events/${event.id}")
+                            selected = LocalSelectedRoute.current == "/events/${event.id}"
                         )
                     }
                 }
@@ -433,9 +432,6 @@ private fun CountPill(count: Int) {
     }
 }
 
-private fun Modifier.selectedOutline(selected: Boolean): Modifier =
-    if (selected) border(2.dp, Ink, PxClipShape) else this
-
 private val PARTY_HAT = listOf(
     "....o....",
     "...ooo...",
@@ -518,7 +514,8 @@ private fun SphereCard(
 ) {
     val sphereColor = parseHexColor(sphere.color)
     PixelPanel(
-        modifier = Modifier.selectedOutline(selected).contextMenu(MenuSubject.OfSphere(sphere.id)),
+        modifier = Modifier.contextMenu(MenuSubject.OfSphere(sphere.id)),
+        selected = selected,
         color = sphereColor,
         raised = true,
         onClick = onClick

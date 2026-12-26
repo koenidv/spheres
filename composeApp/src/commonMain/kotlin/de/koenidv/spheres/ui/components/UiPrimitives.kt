@@ -563,6 +563,8 @@ fun PixelPanel(
     color: Color? = null,
     tone: PanelTone = PanelTone.TINT,
     raised: Boolean = false,
+    /** What it leads to is open next to it. */
+    selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -570,7 +572,7 @@ fun PixelPanel(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
 
-    val edge = color ?: Color(0xFFE6E6E6)
+    val edge = if (selected) Ink else color ?: Color(0xFFE6E6E6)
     val baseFill = if (color == null) {
         if (tone == PanelTone.WHITE) Color.White else Color(0xFFFAFAFA)
     } else {
@@ -621,7 +623,7 @@ fun PixelPanel(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .pixelFill(PanelClipInnerShape, fill)
+                    .pixelFill(if (selected) PanelSelectedShape else PanelClipInnerShape, fill)
             )
             Box(
                 modifier = Modifier

@@ -249,11 +249,9 @@ fun PersonRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pixelFill(PxClipShape, CardBg)
-            .hoverHighlight()
-            .then(if (LocalSelectedPersonId.current == person.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
             .contextMenu(menu)
-            .pixelClickable(PxClipShape, onClick = onClick)
+            .pixelClickable(PxClipShape, CardBg, onClick = onClick)
+            .then(if (LocalSelectedPersonId.current == person.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -302,9 +300,9 @@ fun MiniTag(label: String, color: Color) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EventCard(event: SocialEvent, metCount: Int, tags: List<Sphere>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun EventCard(event: SocialEvent, metCount: Int, tags: List<Sphere>, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
     val eventColor = parseHexColor(event.color)
-    PixelPanel(modifier = modifier.contextMenu(MenuSubject.OfEvent(event.id)), color = eventColor, raised = true, onClick = onClick) {
+    PixelPanel(modifier = modifier.contextMenu(MenuSubject.OfEvent(event.id)), color = eventColor, raised = true, selected = selected, onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

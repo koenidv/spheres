@@ -1219,8 +1219,10 @@ private fun SphereColumn(selected: String, onNavigate: (String) -> Unit) {
         transitionSpec = {
             (fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 24 })
                 .togetherWith(fadeOut(tween(100)))
+                // The column gets narrower once something is picked. Animating that would cover the list.
+                .using(null)
         },
-        modifier = Modifier.fillMaxSize().paneBackPeek(isDetail = false),
+        modifier = Modifier.fillMaxSize().clipToBounds().paneBackPeek(isDetail = false),
         label = "SphereColumn"
     ) { path ->
         Box(modifier = Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopStart) {

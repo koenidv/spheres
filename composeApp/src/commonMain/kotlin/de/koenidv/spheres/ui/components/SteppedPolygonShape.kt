@@ -115,6 +115,7 @@ val PxClipShape = SteppedPolygonShape(steps = 1)
 val PxClipInShape = SteppedPolygonShape(steps = 1, insetDp = 1.dp)
 val PanelClipShape = SteppedPolygonShape(steps = 3)
 val PanelClipInnerShape = SteppedPolygonShape(steps = 3, insetDp = 1.dp)
+val PanelSelectedShape = SteppedPolygonShape(steps = 3, insetDp = 2.dp)
 val SheetClipShape = SteppedPolygonShape(steps = 3, topOnly = true)
 
 /**
