@@ -267,7 +267,7 @@ private fun DrawScope.drawDashedFrame(color: Color, stroke: Float, corner: Float
 
 /** A ring's name, just inside its line. Quiet, the people are what matters. */
 @Composable
-private fun RadarTag(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
+internal fun RadarTag(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
     val tint = remember(color) { mixColors(labelColors(color).fill, Ink, 0.82f) }
     val style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, color = tint)
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -413,6 +413,117 @@ fun RadarBadge(status: DueStatus, bounce: State<Float>, modifier: Modifier = Mod
     }
 }
 
+/** The rings to show with the people in them, most urgent first, and the rhythms nobody has. */
+internal fun radarBands(people: List<RadarPerson>, intervals: List<RadarInterval>): Pair<List<Pair<RadarInterval, List<RadarPerson>>>, List<RadarInterval>> {
+    val map = intervals.associateWith { interval ->
+        people.filter { p ->
+            val days = p.intervalDays
+            if (days == null) interval.days == 0
+            else interval.days > 0 && intervals.filter { it.days > 0 }.minByOrNull { abs(it.days - days) } == interval
+        }.let { list ->
+            if (interval.days == 0) list.sortedBy { it.name }
+            else list.sortedWith(compareByDescending<RadarPerson> { 100 - it.score }.thenBy { it.name })
+        }
+    }
+    val empty = map.values.all { it.isEmpty() }
+    val shownIntervals = intervals.filter { i ->
+        if (empty) i.days > 0 && intervals.filter { it.days > 0 }.indexOf(i) < 3 else (map[i]?.isNotEmpty() == true)
+    }
+    val list = shownIntervals.map { i -> Pair(i, map[i] ?: emptyList()) }
+    val hidden = if (empty) emptyList() else intervals.filter { it.days > 0 && !shownIntervals.contains(it) }
+    return Pair(list, hidden)
+}
+
+/** One bounce for all badges. It only moves their layers, and rests while something covers the radar. */
+@Composable
+internal fun rememberBadgeBounce(bouncing: Boolean): State<Float> {
+    val bounce = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(bouncing) {
+        if (bouncing) {
+            animate(
+                initialValue = 0f,
+                targetValue = -2f,
+                animationSpec = infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse)
+            ) { v, _ -> bounce.floatValue = v }
+        }
+    }
+    return bounce
+}
+
+/** The place in a ring nobody is in yet. */
+@Composable
+internal fun AddPersonCell(color: Color, width: Dp, height: Dp, avatar: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressOffset = if (isPressed) 2.dp else 0.dp
+
+    Box(
+        modifier = modifier
+            .size(width, height)
+            .handCursor().clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(top = 2.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(avatar)
+                    .offset(y = pressOffset)
+                    .background(Color.White.copy(alpha = if (isPressed) 0.8f else 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawDashedFrame(color, 2.dp.toPx())
+                }
+                PixelIcon(name = IconName.PLUS, size = 24.dp, tint = color)
+            }
+            Text(
+                text = "Add",
+                style = TextStyle(
+                    fontFamily = SansFontFamily(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = Ink.copy(alpha = 0.4f)
+                ),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+/** Adds someone to a rhythm that has no ring yet. */
+@Composable
+internal fun AddRhythmChip(interval: RadarInterval, onClick: () -> Unit) {
+    val color = parseHexColor(interval.colorHex)
+    Row(
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .pixelClickable(PxClipShape, tintColor(color, 12)) { onClick() }
+            .drawBehind { drawDashedFrame(color, 2.dp.toPx(), corner = 4.dp.toPx()) }
+            .padding(start = 12.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PixelIcon(name = IconName.PLUS, size = 16.dp, tint = color)
+        Text(
+            text = interval.label,
+            style = TextStyle(
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                color = Ink
+            ),
+            maxLines = 1
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Radar(
@@ -434,41 +545,12 @@ fun Radar(
     val visTopDp = scrollBucket * CELL_H - 240f
     val visBottomDp = scrollBucket * CELL_H + viewportHeightDp + 240f
 
-    val bandsWithPeople = remember(people, intervals) {
-        val map = intervals.associateWith { interval ->
-            people.filter { p ->
-                val days = p.intervalDays
-                if (days == null) interval.days == 0
-                else interval.days > 0 && intervals.filter { it.days > 0 }.minByOrNull { abs(it.days - days) } == interval
-            }.let { list ->
-                if (interval.days == 0) list.sortedBy { it.name }
-                else list.sortedWith(compareByDescending<RadarPerson> { 100 - it.score }.thenBy { it.name })
-            }
-        }
-        val empty = map.values.all { it.isEmpty() }
-        val shownIntervals = intervals.filter { i ->
-            if (empty) i.days > 0 && intervals.filter { it.days > 0 }.indexOf(i) < 3 else (map[i]?.isNotEmpty() == true)
-        }
-        val list = shownIntervals.map { i -> Pair(i, map[i] ?: emptyList()) }
-        val hidden = if (empty) emptyList() else intervals.filter { it.days > 0 && !shownIntervals.contains(it) }
-        Pair(list, hidden)
-    }
+    val bandsWithPeople = remember(people, intervals) { radarBands(people, intervals) }
 
     val shownBands = bandsWithPeople.first
     val hiddenIntervals = bandsWithPeople.second
 
-    // One bounce for all badges. It only moves their layers, and rests while something covers the radar.
-    val bounce = remember { mutableFloatStateOf(0f) }
-    val bouncing = animated && people.any { it.status == DueStatus.OVERDUE }
-    LaunchedEffect(bouncing) {
-        if (bouncing) {
-            animate(
-                initialValue = 0f,
-                targetValue = -2f,
-                animationSpec = infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse)
-            ) { v, _ -> bounce.floatValue = v }
-        }
-    }
+    val bounce = rememberBadgeBounce(animated && people.any { it.status == DueStatus.OVERDUE })
     var addRowDp by remember { mutableFloatStateOf(ADD_ROW) }
 
     val targetWidthDp = LocalRadarTargetWidth.current?.value
@@ -571,48 +653,14 @@ fun Radar(
 
                                 key(person?.id ?: "ghost-${band.days}-${c.index}") {
                                     if (person == null) {
-                                        val interactionSource = remember { MutableInteractionSource() }
-                                        val isPressed by interactionSource.collectIsPressedAsState()
-                                        val pressOffset = if (isPressed) 2.dp else 0.dp
-
-                                        Box(
-                                            modifier = Modifier
-                                                .offset { cellOffset(si, c) }
-                                                .size(layout.cellW.dp, layout.cellH.dp)
-                                                .handCursor().clickable(
-                                                    interactionSource = interactionSource,
-                                                    indication = null,
-                                                    onClick = { onAddClick(band.days) }
-                                                )
-                                                .padding(top = 2.dp),
-                                            contentAlignment = Alignment.TopCenter
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(layout.avatar.dp)
-                                                        .offset(y = pressOffset)
-                                                        .background(Color.White.copy(alpha = if (isPressed) 0.8f else 0.5f)),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                                        drawDashedFrame(color, 2.dp.toPx())
-                                                    }
-                                                    PixelIcon(name = IconName.PLUS, size = 24.dp, tint = color)
-                                                }
-                                                Text(
-                                                    text = "Add",
-                                                    style = TextStyle(
-                                                        fontFamily = SansFontFamily(),
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontSize = 12.sp,
-                                                        lineHeight = 16.sp,
-                                                        color = Ink.copy(alpha = 0.4f)
-                                                    ),
-                                                    modifier = Modifier.padding(top = 4.dp)
-                                                )
-                                            }
-                                        }
+                                        AddPersonCell(
+                                            color = color,
+                                            width = layout.cellW.dp,
+                                            height = layout.cellH.dp,
+                                            avatar = layout.avatar.dp,
+                                            onClick = { onAddClick(band.days) },
+                                            modifier = Modifier.offset { cellOffset(si, c) }
+                                        )
                                     } else {
                                         val hoverSource = remember(person.id) { MutableInteractionSource() }
                                         val hovered by hoverSource.collectIsHoveredAsState()
@@ -656,31 +704,7 @@ fun Radar(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            hiddenIntervals.forEach { interval ->
-                                val color = parseHexColor(interval.colorHex)
-                                Row(
-                                    modifier = Modifier
-                                        .heightIn(min = 40.dp)
-                                        .pixelClickable(PxClipShape, tintColor(color, 12)) { onAddClick(interval.days) }
-                                        .drawBehind { drawDashedFrame(color, 2.dp.toPx(), corner = 4.dp.toPx()) }
-                                        .padding(start = 12.dp, end = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    PixelIcon(name = IconName.PLUS, size = 16.dp, tint = color)
-                                    Text(
-                                        text = interval.label,
-                                        style = TextStyle(
-                                            fontFamily = SansFontFamily(),
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp,
-                                            lineHeight = 18.sp,
-                                            color = Ink
-                                        ),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                            hiddenIntervals.forEach { interval -> AddRhythmChip(interval) { onAddClick(interval.days) } }
                         }
                     }
                 }
@@ -690,7 +714,7 @@ fun Radar(
 
 /** Everything inside a person's cell. Its own function so that scrolling skips the people already on screen. */
 @Composable
-private fun RadarPersonContent(
+internal fun RadarPersonContent(
     person: RadarPerson,
     band: RadarInterval,
     avatarSize: Dp,

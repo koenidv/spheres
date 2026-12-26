@@ -136,6 +136,8 @@ import de.koenidv.spheres.ui.components.windowClassFor
 import de.koenidv.spheres.ui.components.DatePickerHost
 import de.koenidv.spheres.ui.components.BottomNavTab
 import de.koenidv.spheres.ui.components.RadarSkeleton
+import de.koenidv.spheres.ui.components.RingSkeleton
+import de.koenidv.spheres.ui.components.showsRings
 import de.koenidv.spheres.ui.components.SteppedPolygonShape
 import de.koenidv.spheres.ui.components.ToastHost
 import de.koenidv.spheres.ui.components.ToastMessage
@@ -363,13 +365,11 @@ private fun Skeleton(location: String) {
     )
     val barColor = Color(0xFFECECEC).copy(alpha = alpha)
 
-    if (location == "/") {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.White)
-        ) {
-            HeaderSkeleton(barColor)
+    if (location == "/") BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+        val rings = showsRings(maxHeight)
+        if (rings) RingSkeleton()
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(if (rings) Modifier.width(480.dp) else Modifier) { HeaderSkeleton(barColor) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -386,7 +386,7 @@ private fun Skeleton(location: String) {
                     )
                 }
             }
-            Box(
+            if (!rings) Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

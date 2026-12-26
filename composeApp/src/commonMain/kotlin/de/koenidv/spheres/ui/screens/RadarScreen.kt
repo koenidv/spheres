@@ -5,6 +5,15 @@ import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.StatusBarFade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import de.koenidv.spheres.ui.components.LocalRadarTargetWidth
+import de.koenidv.spheres.ui.components.RingArea
+import de.koenidv.spheres.ui.components.RingRadar
+import de.koenidv.spheres.ui.components.showsRings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -125,11 +134,84 @@ fun RadarScreen(
     val density = LocalDensity.current.density
     val scrollState = rememberScrollState()
 
+    val sphereChips: @Composable () -> Unit = {
+        Chip(label = "All", selected = filterSphereId == null, onClick = { filterSphereId = null })
+        for (s in spheres) {
+            Chip(
+                label = s.name,
+                selected = filterSphereId == s.id,
+                dot = parseHexColor(s.color),
+                modifier = Modifier.contextMenu(MenuSubject.OfSphere(s.id)),
+                onClick = { filterSphereId = s.id }
+            )
+        }
+    }
+    val addTo: (Int) -> Unit = { intervalDays ->
+        SpheresStore.openSheet(SheetState.AddPerson(intervalDays = intervalDays.takeIf { it > 0 }, sphereId = filterSphere?.id))
+    }
+    val animated = state.sheet == null && LocalContextMenu.current.target == null
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.White)
     ) {
+        if (showsRings(maxHeight)) {
+            // The title lies on top of the rings. Nobody is placed under it.
+            var titleSize by remember { mutableStateOf<IntSize?>(null) }
+            var chipsSize by remember { mutableStateOf(IntSize.Zero) }
+            var scrollable by remember { mutableStateOf(false) }
+            val fullWidth = LocalRadarTargetWidth.current?.value?.takeIf { it > 0f } ?: maxWidth.value
+            titleSize?.let { title ->
+                val titleBottom = title.height / density
+                val headerBottom = titleBottom + chipsSize.height / density
+                val header = remember(titleBottom, headerBottom, chipsSize, fullWidth) {
+                    listOf(
+                        RingArea(0f, 0f, title.width / density, titleBottom),
+                        RingArea(0f, titleBottom, chipsSize.width / density, headerBottom),
+                        RingArea(fullWidth - 64f, 0f, fullWidth, 64f)
+                    )
+                }
+                RingRadar(
+                    people = radarPeople,
+                    intervals = intervals,
+                    myName = state.user?.name ?: "You",
+                    myAvatar = state.profile.avatar,
+                    header = header,
+                    headerHeight = headerBottom + 8f,
+                    onPersonClick = { id -> onNavigate("/people/$id") },
+                    onAddClick = addTo,
+                    onMeClick = { SpheresStore.openSheet(SheetState.MyFace) },
+                    onScrollable = { scrollable = it },
+                    animated = animated
+                )
+            }
+            val behindHeader by animateColorAsState(if (scrollable) Color.White else Color.White.copy(alpha = 0f))
+            Column(modifier = Modifier.fillMaxWidth().drawBehind { drawRect(behindHeader) }) {
+                ScreenHeader(
+                    title = "My People",
+                    subtitle = subtitle,
+                    onSubtitleClick = if (tracked.isNotEmpty() && facts.size > 1) ({ factIndex++ }) else null,
+                    modifier = Modifier.padding(end = 56.dp).widthIn(max = 480.dp).onSizeChanged { titleSize = it }.statusBarsPadding()
+                )
+                if (spheres.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .onSizeChanged { chipsSize = it }
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) { sphereChips() }
+                }
+            }
+            PixelIconButton(
+                icon = IconName.CLOCK,
+                onClick = { onNavigate("/history") },
+                tint = Ink.copy(alpha = 0.4f),
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
+            )
+            return@BoxWithConstraints
+        }
         val minRadarHeightDp = (maxHeight.value - 160f).coerceAtLeast(360f)
         val viewportHeightDp = maxHeight.value
         Column(
@@ -176,18 +258,7 @@ fun RadarScreen(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Chip(label = "All", selected = filterSphereId == null, onClick = { filterSphereId = null })
-                    for (s in spheres) {
-                        Chip(
-                            label = s.name,
-                            selected = filterSphereId == s.id,
-                            dot = parseHexColor(s.color),
-                            modifier = Modifier.contextMenu(MenuSubject.OfSphere(s.id)),
-                            onClick = { filterSphereId = s.id }
-                        )
-                    }
-                }
+                ) { sphereChips() }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -196,18 +267,11 @@ fun RadarScreen(
                 people = radarPeople,
                 onPersonClick = { id -> onNavigate("/people/$id") },
                 intervals = intervals,
-                onAddClick = { intervalDays ->
-                    SpheresStore.openSheet(
-                        SheetState.AddPerson(
-                            intervalDays = intervalDays.takeIf { it > 0 },
-                            sphereId = filterSphere?.id
-                        )
-                    )
-                },
+                onAddClick = addTo,
                 minHeightDp = minRadarHeightDp,
                 scrollOffsetDp = { scrollState.value / density },
                 viewportHeightDp = viewportHeightDp,
-                animated = state.sheet == null && LocalContextMenu.current.target == null,
+                animated = animated,
                 modifier = Modifier.fillMaxWidth()
             )
         }
