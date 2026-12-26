@@ -163,7 +163,6 @@ expect fun isAppleSignInSupported(): Boolean
 expect suspend fun signInWithAppleNative(): AppleSignInCredential
 
 /** Apple's official logo glyph for the Sign in with Apple button, null where unavailable. */
-expect fun appleLogoBitmap(): ImageBitmap?
 
 /** False where there's no address book to pick from. */
 expect val hasContactPicker: Boolean

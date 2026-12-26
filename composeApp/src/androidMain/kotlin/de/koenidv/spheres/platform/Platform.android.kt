@@ -932,8 +932,6 @@ actual fun isAppleSignInSupported(): Boolean = false
 actual suspend fun signInWithAppleNative(): AppleSignInCredential =
     throw UnsupportedOperationException("Sign in with Apple is not available on Android")
 
-actual fun appleLogoBitmap(): ImageBitmap? = null
-
 actual val hasContactPicker: Boolean = true
 
 @Composable

@@ -107,14 +107,10 @@ import platform.UIKit.UIAlertActionStyleDefault
 import platform.UIKit.UIAlertController
 import platform.UIKit.UIAlertControllerStyleAlert
 import platform.UIKit.UIApplication
-import platform.UIKit.UIColor
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
-import platform.UIKit.UIImagePNGRepresentation
-import platform.UIKit.UIImageRenderingMode
-import platform.UIKit.UIImageSymbolConfiguration
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
 import platform.UIKit.UINotificationFeedbackGenerator
@@ -649,14 +645,6 @@ actual suspend fun signInWithAppleNative(): AppleSignInCredential {
         fullName = fullName,
         authorizationCode = authorizationCode,
     )
-}
-
-actual fun appleLogoBitmap(): ImageBitmap? {
-    val config = UIImageSymbolConfiguration.configurationWithPointSize(64.0)
-    val symbol = UIImage.systemImageNamed("apple.logo", withConfiguration = config) ?: return null
-    val black = symbol.imageWithTintColor(UIColor.blackColor, renderingMode = UIImageRenderingMode.UIImageRenderingModeAlwaysOriginal)
-    val data = UIImagePNGRepresentation(black) ?: return null
-    return decodeImageBitmap(data.toByteArray())
 }
 
 private fun extractPickedContact(contact: CNContact): PickedContact {

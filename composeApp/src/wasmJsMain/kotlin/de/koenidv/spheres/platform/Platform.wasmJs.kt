@@ -91,6 +91,31 @@ private fun jsGoogleSignIn(clientId: String, onToken: (String) -> Unit, onError:
     }"""
 )
 
+/** Apple's own window. The address has to be registered with the Services ID, both as domain and as return URL. */
+private fun jsAppleSignIn(clientId: String, nonceHash: String, onToken: (String, String, String) -> Unit, onError: (String) -> Unit): Unit = js(
+    """{
+        if (!window.AppleID) {
+            onError('Apple sign-in is not available. Check your internet or ad blocker.');
+            return;
+        }
+        AppleID.auth.init({ clientId: clientId, scope: 'name email', redirectURI: location.origin, nonce: nonceHash, usePopup: true });
+        AppleID.auth.signIn().then(function(r) {
+            var n = (r.user && r.user.name) || {};
+            onToken(r.authorization.id_token, r.authorization.code || '', [n.firstName, n.lastName].filter(Boolean).join(' '));
+        }).catch(function(e) {
+            var c = String((e && (e.error || e.message)) || 'failed');
+            onError(c === 'popup_closed_by_user' || c === 'user_cancelled_authorize' ? 'cancelled'
+                : c === 'popup_blocked_by_browser' ? 'The Apple window is not available. Allow pop-ups for this page and try again.' : c);
+        });
+    }"""
+)
+
+private fun jsHostname(): String = js("location.hostname")
+
+/** Services ID in the Apple developer portal, and the one address registered with it. */
+private const val APPLE_WEB_CLIENT_ID = "dev.koeni.spheres.web"
+private const val APPLE_WEB_HOST = "spheres.koeni.dev"
+
 // ---- Core ----
 
 actual val isWebPlatform: Boolean = true
@@ -276,12 +301,23 @@ actual suspend fun signInWithGoogleNative(serverClientId: String): String? =
         )
     }
 
-actual fun isAppleSignInSupported(): Boolean = false
+actual fun isAppleSignInSupported(): Boolean = jsHostname() == APPLE_WEB_HOST
 
-actual suspend fun signInWithAppleNative(): AppleSignInCredential =
-    throw UnsupportedOperationException("Sign in with Apple is not available on web yet")
-
-actual fun appleLogoBitmap(): ImageBitmap? = null
+actual suspend fun signInWithAppleNative(): AppleSignInCredential {
+    val rawNonce = randomUuid()
+    return suspendCancellableCoroutine { cont ->
+        jsAppleSignIn(
+            clientId = APPLE_WEB_CLIENT_ID,
+            nonceHash = sha256Hex(rawNonce),
+            onToken = { idToken, code, name ->
+                if (cont.isActive) {
+                    cont.resume(AppleSignInCredential(idToken, rawNonce, name.ifBlank { null }, code.ifBlank { null }))
+                }
+            },
+            onError = { if (cont.isActive) cont.resumeWithException(Exception(it)) },
+        )
+    }
+}
 
 // ---- Composables ----
 

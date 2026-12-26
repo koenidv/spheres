@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.INTERVALS
-import de.koenidv.spheres.platform.appleLogoBitmap
 import de.koenidv.spheres.platform.isAppleSignInSupported
 import de.koenidv.spheres.ui.components.ButtonSize
 import de.koenidv.spheres.ui.components.ButtonVariant
@@ -120,6 +119,17 @@ private fun buildArcPaths(wDp: Float, arcTopDp: Float, hDp: Float, density: Floa
 }
 
 // Google's official "G" mark (48x48 viewport), as required by Google's sign-in branding guidelines
+private val AppleLogo: ImageVector = ImageVector.Builder(
+    name = "AppleLogo",
+    defaultWidth = 18.dp,
+    defaultHeight = 18.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f
+).addPath(
+    pathData = addPathNodes("M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701z"),
+    fill = SolidColor(Color.Black)
+).build()
+
 private val GoogleLogo: ImageVector = ImageVector.Builder(
     name = "GoogleLogo",
     defaultWidth = 18.dp,
@@ -192,7 +202,6 @@ fun SignInScreen(modifier: Modifier = Modifier) {
     }
 
     val actions: @Composable () -> Unit = {
-                val appleLogo = remember { if (isAppleSignInSupported()) appleLogoBitmap() else null }
                 if (isAppleSignInSupported()) {
                     SignInProviderButton(
                         label = "Sign in with Apple",
@@ -200,9 +209,7 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                         loading = busyProvider == SignInProvider.APPLE,
                         onClick = { runSignIn(SignInProvider.APPLE) { SpheresStore.signInWithApple() } }
                     ) {
-                        if (appleLogo != null) {
-                            Image(bitmap = appleLogo, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
+                        Image(imageVector = AppleLogo, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                 }
@@ -380,7 +387,7 @@ private fun SignInProviderButton(
             ) {
                 SignInLoadingDots()
                 Text(
-                    text = if (isWebPlatform) "Continue with Google…" else "Signing in…",
+                    text = if (isWebPlatform) label.replace("Sign in", "Continue") + "…" else "Signing in…",
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontWeight = FontWeight.Medium,
