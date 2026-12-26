@@ -172,7 +172,7 @@ private val PEEKS = listOf(
     PeekItem("Noah", 2, 0.76f, 0.75f)
 )
 
-private enum class SignInProvider { APPLE, GOOGLE }
+private enum class SignInProvider { GOOGLE, APPLE }
 
 @Composable
 fun SignInScreen(modifier: Modifier = Modifier) {
@@ -202,7 +202,16 @@ fun SignInScreen(modifier: Modifier = Modifier) {
     }
 
     val actions: @Composable () -> Unit = {
+                SignInProviderButton(
+                    label = "Sign in with Google",
+                    enabled = !busy,
+                    loading = busyProvider == SignInProvider.GOOGLE,
+                    onClick = { runSignIn(SignInProvider.GOOGLE) { SpheresStore.signIn() } }
+                ) {
+                    Image(imageVector = GoogleLogo, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
                 if (isAppleSignInSupported()) {
+                    Spacer(modifier = Modifier.height(12.dp))
                     SignInProviderButton(
                         label = "Sign in with Apple",
                         enabled = !busy,
@@ -211,15 +220,6 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                     ) {
                         Image(imageVector = AppleLogo, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-                SignInProviderButton(
-                    label = "Sign in with Google",
-                    enabled = !busy,
-                    loading = busyProvider == SignInProvider.GOOGLE,
-                    onClick = { runSignIn(SignInProvider.GOOGLE) { SpheresStore.signIn() } }
-                ) {
-                    Image(imageVector = GoogleLogo, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
 
                 if (error != null) {
