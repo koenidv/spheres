@@ -97,8 +97,12 @@ private const val WIDE_FROM = 500f
 private const val WIDE_AVATAR = 60f
 private const val WIDE_CELL_H = 104f
 private const val WIDE_PER_ROW = 7
-private const val VERY_WIDE_FROM = 1300f
-private const val VERY_WIDE_PER_ROW = 9
+
+// On a desktop the circle stays as round as on a phone and there's just more of it to see. The faces are as big
+// as they fit on one screen.
+private const val DESKTOP_FROM = 860f
+private const val DESKTOP_RADIUS = 1200f
+private val DESKTOP_AVATARS = listOf(84f, 72f, 60f)
 
 /** How far a ring may drop towards the sides. Beyond that it looks like a hill. */
 private const val MAX_DROP = 100f
@@ -138,18 +142,24 @@ data class RadarLayout(
  * [textScale] is the system text size, names and labels need more room with a larger one.
  * [curveWidth] is the width the rings are curved for, if this is only a part of it.
  */
-fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f, curveWidth: Float = width): RadarLayout {
+fun layoutRadar(
+    width: Float,
+    counts: List<Int>,
+    textScale: Float = 1f,
+    curveWidth: Float = width,
+    fitHeight: Float = 0f
+): RadarLayout {
+    if (width >= DESKTOP_FROM) return layoutDesktopRadar(width, counts, textScale, curveWidth, fitHeight)
     val extra = LABEL_LINE * (textScale - 1f).coerceAtLeast(0f)
     val wide = width >= WIDE_FROM
     val cellH = (if (wide) WIDE_CELL_H else CELL_H) + extra
     val rowOffset = ROW_OFFSET + extra
     val cx = floor(width / 2f)
     val radius = max(1.7f * curveWidth, (curveWidth * curveWidth / 4f + MAX_DROP * MAX_DROP) / (2f * MAX_DROP))
-    val widePerRow = if (width >= VERY_WIDE_FROM) VERY_WIDE_PER_ROW else WIDE_PER_ROW
-    val cellW = if (wide) floor((width - GUTTER * 2f) / widePerRow).coerceIn(84f, 112f)
+    val cellW = if (wide) floor((width - GUTTER * 2f) / WIDE_PER_ROW).coerceIn(84f, 112f)
     else min(84f, max(64f, floor((width - GUTTER * 2f) / 5f)))
     val kMax = max(0, floor((width / 2f - GUTTER - cellW / 2f) / cellW).toInt())
-        .let { if (wide) min(it, widePerRow / 2) else it }
+        .let { if (wide) min(it, WIDE_PER_ROW / 2) else it }
     val order = mutableListOf(0)
     for (k in 1..kMax) {
         order.add(k)
@@ -199,6 +209,64 @@ fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f, curveWid
         avatar = if (wide) WIDE_AVATAR else RADAR_AVATAR_SIZE.value,
         bands = out
     )
+}
+
+private fun layoutDesktopRadar(
+    width: Float,
+    counts: List<Int>,
+    textScale: Float,
+    curveWidth: Float,
+    fitHeight: Float
+): RadarLayout {
+    val extra = LABEL_LINE * (textScale - 1f).coerceAtLeast(0f)
+    val rowOffset = ROW_OFFSET + extra
+    val cx = floor(width / 2f)
+    val radius = max(DESKTOP_RADIUS, curveWidth * 0.72f)
+
+    fun build(avatar: Float, air: Float): RadarLayout {
+        val cellW = avatar + 44f
+        val cellH = avatar + 44f + extra
+        val perRow = max(1, floor((width - 2 * GUTTER) / (cellW * 1.12f)).toInt())
+        val bands = mutableListOf<BandLayout>()
+        var arcTop = TOP_PAD
+        var lowest = TOP_PAD
+        for (i in counts.indices) {
+            val total = max(counts[i], 1)
+            val rows = ceil(total.toFloat() / perRow).toInt()
+            val cells = mutableListOf<RadarCell>()
+            for (row in 0 until rows) {
+                // Every row about as long as the others, so nobody is left over
+                val inRow = total / rows + if (row < total % rows) 1 else 0
+                val gap = min(cellW * 1.4f, (width - 2 * GUTTER) / inRow)
+                // From the middle outwards, whoever comes first is in the middle
+                val places = (0 until inRow).map { (it - (inRow - 1) / 2f) * gap }.sortedBy { abs(it + 0.1f) }
+                for (dx in places) {
+                    cells.add(
+                        RadarCell(
+                            x = cx + dx,
+                            y = arcTop + rowOffset + air / 2f + row * cellH + arcOffset(radius, cx, cx + dx),
+                            index = cells.size,
+                            ghost = counts[i] == 0
+                        )
+                    )
+                }
+            }
+            val bottom = arcTop + rowOffset + rows * cellH + air
+            lowest = max(lowest, cells.maxOf { it.y + cellH })
+            bands.add(BandLayout(id = i.toString(), arcTop = arcTop, bottom = bottom, cells = cells))
+            arcTop = snap(bottom + SPHERE_GAP)
+        }
+        return RadarLayout(
+            width = width, height = lowest + BOTTOM_PAD, cx = cx, radius = radius,
+            cellW = cellW, cellH = cellH, avatar = avatar, bands = bands
+        )
+    }
+
+    // The bottom padding is mostly for the bar on phones
+    fun left(layout: RadarLayout) = fitHeight - (layout.height - BOTTOM_PAD) - ADD_ROW - 28f
+    val avatar = DESKTOP_AVATARS.firstOrNull { left(build(it, 0f)) >= 0f } ?: DESKTOP_AVATARS.last()
+    val spare = left(build(avatar, 0f)).coerceAtLeast(0f)
+    return build(avatar, if (counts.isEmpty()) 0f else (spare / counts.size).coerceAtMost(72f))
 }
 
 private class RadarMorph {
@@ -482,8 +550,8 @@ fun Radar(
         val layoutWidthDp = targetWidthDp?.takeIf { it > 0f } ?: widthDp
         val textScale = LocalDensity.current.fontScale
         val curveWidthDp = max(layoutWidthDp, LocalRadarFullWidth.current?.value ?: 0f)
-        val layout = remember(layoutWidthDp, curveWidthDp, shownBands, textScale) {
-            if (layoutWidthDp > 0f) layoutRadar(layoutWidthDp, shownBands.map { it.second.size }, textScale, curveWidthDp) else null
+        val layout = remember(layoutWidthDp, curveWidthDp, shownBands, textScale, minHeightDp) {
+            if (layoutWidthDp > 0f) layoutRadar(layoutWidthDp, shownBands.map { it.second.size }, textScale, curveWidthDp, minHeightDp) else null
         }
 
         if (layout != null && targetWidthDp != null) {
