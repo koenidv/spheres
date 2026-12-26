@@ -1,0 +1,5 @@
+• Personen an einer Stelle bearbeiten, Notizen und Geburtstagsideen direkt ändern
+• Interaktionen antippen, um sie zu ändern oder zu löschen, und alle in einer Übersicht sehen
+• Sieh, welche Interaktionen automatisch hinzugefügt wurden
+• Fotos zuschneiden funktioniert wieder richtig
+• Bessere Unterstützung für große Schrift

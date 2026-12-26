@@ -1,0 +1,5 @@
+• One clear place to edit a person, plus quick editing for notes and birthday ideas
+• Tap any interaction to change or delete it, and see all of them in one overview
+• See which interactions were added automatically
+• Cropping photos works properly again
+• Better support for large text
