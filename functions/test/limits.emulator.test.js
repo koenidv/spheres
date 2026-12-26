@@ -16,6 +16,7 @@ const encode = (v) => {
   if (Array.isArray(v)) return { arrayValue: { values: v.map(encode) } };
   if (typeof v === "boolean") return { booleanValue: v };
   if (typeof v === "number") return { integerValue: String(v) };
+  if (typeof v === "object") return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, encode(x)])) } };
   return { stringValue: v };
 };
 const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -150,4 +151,79 @@ test("nothing is left behind once an account is empty", async () => {
   await remove(uid, "people/p0");
   await written(uid, "p0", false);
   assert.equal(await usage(uid), undefined);
+});
+
+const item = (extra = {}) => ({ personId: "p0", listId: "promises", text: "Send the photos", done: false, dueAt: null, createdAt: 1, ...extra });
+const importantDate = (extra = {}) => ({ personId: "p0", label: "Anniversary", month: 6, day: 1, year: null, createdAt: 1, ...extra });
+const customize = { lists: [{ id: "promises", name: "Promises", icon: "heart", color: "#9d7ce7" }], showUntracked: true };
+
+test("free accounts can't add items, dates or customize, but can still tick, edit and delete", async () => {
+  const uid = await account({ people: 2 });
+  assert.equal(await save(uid, "items/new", item()), 403);
+  assert.equal(await save(uid, "dates/new", importantDate()), 403);
+  assert.equal(await save(uid, "settings/customize", customize), 403);
+
+  // What they had before a refund
+  await db.doc(`users/${uid}/items/old`).set(item());
+  await db.doc(`users/${uid}/dates/old`).set(importantDate());
+  await db.doc(`users/${uid}/settings/customize`).set(customize);
+  assert.equal(await save(uid, "items/old", item({ done: true })), 200);
+  assert.equal(await save(uid, "items/old", item({ text: "Edited", dueAt: 5 })), 200);
+  assert.equal(await save(uid, "dates/old", importantDate({ label: "Edited" })), 200);
+  // Moving them would be a way around the limit
+  assert.equal(await save(uid, "items/old", item({ personId: "p1" })), 403);
+  assert.equal(await save(uid, "items/old", item({ listId: "other" })), 403);
+  assert.equal(await save(uid, "dates/old", importantDate({ personId: "p1" })), 403);
+  assert.equal(await save(uid, "settings/customize", { ...customize, showUntracked: false }), 403);
+  assert.equal(await remove(uid, "items/old"), 200);
+  assert.equal(await remove(uid, "dates/old"), 200);
+  assert.equal(await remove(uid, "settings/customize"), 200);
+});
+
+test("Unlimited accounts can add and change items, dates and customize", async () => {
+  const uid = await account({ people: 2 });
+  await db.doc(`users/${uid}/billing/unlimited`).set({ unlocked: true });
+  assert.equal(await save(uid, "items/new", item()), 200);
+  assert.equal(await save(uid, "items/new", item({ personId: "p1", listId: "lent" })), 200);
+  assert.equal(await save(uid, "dates/new", importantDate()), 200);
+  assert.equal(await save(uid, "dates/new", importantDate({ personId: "p1" })), 200);
+  assert.equal(await save(uid, "settings/customize", customize), 200);
+  assert.equal(await save(uid, "settings/customize", { ...customize, showUntracked: false }), 200);
+});
+
+test("other settings documents are free", async () => {
+  const uid = await account({ people: 1 });
+  assert.equal(await save(uid, "settings/play", { enabled: true }), 200);
+  assert.equal(await save(uid, "settings/play", { enabled: false }), 200);
+  assert.equal(await remove(uid, "settings/play"), 200);
+});
+
+test("nobody else can read or write items, dates and settings", async () => {
+  const uid = await account({ people: 1 });
+  await db.doc(`users/${uid}/billing/unlimited`).set({ unlocked: true });
+  await db.doc(`users/${uid}/items/mine`).set(item());
+  await db.doc(`users/${uid}/dates/mine`).set(importantDate());
+  await db.doc(`users/${uid}/settings/customize`).set(customize);
+  const read = async (path, as) =>
+    (await fetch(`${base}/users/${uid}/${path}`, { headers: { Authorization: bearer(as) } })).status;
+  for (const path of ["items/mine", "dates/mine", "settings/customize"]) {
+    assert.equal(await read(path, uid), 200, path);
+    assert.equal(await read(path, "someone-else"), 403, path);
+    assert.equal(await remove(uid, path), 200);
+    await db.doc(`users/${uid}/${path}`).set(path.startsWith("items") ? item() : path.startsWith("dates") ? importantDate() : customize);
+  }
+  assert.equal(await save(uid, "items/mine", item({ done: true }), "someone-else"), 403);
+  assert.equal(await save(uid, "items/theirs", item(), "someone-else"), 403);
+  assert.equal(await save(uid, "dates/theirs", importantDate(), "someone-else"), 403);
+  assert.equal(await save(uid, "settings/customize", customize, "someone-else"), 403);
+  assert.equal(await save(uid, "settings/play", { enabled: true }, "someone-else"), 403);
+});
+
+test("saving a person the old way leaves their items and dates alone", async () => {
+  const uid = await account({ people: 2 });
+  await db.doc(`users/${uid}/items/keep`).set(item());
+  await db.doc(`users/${uid}/dates/keep`).set(importantDate());
+  assert.equal(await save(uid, "people/p0", person({ name: "Full save", gifts: [], facts: [] })), 200);
+  assert.equal((await db.doc(`users/${uid}/items/keep`).get()).exists, true);
+  assert.equal((await db.doc(`users/${uid}/dates/keep`).get()).exists, true);
 });

@@ -201,3 +201,119 @@ test("replacing or revoking a token ends the old one's access", async () => {
   await assert.rejects(connect(second));
   assert.equal((await tokenRequest("carol", "GET")).connected, false);
 });
+
+test("lists, list items, important dates and interaction types", async () => {
+  const { id: personId } = await call(alice, "add_person", { name: "Lena", birthday: { month: 5, day: 5 } });
+  const { id: otherId } = await call(alice, "add_person", { name: "Max" });
+
+  // Without Customize there are no lists, and the person has nothing extra
+  const empty = await call(alice, "list_spheres_and_events");
+  assert.deepEqual([empty.lists, empty.interaction_types], [[], []]);
+  const before = await call(alice, "get_person", { person_id: personId });
+  assert.deepEqual([before.list_items, before.important_dates], [[], []]);
+  const noList = await call(alice, "update_person", { person_id: personId, add_list_items: [{ list_id: "promises", text: "x" }] });
+  assert.match(noList.error, /no lists yet/);
+
+  await db.doc("users/alice/settings/customize").set({
+    lists: [
+      { id: "promises", name: "Promises", icon: "heart", color: "#9d7ce7" },
+      { id: "lent", name: "Lent out", icon: "box", color: "#9d7ce7" },
+    ],
+    interactionTypes: [{ id: "coffee", label: "Coffee", icon: "cup", color: "#9d7ce7" }],
+  });
+  const overview = await call(alice, "list_spheres_and_events");
+  assert.deepEqual(overview.lists, [{ id: "promises", name: "Promises" }, { id: "lent", name: "Lent out" }]);
+  assert.deepEqual(overview.interaction_types, [{ id: "coffee", label: "Coffee" }]);
+
+  // Unknown ids name the available ones and change nothing
+  const bad = await call(alice, "update_person", {
+    person_id: personId,
+    city: "Nowhere",
+    add_list_items: [{ list_id: "promises", text: "ok" }, { list_id: "nope", text: "bad" }],
+  });
+  assert.match(bad.error, /No list with id "nope"\. Available lists: promises \(Promises\), lent \(Lent out\)/);
+  assert.equal((await call(alice, "get_person", { person_id: personId })).city, null);
+  assert.equal((await call(alice, "get_person", { person_id: personId })).list_items.length, 0);
+
+  const added = await call(alice, "update_person", {
+    person_id: personId,
+    add_list_items: [
+      { list_id: "promises", text: "Send the photos", due_on: "2999-03-04" },
+      { list_id: "lent", text: "Climbing rope" },
+    ],
+    add_important_dates: [{ label: "Anniversary", month: 6, day: 1, year: 2015 }],
+  });
+  const byText = (items) => [...items].sort((a, b) => a.text.localeCompare(b.text));
+  added.list_items = byText(added.list_items);
+  assert.deepEqual(added.list_items.map((i) => [i.list, i.text, i.done, i.due_on]), [
+    ["Lent out", "Climbing rope", false, null],
+    ["Promises", "Send the photos", false, "2999-03-04"],
+  ]);
+  assert.deepEqual(added.important_dates.map(({ id, ...d }) => d), [{ label: "Anniversary", month: 6, day: 1, year: 2015 }]);
+  // Stored the way the app reads them
+  const stored = (await db.doc(`users/alice/items/${added.list_items[0].id}`).get()).data();
+  assert.deepEqual([stored.personId, stored.listId, stored.done, typeof stored.dueAt, typeof stored.createdAt], [personId, "lent", false, "object", "number"]);
+
+  const [rope, photos] = added.list_items;
+  const edited = await call(alice, "update_person", {
+    person_id: personId,
+    update_list_items: [{ item_id: photos.id, done: true }, { item_id: rope.id, text: "Rope and harness", due_on: "2999-01-01" }],
+  });
+  assert.deepEqual(byText(edited.list_items).map((i) => [i.text, i.done, i.due_on]), [
+    ["Rope and harness", false, "2999-01-01"],
+    ["Send the photos", true, "2999-03-04"],
+  ]);
+  const cleared = await call(alice, "update_person", { person_id: personId, update_list_items: [{ item_id: photos.id, done: false, due_on: null }] });
+  const cleared1 = cleared.list_items.find((i) => i.id === photos.id);
+  assert.deepEqual([cleared1.done, cleared1.due_on], [false, null]);
+
+  // Items of somebody else can't be reached through this person
+  const foreign = await call(alice, "update_person", { person_id: otherId, update_list_items: [{ item_id: photos.id, done: true }] });
+  assert.match(foreign.error, /No list item of this person/);
+  assert.match((await call(alice, "update_person", { person_id: personId, delete_list_items: ["nope"] })).error, /No list item/);
+  assert.match((await call(alice, "update_person", { person_id: personId, delete_important_dates: ["nope"] })).error, /No important date/);
+  assert.ok((await call(alice, "update_person", { person_id: personId, add_important_dates: [{ label: "x", month: 2, day: 30 }] })).error);
+
+  // Due soon
+  const upcoming = await call(alice, "get_upcoming", { days: 366 });
+  assert.ok(upcoming.important_dates.some((d) => d.person_id === personId && d.label === "Anniversary" && d.date.endsWith("-06-01")));
+  assert.equal(upcoming.list_items_due.length, 0, "due in 2999");
+  await db.doc(`users/alice/items/${rope.id}`).update({ dueAt: Date.now() - 2 * DAY });
+  const due = (await call(alice, "get_upcoming", { days: 7 })).list_items_due;
+  assert.deepEqual(due.map((i) => [i.text, i.name, i.list]), [["Rope and harness", "Lena", "Lent out"]]);
+  await db.doc(`users/alice/items/${rope.id}`).update({ done: true });
+  assert.equal((await call(alice, "get_upcoming", { days: 7 })).list_items_due.length, 0);
+
+  const removed = await call(alice, "update_person", {
+    person_id: personId,
+    delete_list_items: [photos.id, rope.id],
+    delete_important_dates: [added.important_dates[0].id],
+  });
+  assert.deepEqual([removed.list_items, removed.important_dates], [[], []]);
+
+  // Interaction types
+  const { logged } = await call(alice, "log_entry", { person_ids: [personId], kind: "other", type_id: "coffee", text: "Flat white" });
+  const entry = (await call(alice, "get_person", { person_id: personId })).entries[0];
+  assert.deepEqual([entry.kind, entry.type_id, entry.type_label], ["other", "coffee", "Coffee"]);
+  assert.equal((await db.doc(`users/alice/entries/${logged[0].entry_id}`).get()).data().typeId, "coffee");
+  assert.match((await call(alice, "log_entry", { person_ids: [personId], kind: "other", type_id: "tea" })).error, /No interaction type with id "tea"\. Available types: coffee \(Coffee\)/);
+  assert.match((await call(alice, "log_entry", { person_ids: [personId], kind: "call", type_id: "coffee" })).error, /kind "other"/);
+  assert.match((await call(alice, "update_entry", { entry_id: logged[0].entry_id, type_id: "tea" })).error, /No interaction type/);
+  assert.match((await call(alice, "update_entry", { entry_id: logged[0].entry_id, kind: "call", type_id: "coffee" })).error, /kind "other"/);
+
+  const renamed = await call(alice, "update_entry", { entry_id: logged[0].entry_id, text: "Two flat whites" });
+  assert.equal(renamed.type_label, "Coffee");
+  const asCall = await call(alice, "update_entry", { entry_id: logged[0].entry_id, kind: "call" });
+  assert.deepEqual([asCall.kind, asCall.type_id, asCall.type_label], ["call", null, null]);
+  assert.equal((await db.doc(`users/alice/entries/${logged[0].entry_id}`).get()).data().typeId, null);
+  const typed = await call(alice, "update_entry", { entry_id: logged[0].entry_id, kind: "other", type_id: "coffee" });
+  assert.equal(typed.type_id, "coffee");
+  assert.equal((await call(alice, "update_entry", { entry_id: logged[0].entry_id, type_id: null })).type_id, null);
+});
+
+test("list items of one account are invisible to another", async () => {
+  const { id } = await call(alice, "add_person", { name: "Shared name" });
+  await db.doc("users/alice/items/secret").set({ personId: id, listId: "x", text: "secret", done: false, dueAt: null, createdAt: 1 });
+  assert.ok(!JSON.stringify(await call(bob, "get_upcoming", { days: 366 })).includes("secret"));
+  assert.match((await call(bob, "update_person", { person_id: id, delete_list_items: ["secret"] })).error, /No person/);
+});

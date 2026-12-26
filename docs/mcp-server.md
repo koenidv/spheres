@@ -37,11 +37,14 @@ answers 403 without it, and `mcpAccessToken` won't create a token. Turning acces
 | Tool | Purpose |
 | --- | --- |
 | `search_people`, `get_person` | Look people up |
-| `get_upcoming` | Due check-ins, follow-ups and birthdays |
-| `list_spheres_and_events` | Groups and events |
-| `log_entry`, `update_entry`, `delete_entry` | Log interactions and notes, change or remove one |
-| `add_person`, `update_person` | Profiles, membership, facts, gift ideas, reminders |
+| `get_upcoming` | Due check-ins, follow-ups, birthdays, important dates and list items with a due day |
+| `list_spheres_and_events` | Groups and events, plus the user's own lists and interaction types with their ids |
+| `log_entry`, `update_entry`, `delete_entry` | Log interactions and notes, change or remove one. `type_id` sets an own interaction type (kind `other`) |
+| `add_person`, `update_person` | Profiles, membership, facts, gift ideas, reminders, list items (`add_list_items`, `update_list_items`, `delete_list_items`) and important dates (`add_important_dates`, `delete_important_dates`) |
 | `save_sphere`, `save_event` | Create or change groups and events |
+
+`get_person` shows `list_items` and `important_dates`. Lists and interaction types come from Customize in the app and can't be
+created here; an unknown id gets an error that names the available ones. Changing an entry's kind away from `other` clears its type.
 
 People, spheres and events can't be deleted over MCP. For read-only access, limit the tools in OpenClaw:
 
