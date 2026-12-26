@@ -11,7 +11,7 @@ android {
         applicationId = "dev.koeni.spheres"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1011
+        versionCode = 1012
         versionName = "1.4"
     }
     packaging {
