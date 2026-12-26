@@ -83,6 +83,7 @@ test("tools are listed", async () => {
     "save_event",
     "save_sphere",
     "search_people",
+    "update_entry",
     "update_person",
   ]);
 });
@@ -142,8 +143,16 @@ test("people can be added, found, updated and checked in with", async () => {
   const after = await call(alice, "get_person", { person_id: added.id });
   assert.equal(after.due_status, "ok");
   assert.equal(after.entries[0].text, "Long chat");
+  assert.equal(after.entries[0].source, "assistant");
   assert.equal(after.follow_up_on, null);
   assert.equal(after.snoozed_until, null);
+
+  const edited = await call(alice, "update_entry", { entry_id: logged[0].entry_id, kind: "meet", quality: null });
+  assert.equal(edited.kind, "meet");
+  assert.equal(edited.quality, null);
+  assert.equal(edited.text, "Long chat");
+  assert.equal(edited.source, "assistant");
+  assert.match((await call(alice, "update_entry", { entry_id: logged[0].entry_id, date: "2999-01-01" })).error, /future/);
 
   await call(alice, "delete_entry", { entry_id: logged[0].entry_id });
   assert.equal((await call(alice, "get_person", { person_id: added.id })).entry_count, 0);

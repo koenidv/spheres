@@ -39,7 +39,7 @@ answers 403 without it, and `mcpAccessToken` won't create a token. Turning acces
 | `search_people`, `get_person` | Look people up |
 | `get_upcoming` | Due check-ins, follow-ups and birthdays |
 | `list_spheres_and_events` | Groups and events |
-| `log_entry`, `delete_entry` | Log interactions and notes, undo one |
+| `log_entry`, `update_entry`, `delete_entry` | Log interactions and notes, change or remove one |
 | `add_person`, `update_person` | Profiles, membership, facts, gift ideas, reminders |
 | `save_sphere`, `save_event` | Create or change groups and events |
 

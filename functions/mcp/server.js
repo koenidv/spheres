@@ -98,6 +98,8 @@ function createSpheresServer({ db, uid, timeZone, now = Date.now }) {
     date: day(e.at),
     quality: e.quality ?? null,
     text: e.text ?? "",
+    // "assistant", "call_detection", "user" if they edited it, or null if they logged it or it's from before this was saved
+    source: e.source ?? null,
   });
 
   function personView(p, entries, events) {
@@ -309,6 +311,8 @@ function createSpheresServer({ db, uid, timeZone, now = Date.now }) {
             quality: kind === "note" ? null : quality ?? null,
             at,
             createdAt: t,
+            // The app marks these in the timeline, see EntryOrigin in Models.kt
+            source: "assistant",
           });
           const p = snap.data();
           const cleared = {};
@@ -322,6 +326,45 @@ function createSpheresServer({ db, uid, timeZone, now = Date.now }) {
         });
       });
       return { date: day(at), kind, logged };
+    }
+  );
+
+  tool(
+    "update_entry",
+    {
+      title: "Update entry",
+      description: "Change one interaction or note. Omitted fields stay as they are.",
+      inputSchema: {
+        entry_id: id,
+        kind: z.enum(["checkin", "meet", "call", "message", "other", "note"]).optional(),
+        text: text.optional(),
+        date: date.optional().describe("When it happened, not in the future"),
+        quality: z.enum(["bad", "regular", "good", "amazing"]).nullable().optional().describe("null clears it"),
+      },
+      annotations: OVERWRITE,
+    },
+    async ({ entry_id, kind, text: entryText, date: when, quality }) => {
+      const entry = await requireDoc("entries", entry_id, "entry");
+      const t = now();
+      const next = { ...entry, kind: kind ?? entry.kind, text: entryText ?? entry.text ?? "" };
+      if (next.kind === "note" && !next.text) throw new ToolError("A note needs text.");
+      if (when) {
+        const at = parseDate(when, timeZone);
+        if (dayDiff(at, t, timeZone) > 0) throw new ToolError("The date is in the future.");
+        // The same day keeps its time
+        if (dayDiff(at, entry.at, timeZone) !== 0) next.at = Math.min(at, t);
+      }
+      next.quality = next.kind === "note" ? null : quality === undefined ? entry.quality ?? null : quality;
+      const changes = {
+        kind: next.kind,
+        text: next.text,
+        at: next.at,
+        quality: next.quality,
+        // Whoever changed it last is who the app names, see EntryOrigin in Models.kt
+        source: "assistant",
+      };
+      await col("entries").doc(entry_id).update(changes);
+      return { ...entryView({ ...entry, ...changes }), person_id: entry.personId };
     }
   );
 
