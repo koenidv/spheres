@@ -87,6 +87,7 @@ import kotlin.math.sqrt
 private const val STEP = 4f
 private const val GUTTER = 12f
 private const val CELL_H = 84f
+private const val LABEL_LINE = 16f
 val RADAR_AVATAR_SIZE = 48.dp
 private const val ROW_OFFSET = 36f
 private const val SPHERE_GAP = 20f
@@ -113,10 +114,15 @@ data class RadarLayout(
     val cx: Float,
     val radius: Float,
     val cellW: Float,
+    val cellH: Float,
     val bands: List<BandLayout>
 )
 
-fun layoutRadar(width: Float, counts: List<Int>): RadarLayout {
+/** [textScale] is the system text size, names and labels need more room with a larger one. */
+fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f): RadarLayout {
+    val extra = LABEL_LINE * (textScale - 1f).coerceAtLeast(0f)
+    val cellH = CELL_H + extra
+    val rowOffset = ROW_OFFSET + extra
     val cx = floor(width / 2f)
     val radius = 1.7f * width
     val cellW = min(84f, max(64f, floor((width - GUTTER * 2f) / 5f)))
@@ -149,14 +155,14 @@ fun layoutRadar(width: Float, counts: List<Int>): RadarLayout {
             cells.add(
                 RadarCell(
                     x = cx + k * cellW,
-                    y = arcTop + ROW_OFFSET + row * CELL_H + low,
+                    y = arcTop + rowOffset + row * cellH + low,
                     index = n,
                     ghost = counts[i] == 0
                 )
             )
         }
-        val bottom = arcTop + ROW_OFFSET + (rows - 1) * CELL_H + CELL_H
-        lowest = max(lowest, cells.maxOfOrNull { it.y + CELL_H } ?: bottom)
+        val bottom = arcTop + rowOffset + rows * cellH
+        lowest = max(lowest, cells.maxOfOrNull { it.y + cellH } ?: bottom)
         out.add(BandLayout(id = i.toString(), arcTop = arcTop, bottom = bottom, cells = cells))
         arcTop = snap(max(bottom + SPHERE_GAP, arcTop + MIN_BAND))
     }
@@ -166,6 +172,7 @@ fun layoutRadar(width: Float, counts: List<Int>): RadarLayout {
         cx = cx,
         radius = radius,
         cellW = cellW,
+        cellH = cellH,
         bands = out
     )
 }
@@ -420,8 +427,9 @@ fun Radar(
     ) {
         val widthDp = maxWidth.value
         val layoutWidthDp = targetWidthDp?.takeIf { it > 0f } ?: widthDp
-        val layout = remember(layoutWidthDp, shownBands) {
-            if (layoutWidthDp > 0f) layoutRadar(layoutWidthDp, shownBands.map { it.second.size }) else null
+        val textScale = LocalDensity.current.fontScale
+        val layout = remember(layoutWidthDp, shownBands, textScale) {
+            if (layoutWidthDp > 0f) layoutRadar(layoutWidthDp, shownBands.map { it.second.size }, textScale) else null
         }
 
         if (layout != null && targetWidthDp != null) {
@@ -504,7 +512,7 @@ fun Radar(
                             }
 
                             bl.cells.forEach { c ->
-                                if (c.y + CELL_H < visTopDp || c.y > visBottomDp) return@forEach
+                                if (c.y + layout.cellH < visTopDp || c.y > visBottomDp) return@forEach
                                 val person = if (c.ghost) null else personList.getOrNull(c.index)
 
                                 key(person?.id ?: "ghost-${band.days}-${c.index}") {
@@ -516,7 +524,7 @@ fun Radar(
                                         Box(
                                             modifier = Modifier
                                                 .offset { cellOffset(si, c) }
-                                                .size(layout.cellW.dp, CELL_H.dp)
+                                                .size(layout.cellW.dp, layout.cellH.dp)
                                                 .clickable(
                                                     interactionSource = interactionSource,
                                                     indication = null,
@@ -559,7 +567,7 @@ fun Radar(
                                         Box(
                                             modifier = Modifier
                                                 .offset { cellOffset(si, c) }
-                                                .size(layout.cellW.dp, CELL_H.dp)
+                                                .size(layout.cellW.dp, layout.cellH.dp)
                                                 .onGloballyPositioned { coords ->
                                                     coordsRef[0] = coords
                                                 }
@@ -738,8 +746,9 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
     ) {
         val widthDp = maxWidth.value
         val viewportHeightDp = maxHeight.value
-        val layout = remember(widthDp) {
-            if (widthDp > 0f) layoutRadar(widthDp, listOf(2, 4, 3)) else null
+        val textScale = LocalDensity.current.fontScale
+        val layout = remember(widthDp, textScale) {
+            if (widthDp > 0f) layoutRadar(widthDp, listOf(2, 4, 3), textScale) else null
         }
 
         if (layout != null) {

@@ -330,7 +330,7 @@ fun SettingsScreen(
                                 )
 
                                 UsageBarRow(
-                                    label = "Connections",
+                                    label = "People",
                                     count = state.people.size,
                                     limit = FREE_CONNECTIONS_LIMIT,
                                     fillColor = WeeklyPink

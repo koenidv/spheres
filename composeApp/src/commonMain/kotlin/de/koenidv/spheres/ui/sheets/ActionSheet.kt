@@ -121,7 +121,7 @@ fun ActionSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NewTile(
-                    "Connection", IconName.USER, QuarterlyBlue, Modifier.weight(1f),
+                    "Person", IconName.USER, QuarterlyBlue, Modifier.weight(1f),
                     used = people.size, limit = FREE_CONNECTIONS_LIMIT.takeIf { !state.isUnlimited }
                 ) { SpheresStore.openSheet(SheetState.AddPerson()) }
                 NewTile(

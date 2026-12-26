@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -129,6 +129,9 @@ fun PhotoCropDialog(
         var zoom by remember(sourceBytes) { mutableFloatStateOf(1f) }
         var offsetX by remember(sourceBytes) { mutableFloatStateOf(0f) }
         var offsetY by remember(sourceBytes) { mutableFloatStateOf(0f) }
+        // Set once the photo is laid out
+        var frame by remember(sourceBytes) { mutableFloatStateOf(0f) }
+        var failed by remember(sourceBytes) { mutableStateOf(false) }
 
         Column(
             modifier = Modifier
@@ -219,6 +222,7 @@ fun PhotoCropDialog(
                     val clamped = clampCropOffset(offsetX, offsetY, imgW, imgH, cropSizePx, currentScale)
                     if (clamped.x != offsetX) offsetX = clamped.x
                     if (clamped.y != offsetY) offsetY = clamped.y
+                    SideEffect { frame = cropSizePx }
 
                     Canvas(
                         modifier = Modifier
@@ -364,76 +368,80 @@ fun PhotoCropDialog(
                             )
                         }
                     }
+                }
+            }
 
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Text(
-                            text = "Drag to move, pinch to zoom",
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.7f)
-                            )
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CropActionButton(
-                                text = "Cancel",
-                                fill = Color(0xFF232323),
-                                shadow = Color(0xFF141414),
-                                textColor = Color.White,
-                                enabled = !cropping,
-                                onClick = onCancel,
-                                modifier = Modifier.weight(1f)
-                            )
-                            CropActionButton(
-                                text = if (cropping) "Cropping…" else "Use photo",
-                                fill = Color.White,
-                                shadow = accentColor,
-                                textColor = Ink,
-                                enabled = !cropping,
-                                onClick = {
-                                    cropping = true
-                                    val bounds = computeCropBounds(
-                                        imgW = imgW,
-                                        imgH = imgH,
-                                        cropSizePx = cropSizePx,
-                                        scale = baseScale * zoom,
-                                        offsetX = offsetX,
-                                        offsetY = offsetY,
-                                    )
-                                    scope.launch {
-                                        val cropped = withContext(Dispatchers.Default) {
-                                            cropSquareAvatarJpeg(
-                                                sourceBytes = sourceBytes,
-                                                leftFrac = bounds.leftFrac,
-                                                topFrac = bounds.topFrac,
-                                                widthFrac = bounds.widthFrac,
-                                                heightFrac = bounds.heightFrac,
-                                            )
-                                        }
-                                        cropping = false
-                                        if (cropped != null) {
-                                            onConfirm(cropped)
-                                        }
+            // Below the photo, never on top of it
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = when {
+                        bitmap == null -> "This photo can't be opened. Try another one?"
+                        failed -> "That didn't work. Try again?"
+                        else -> "Drag to move, pinch to zoom"
+                    },
+                    style = TextStyle(
+                        fontFamily = SansFontFamily(),
+                        fontSize = 14.sp,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CropActionButton(
+                        text = "Cancel",
+                        fill = Color(0xFF2E2E2E),
+                        shadow = Color(0xFF1C1C1C),
+                        textColor = Color.White,
+                        enabled = !cropping,
+                        onClick = onCancel,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (bitmap != null) {
+                        CropActionButton(
+                            text = if (cropping) "Cropping…" else "Use photo",
+                            fill = Color.White,
+                            shadow = accentColor,
+                            textColor = Ink,
+                            enabled = !cropping && frame > 0f,
+                            onClick = {
+                                cropping = true
+                                failed = false
+                                val imgW = bitmap.width.toFloat().coerceAtLeast(1f)
+                                val imgH = bitmap.height.toFloat().coerceAtLeast(1f)
+                                val bounds = computeCropBounds(
+                                    imgW = imgW,
+                                    imgH = imgH,
+                                    cropSizePx = frame,
+                                    scale = computeBaseScale(imgW, imgH, frame) * zoom,
+                                    offsetX = offsetX,
+                                    offsetY = offsetY,
+                                )
+                                scope.launch {
+                                    val cropped = withContext(Dispatchers.Default) {
+                                        cropSquareAvatarJpeg(
+                                            sourceBytes = sourceBytes,
+                                            leftFrac = bounds.leftFrac,
+                                            topFrac = bounds.topFrac,
+                                            widthFrac = bounds.widthFrac,
+                                            heightFrac = bounds.heightFrac,
+                                        )
                                     }
-                                },
-                                modifier = Modifier.weight(1.4f)
-                            )
-                        }
+                                    cropping = false
+                                    if (cropped != null) onConfirm(cropped) else failed = true
+                                }
+                            },
+                            modifier = Modifier.weight(1.4f)
+                        )
                     }
-                } else {
-                    Spacer(modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -469,19 +477,14 @@ private fun CropActionButton(
                 }
             )
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text,
-                style = TextStyle(
-                    fontFamily = SansFontFamily(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    color = textColor
-                )
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = textColor
             )
-        }
+        )
     }
 }

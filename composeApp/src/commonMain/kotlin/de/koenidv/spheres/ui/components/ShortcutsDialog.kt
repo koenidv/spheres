@@ -38,7 +38,7 @@ private fun shortcutGroups(web: Boolean): List<ShortcutGroup> {
     val mod = "⌘"
     return if (web) listOf(
         ShortcutGroup("Create", listOf(
-            ShortcutRow(listOf("N"), "New connection"),
+            ShortcutRow(listOf("N"), "New person"),
             ShortcutRow(listOf("L"), "Log interaction"),
         )),
         ShortcutGroup("Go to", listOf(
@@ -56,7 +56,7 @@ private fun shortcutGroups(web: Boolean): List<ShortcutGroup> {
         )),
     ) else listOf(
         ShortcutGroup("Create", listOf(
-            ShortcutRow(listOf(mod, "N"), "New connection"),
+            ShortcutRow(listOf(mod, "N"), "New person"),
             ShortcutRow(listOf(mod, "L"), "Log interaction"),
         )),
         ShortcutGroup("Go to", listOf(

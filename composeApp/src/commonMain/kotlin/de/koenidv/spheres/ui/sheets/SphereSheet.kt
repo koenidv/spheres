@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.HoldBackWhile
 import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ fun SphereSheet(
     var color by remember { mutableStateOf(existing?.color ?: SPHERE_COLORS[3]) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var confirm by remember { mutableStateOf(false) }
+    HoldBackWhile(name != existing?.name.orEmpty() || note != existing?.note.orEmpty())
 
     LaunchedEffect(confirm) {
         if (confirm) {

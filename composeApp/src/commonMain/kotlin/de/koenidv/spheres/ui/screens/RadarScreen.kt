@@ -40,7 +40,7 @@ import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.contactScore
 import de.koenidv.spheres.domain.dueInfo
 import de.koenidv.spheres.domain.entriesByPerson
-import de.koenidv.spheres.domain.funFact
+import de.koenidv.spheres.domain.funFacts
 import de.koenidv.spheres.domain.inSphere
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.components.DueStatus
@@ -73,7 +73,10 @@ fun RadarScreen(
     var menuTarget by remember { mutableStateOf<PersonMenuTarget?>(null) }
 
     val tracked = remember(people) { people.filter { it.intervalDays != null } }
-    val fact = remember(tracked) { funFact(tracked) }
+    val facts = remember(people, entries, events) { funFacts(people, entries, events) }
+    // Tapping shows the next one
+    var factIndex by remember { mutableStateOf(0) }
+    val fact = if (facts.isEmpty()) null else facts[factIndex % facts.size]
     val filterSphere = remember(spheres, filterSphereId) { spheres.firstOrNull { it.id == filterSphereId } }
     val shownPeople = remember(tracked, filterSphere, events) {
         if (filterSphere != null) {
@@ -113,7 +116,7 @@ fun RadarScreen(
     } else {
         val countText = "You're staying in touch with ${tracked.size} ${if (tracked.size == 1) "person" else "people"}!"
         if (fact != null) {
-            "$countText\nFun fact: ${fact.label} ${fact.value}."
+            "$countText\n$fact"
         } else {
             countText
         }
@@ -143,14 +146,21 @@ fun RadarScreen(
                 .statusBarsPadding()
         ) {
             ScreenHeader(
-                title = "Connections",
+                title = "My People",
                 subtitle = subtitle,
-                right = if (LocalWindowClass.current.isCompact) {
-                    {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                onSubtitleClick = if (tracked.isNotEmpty() && facts.size > 1) ({ factIndex++ }) else null,
+                right = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        PixelIconButton(
+                            icon = IconName.CLOCK,
+                            onClick = { onNavigate("/history") },
+                            tint = Ink.copy(alpha = 0.4f)
+                        )
+                        // The bar on the side has these on bigger screens
+                        if (LocalWindowClass.current.isCompact) {
                             PixelIconButton(
                                 icon = IconName.SEARCH,
                                 onClick = { onNavigate("/people?search=1") },
@@ -163,7 +173,7 @@ fun RadarScreen(
                             )
                         }
                     }
-                } else null
+                }
             )
 
             if (spheres.isNotEmpty()) {

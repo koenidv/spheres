@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.koenidv.spheres.ui.components.PanelClipShape
 import de.koenidv.spheres.ui.components.arcRuns
@@ -22,11 +23,11 @@ import de.koenidv.spheres.ui.theme.tintColor
 
 /** A little stage made of radar rings, for whoever a sheet is about. */
 @Composable
-internal fun Scene(accent: Color, content: @Composable BoxWithConstraintsScope.() -> Unit) {
+internal fun Scene(accent: Color, height: Dp = 176.dp, content: @Composable BoxWithConstraintsScope.() -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(height)
             .clip(PanelClipShape)
             .background(tintColor(accent, 14)),
         contentAlignment = Alignment.BottomCenter

@@ -188,7 +188,7 @@ fun UnlockSheet(
     val badgeInfo = remember(sheet.reason, people.size, spheres.size) {
         when (sheet.reason) {
             PaywallReason.ConnectionsLimit ->
-                Pair("${people.size} / $FREE_CONNECTIONS_LIMIT CONNECTIONS", WeeklyPink)
+                Pair("${people.size} / $FREE_CONNECTIONS_LIMIT PEOPLE", WeeklyPink)
             PaywallReason.SpheresLimit ->
                 Pair("${spheres.size} / $FREE_SPHERES_LIMIT SPHERES", MonthlyPurple)
             is PaywallReason.EventGraceEnded ->

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.platform.PlatformBackOverKeyboard
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
@@ -28,7 +29,14 @@ val LocalScreenActive = compositionLocalOf { true }
  * settles back to 0; a committed one keeps its value so the exit animation continues from there.
  */
 @Composable
-fun rememberPredictiveBack(enabled: Boolean, onBack: () -> Unit): State<Float> {
+fun rememberPredictiveBack(
+    enabled: Boolean,
+    /** Goes back even while the keyboard is open, instead of only closing that. */
+    overKeyboard: Boolean = false,
+    /** Whether what moves with the gesture is still there after [onBack], and has to return to its place. */
+    stays: () -> Boolean = { false },
+    onBack: () -> Unit
+): State<Float> {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
@@ -43,8 +51,11 @@ fun rememberPredictiveBack(enabled: Boolean, onBack: () -> Unit): State<Float> {
             scope.launch { progress.animateTo(0f, spring(stiffness = 550f, dampingRatio = 1f)) }
             throw e
         }
+        val moveBack = stays()
         onBack()
+        if (moveBack) scope.launch { progress.animateTo(0f, spring(stiffness = 550f, dampingRatio = 1f)) }
     }
+    PlatformBackOverKeyboard(enabled = enabled && overKeyboard, onBack = onBack)
 
     return progress.asState()
 }

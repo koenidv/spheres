@@ -1,5 +1,11 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.sameDay
+import de.koenidv.spheres.domain.origin
+import de.koenidv.spheres.domain.EntryOrigin
+import de.koenidv.spheres.domain.Entry
+import de.koenidv.spheres.domain.EDITED_BY_USER
+import de.koenidv.spheres.ui.components.HoldBackWhile
 import de.koenidv.spheres.ui.components.TileLabel
 import de.koenidv.spheres.ui.components.Tile
 import de.koenidv.spheres.ui.components.rememberDatePicker
@@ -97,9 +103,21 @@ private val NOTE_TYPES = listOf(
     TileOption("gift", "Gift idea", IconName.GIFT, WeeklyPink),
 )
 
+/** Changes something that was logged before, in the form it was logged with. */
+@Composable
+fun EditEntrySheet(sheet: SheetState.EditEntry) {
+    // Stays the same while the sheet closes, even if it was just deleted
+    val entry = remember(sheet) { SpheresStore.state.value.entries.firstOrNull { it.id == sheet.entryId } } ?: return
+    LogSheet(
+        sheet = SheetState.Log(entry.personId, if (entry.kind.isNote) LogMode.NOTE else LogMode.INTERACTION),
+        existing = entry
+    )
+}
+
 @Composable
 fun LogSheet(
-    sheet: SheetState.Log
+    sheet: SheetState.Log,
+    existing: Entry? = null
 ) {
     val state by SpheresStore.state.collectAsState()
     val targetIds = sheet.personIds.ifEmpty { listOf(sheet.personId) }
@@ -109,15 +127,42 @@ fun LogSheet(
     val isGroup = selectedPeople.size > 1
     val isNote = sheet.mode == LogMode.NOTE
 
-    var kind by remember { mutableStateOf(InteractionKind.CHECKIN) }
-    var whenChoice by remember { mutableStateOf("today") }
-    var dateMillis by remember { mutableStateOf(currentTimeMillis()) }
-    var text by remember { mutableStateOf("") }
-    var quality by remember { mutableStateOf<Quality?>(null) }
+    var kind by remember { mutableStateOf(InteractionKind.entries.firstOrNull { it.toEntryKind() == existing?.kind } ?: InteractionKind.CHECKIN) }
+    var whenChoice by remember { mutableStateOf(
+            when {
+                existing == null || sameDay(existing.at, currentTimeMillis()) -> "today"
+                sameDay(existing.at, currentTimeMillis() - DAY) -> "yesterday"
+                else -> "pick"
+            }
+        ) }
+    var dateMillis by remember { mutableStateOf(existing?.at ?: currentTimeMillis()) }
+    var text by remember { mutableStateOf(existing?.text.orEmpty()) }
+    var quality by remember { mutableStateOf(existing?.quality) }
     var noteType by remember { mutableStateOf("note") }
 
+    HoldBackWhile(text.isNotBlank() && text != existing?.text)
+
     val save = {
-        if (selectedPeople.isNotEmpty()) {
+        if (existing != null) {
+            haptic(Haptic.SUCCESS)
+            val picked = when (whenChoice) {
+                "today" -> currentTimeMillis()
+                "yesterday" -> currentTimeMillis() - DAY
+                else -> dateMillis
+            }
+            val changed = existing.copy(
+                kind = if (isNote) EntryKind.NOTE else kind.toEntryKind(),
+                text = text.trim(),
+                quality = quality,
+                // Keeps the time of day as long as the day is the same
+                at = if (sameDay(picked, existing.at)) existing.at else picked,
+            )
+            if (changed != existing) {
+                SpheresStore.updateEntry(existing.id) { changed.copy(source = EDITED_BY_USER) }
+                SpheresStore.showToast("Saved")
+            }
+            SpheresStore.closeSheet()
+        } else if (selectedPeople.isNotEmpty()) {
             haptic(Haptic.SUCCESS)
             if (isNote && noteType == "gift" && person != null) {
                 val newGift = Gift(
@@ -162,6 +207,7 @@ fun LogSheet(
 
     val others = selectedPeople.size - 2
     val titleText = when {
+        isNote && noteType == "gift" -> "A gift for $name"
         isNote -> "A note about $name"
         others == 0 -> "You, $name & ${firstName(selectedPeople[1].name)}"
         others > 0 -> "You, $name & ${others + 1} more"
@@ -171,6 +217,11 @@ fun LogSheet(
         state.entries.filter { it.personId in targetIds && !it.kind.isNote }.maxOfOrNull { it.at }
     }
     val subtitle = when {
+        existing != null -> when (existing.origin) {
+            EntryOrigin.CALL_DETECTION -> "Detected automatically"
+            EntryOrigin.ASSISTANT -> "Added by your assistant"
+            null -> relativeDays(existing.at).replaceFirstChar { it.uppercase() }
+        }
         isNote -> "Little things make big friendships"
         isGroup -> "The more the merrier!"
         lastAt == null -> "Your first one here!"
@@ -212,7 +263,9 @@ fun LogSheet(
             )
         }
 
-        if (isNote) {
+        if (isNote && existing != null) {
+            // Stays a note
+        } else if (isNote) {
             Tiles(options = NOTE_TYPES, selected = noteType, onSelect = { noteType = it })
         } else {
             Tiles(
@@ -261,7 +314,7 @@ fun LogSheet(
                 else -> "What would make $name smile?"
             },
             minLines = if (isNote && noteType == "note") 4 else 2,
-            modifier = Modifier.autoFocus(enabled = isNote)
+            modifier = Modifier.autoFocus(enabled = isNote && existing == null)
         )
 
         PixelButton(
@@ -272,6 +325,14 @@ fun LogSheet(
             enabled = person != null && (!isNote || text.isNotBlank()),
             onClick = save
         )
+
+        if (existing != null) {
+            DeleteLink(text = if (isNote) "Delete note" else "Delete interaction", enabled = true) {
+                SpheresStore.closeSheet()
+                SpheresStore.deleteEntry(existing.id)
+                SpheresStore.showToast("Deleted") { SpheresStore.restoreEntry(existing) }
+            }
+        }
     }
 }
 

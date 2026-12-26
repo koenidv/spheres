@@ -1,5 +1,6 @@
 package de.koenidv.spheres.platform
 
+import androidx.compose.foundation.layout.isImeVisible
 import android.view.HapticFeedbackConstants
 import android.Manifest
 import android.app.Activity
@@ -137,7 +138,10 @@ object AndroidPlatformContext {
     var pendingSettingsReturn: CompletableDeferred<Unit>? = null
     var pendingLocationPermission: CompletableDeferred<Boolean>? = null
 
+    var pendingNotificationPermission: CompletableDeferred<Boolean>? = null
+
     const val LOCATION_PERMISSION_REQUEST_CODE = 1003
+    const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
 
     /** Call from the activity's onResume; releases a flow waiting for the user to return from system settings. */
     fun onActivityResumed() {
@@ -149,6 +153,10 @@ object AndroidPlatformContext {
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             pendingLocationPermission?.complete(PlatformLocation.isGranted())
             pendingLocationPermission = null
+        }
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
+            pendingNotificationPermission?.complete(PlatformNotifications.isGranted())
+            pendingNotificationPermission = null
         }
     }
 
@@ -444,15 +452,16 @@ actual object PlatformNotifications {
         if (isGranted()) return true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
 
-        val activity = AndroidPlatformContext.currentActivity
-        if (activity != null) {
-            ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-            for (i in 0 until 10) {
-                delay(500)
-                if (isGranted()) return true
-            }
-        }
-        return isGranted()
+        val activity = AndroidPlatformContext.currentActivity ?: return false
+        val deferred = CompletableDeferred<Boolean>()
+        AndroidPlatformContext.pendingNotificationPermission?.cancel()
+        AndroidPlatformContext.pendingNotificationPermission = deferred
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            AndroidPlatformContext.NOTIFICATION_PERMISSION_REQUEST_CODE
+        )
+        return withTimeoutOrNull(120_000L) { deferred.await() } ?: isGranted()
     }
 
     private fun ensureChannel(context: Context) {
@@ -917,6 +926,8 @@ actual suspend fun signInWithAppleNative(): AppleSignInCredential =
     throw UnsupportedOperationException("Sign in with Apple is not available on Android")
 
 actual fun appleLogoBitmap(): ImageBitmap? = null
+
+actual val hasContactPicker: Boolean = true
 
 @Composable
 actual fun rememberContactPickerLauncher(
@@ -1507,6 +1518,34 @@ actual fun PlatformPredictiveBackHandler(
 ) {
     androidx.activity.compose.PredictiveBackHandler(enabled = enabled) { events ->
         onBack(events.map { it.progress.coerceIn(0f, 1f) })
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+actual fun PlatformBackOverKeyboard(enabled: Boolean, onBack: () -> Unit) {
+    // Older versions send a key event, which PixelSheet takes
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val view = androidx.compose.ui.platform.LocalView.current
+    val currentOnBack by androidx.compose.runtime.rememberUpdatedState(onBack)
+    val active = enabled && androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    androidx.compose.runtime.DisposableEffect(view, active) {
+        val dispatcher = if (active) view.findOnBackInvokedDispatcher() else null
+        val callback = android.window.OnBackInvokedCallback { currentOnBack() }
+        // The keyboard listens with the default priority
+        dispatcher?.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+        onDispose { dispatcher?.unregisterOnBackInvokedCallback(callback) }
+    }
+}
+
+@Composable
+actual fun rememberKeyboardHider(): () -> Unit {
+    val view = androidx.compose.ui.platform.LocalView.current
+    return remember(view) {
+        {
+            androidx.core.view.ViewCompat.getWindowInsetsController(view)
+                ?.hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
     }
 }
 

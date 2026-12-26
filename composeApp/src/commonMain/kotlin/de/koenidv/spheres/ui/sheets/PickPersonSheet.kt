@@ -44,6 +44,7 @@ import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.ContactScore
 import de.koenidv.spheres.domain.EntryKind
+import de.koenidv.spheres.domain.EntryOrigin
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.contactScore
 import de.koenidv.spheres.domain.entriesByPerson
@@ -73,6 +74,7 @@ fun PickPersonSheet(
     val allowMulti = sheet.then == LogMode.INTERACTION
     PersonPickerList(
         allowMultiSelect = allowMulti,
+        initiallySelected = sheet.selected,
         onSelect = { person ->
             SpheresStore.openSheet(
                 SheetState.Log(
@@ -88,7 +90,8 @@ fun PickPersonSheet(
                         personId = selected.first().id,
                         mode = sheet.then,
                         personIds = selected.map { it.id }
-                    )
+                    ),
+                    backTo = sheet.copy(selected = selected.map { it.id })
                 )
             }
         }
@@ -107,6 +110,7 @@ fun LinkContactPickPersonSheet(
                 kind = EntryKind.CALL,
                 text = "${sheet.durationMinutes} min call",
                 at = sheet.callStartedAt,
+                source = EntryOrigin.CALL_DETECTION.source,
             )
             SpheresStore.showToast("Linked ${sheet.contactName} to ${person.name}")
             SpheresStore.closeSheet()
@@ -118,6 +122,7 @@ fun LinkContactPickPersonSheet(
 @Composable
 private fun PersonPickerList(
     allowMultiSelect: Boolean = false,
+    initiallySelected: List<String> = emptyList(),
     onSelect: (Person) -> Unit,
     onSelectMultiple: ((List<Person>) -> Unit)? = null,
 ) {
@@ -125,7 +130,7 @@ private fun PersonPickerList(
     val people = state.people
     val entries = state.entries
     var q by remember { mutableStateOf("") }
-    var selectedIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedIds by remember { mutableStateOf(initiallySelected) }
     val selectedIdSet = remember(selectedIds) { selectedIds.toSet() }
     val inSelectionMode = allowMultiSelect && selectedIds.isNotEmpty()
 
@@ -322,7 +327,7 @@ private fun PersonPickerList(
             if (list.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        text = if (people.isEmpty()) "No connections yet." else "No matches.",
+                        text = if (people.isEmpty()) "Nobody here yet." else "No matches.",
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 15.sp,

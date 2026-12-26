@@ -718,6 +718,8 @@ private class SingleContactPickerDelegate(
     }
 }
 
+actual val hasContactPicker: Boolean = true
+
 @Composable
 actual fun rememberContactPickerLauncher(
     allowMultiple: Boolean,
@@ -1186,3 +1188,9 @@ object IosPostHogInitializer {
         com.posthog.kmp.PostHog.setup(config, com.posthog.kmp.PostHogContext())
     }
 }
+
+@Composable
+actual fun PlatformBackOverKeyboard(enabled: Boolean, onBack: () -> Unit) {}
+
+@Composable
+actual fun rememberKeyboardHider(): () -> Unit = {}

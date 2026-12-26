@@ -285,6 +285,18 @@ fun epochMillisToBirthday(millis: Long): Birthday {
 
 private fun plural(n: Int, unit: String): String = "$n $unit${if (n == 1) "" else "s"}"
 
+/** The heading something from [ts] is listed under: "Today", "Yesterday", "March" or "March 2023". */
+fun historySection(ts: Long, now: Long = currentTimeMillis()): String = when (dayDiff(ts, now)) {
+    0 -> "Today"
+    -1 -> "Yesterday"
+    else -> {
+        val tz = systemTimeZone()
+        val date = Instant.fromEpochMilliseconds(ts).toLocalDateTime(tz).date
+        val month = date.month.name.lowercase().replaceFirstChar { it.uppercase() }
+        if (date.year == Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.year) month else "$month ${date.year}"
+    }
+}
+
 fun relativeDays(ts: Long, now: Long = currentTimeMillis()): String {
     val d = dayDiff(ts, now)
     if (d == 0) return "today"
@@ -301,50 +313,6 @@ fun relativeDays(ts: Long, now: Long = currentTimeMillis()): String {
 }
 
 fun firstName(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
-
-data class FunFact(val label: String, val value: String)
-
-fun funFact(people: List<Person>): FunFact? {
-    val counts = mutableMapOf<String, Pair<String, Int>>()
-    for (p in people) {
-        val name = firstName(p.name)
-        if (name.isEmpty()) continue
-        val key = name.lowercase()
-        val current = counts[key]
-        if (current != null) {
-            counts[key] = Pair(current.first, current.second + 1)
-        } else {
-            counts[key] = Pair(name, 1)
-        }
-    }
-    var top: Pair<String, Int>? = null
-    for (c in counts.values) {
-        if (c.second >= 2 && (top == null || c.second > top.second)) {
-            top = c
-        }
-    }
-    if (top != null) {
-        return FunFact("Most common name", "${top.first} (${top.second} people)")
-    }
-
-    var bestPerson: Person? = null
-    var bestInDays = Int.MAX_VALUE
-    for (p in people) {
-        val b = p.birthday ?: continue
-        val next = nextBirthday(b)
-        if (next.inDays < bestInDays) {
-            bestInDays = next.inDays
-            bestPerson = p
-        }
-    }
-    if (bestPerson == null) return null
-    val whenText = when (bestInDays) {
-        0 -> "today"
-        1 -> "tomorrow"
-        else -> "in $bestInDays days"
-    }
-    return FunFact("Next birthday", "${firstName(bestPerson.name)} $whenText")
-}
 
 data class ParsedQuickAdd(val name: String, val note: String)
 

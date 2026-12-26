@@ -266,6 +266,8 @@ actual fun appleLogoBitmap(): ImageBitmap? = null
 
 // ---- Composables ----
 
+actual val hasContactPicker: Boolean = false
+
 @Composable
 actual fun rememberContactPickerLauncher(
     allowMultiple: Boolean,
@@ -295,3 +297,9 @@ actual fun PlatformPredictiveBackHandler(
     enabled: Boolean,
     onBack: suspend (progress: kotlinx.coroutines.flow.Flow<Float>) -> Unit
 ) {}
+
+@Composable
+actual fun PlatformBackOverKeyboard(enabled: Boolean, onBack: () -> Unit) {}
+
+@Composable
+actual fun rememberKeyboardHider(): () -> Unit = {}

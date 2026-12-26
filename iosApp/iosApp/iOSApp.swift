@@ -48,7 +48,7 @@ struct iOSApp: App {
         }
         .commands {
             CommandGroup(after: .newItem) {
-                Button("New Connection") { AppShortcuts.shared.fire(id: "new") }
+                Button("New Person") { AppShortcuts.shared.fire(id: "new") }
                     .keyboardShortcut("n")
                 Button("Log Interaction") { AppShortcuts.shared.fire(id: "log") }
                     .keyboardShortcut("l")

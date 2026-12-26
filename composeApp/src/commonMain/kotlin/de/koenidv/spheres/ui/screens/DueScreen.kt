@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
 import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
@@ -743,7 +744,7 @@ private fun DueRow(
                                 lineHeight = 20.sp,
                                 color = subColor
                             ),
-                            maxLines = 1,
+                            maxLines = if (LocalDensity.current.fontScale > 1.2f) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -816,7 +817,7 @@ private fun SuggestionRow(
                                     lineHeight = 20.sp,
                                     color = Muted
                                 ),
-                                maxLines = 1,
+                                maxLines = if (LocalDensity.current.fontScale > 1.2f) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (person.note.isNotBlank()) {

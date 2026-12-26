@@ -176,7 +176,7 @@ fun LocationEditor(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = "Search a city or address",
-                    modifier = Modifier.autoFocus(delayMs = 250L),
+                    modifier = Modifier.autoFocus(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() })
                 )
@@ -397,7 +397,7 @@ fun MissingLocationsSheet() {
             )
         } else {
             Text(
-                text = "Tap a connection to set their location.",
+                text = "Tap someone to set their location.",
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, color = Muted),
                 modifier = Modifier.padding(bottom = 10.dp)
             )

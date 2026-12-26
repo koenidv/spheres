@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.theme.labelColors
 import androidx.compose.ui.focus.onFocusChanged
@@ -345,7 +347,8 @@ fun Field(
     }
 }
 
-fun Modifier.autoFocus(enabled: Boolean = true, delayMs: Long = 100L): Modifier = composed {
+/** Focuses right away, so a sheet and the keyboard come up as one. Only screens that animate in need [delayMs]. */
+fun Modifier.autoFocus(enabled: Boolean = true, delayMs: Long = 0L): Modifier = composed {
     if (!enabled) return@composed this
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -504,9 +507,15 @@ fun PixelTextArea(
     maxLines: Int = 6,
     enabled: Boolean = true
 ) {
+    // Starts typing after what's already there, not in front of it
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = shown,
+        onValueChange = {
+            field = it
+            if (it.text != value) onValueChange(it.text)
+        },
         modifier = modifier
             .fillMaxWidth()
             .pixelFill(PxClipShape, FieldBg)
@@ -690,6 +699,8 @@ fun SpherePill(
     ) {
         Text(
             text = label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontWeight = FontWeight.Medium,
@@ -719,7 +730,7 @@ fun ScreenHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
+            FitText(
                 text = title.uppercase(),
                 style = TextStyle(
                     fontFamily = PixelFontFamily(),

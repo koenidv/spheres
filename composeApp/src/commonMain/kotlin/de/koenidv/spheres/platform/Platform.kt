@@ -158,6 +158,9 @@ expect suspend fun signInWithAppleNative(): AppleSignInCredential
 /** Apple's official logo glyph for the Sign in with Apple button, null where unavailable. */
 expect fun appleLogoBitmap(): ImageBitmap?
 
+/** False where there's no address book to pick from. */
+expect val hasContactPicker: Boolean
+
 @Composable
 expect fun rememberContactPickerLauncher(
     allowMultiple: Boolean = true,
@@ -180,6 +183,10 @@ expect val backLeavesTabs: Boolean
  * Handles system back. [onBack] must collect the flow of gesture progress (0..1): it completes when
  * back is committed (right away for a button press) and is cancelled when the gesture is aborted.
  */
+/** Back normally closes an open keyboard first. This takes it before the keyboard does. */
+@Composable
+expect fun PlatformBackOverKeyboard(enabled: Boolean, onBack: () -> Unit)
+
 @Composable
 expect fun PlatformPredictiveBackHandler(
     enabled: Boolean = true,
@@ -262,3 +269,7 @@ object PlatformAnalytics {
         com.posthog.kmp.PostHog.reset()
     }
 }
+
+/** Hides the keyboard, even if the field it belonged to is already gone. */
+@Composable
+expect fun rememberKeyboardHider(): () -> Unit

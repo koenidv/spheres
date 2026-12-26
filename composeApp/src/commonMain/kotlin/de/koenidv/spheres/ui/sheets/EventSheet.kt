@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.HoldBackWhile
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import androidx.compose.foundation.background
@@ -34,7 +35,7 @@ import de.koenidv.spheres.domain.SPHERE_COLORS
 import de.koenidv.spheres.platform.currentTimeMillis
 import de.koenidv.spheres.ui.components.ButtonSize
 import de.koenidv.spheres.ui.components.ButtonVariant
-import de.koenidv.spheres.ui.components.Chip
+import de.koenidv.spheres.ui.components.PixelToggle
 import de.koenidv.spheres.ui.components.Field
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.DatePickerField
@@ -66,6 +67,7 @@ fun EventSheet(
     var note by remember { mutableStateOf(existing.note) }
     var confirm by remember { mutableStateOf(false) }
     var alsoPeople by remember { mutableStateOf(false) }
+    HoldBackWhile(name != existing.name || note != existing.note)
 
     val onlyHere = remember(people, existing.id) {
         people.count { p ->
@@ -140,11 +142,11 @@ fun EventSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     spheres.forEach { s ->
-                        Chip(
+                        PixelToggle(
                             label = s.name,
                             color = parseHexColor(s.color),
-                            selected = sphereIds.contains(s.id),
-                            onClick = { toggle(s.id) }
+                            on = sphereIds.contains(s.id),
+                            onToggle = { toggle(s.id) }
                         )
                     }
                 }

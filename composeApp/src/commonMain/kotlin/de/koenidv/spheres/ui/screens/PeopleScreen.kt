@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.FitText
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.rememberLazyListState
 import de.koenidv.spheres.ui.components.StatusBarFade
 import androidx.compose.ui.text.font.FontWeight
@@ -240,6 +242,7 @@ fun PeopleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -248,14 +251,15 @@ fun PeopleScreen(
                                 onClick = { onNavigate("..") },
                                 size = 40.dp
                             )
-                            Text(
+                            FitText(
                                 text = "Everyone",
                                 style = TextStyle(
                                     fontFamily = PixelFontFamily(),
                                     fontSize = 28.sp,
                                     lineHeight = 34.sp,
                                     color = Ink
-                                )
+                                ),
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             if (!state.isUnlimited) {
                                 SpherePill(
@@ -280,7 +284,7 @@ fun PeopleScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = "Search everyone",
-                        modifier = Modifier.autoFocus(enabled = focusSearch)
+                        modifier = Modifier.autoFocus(enabled = focusSearch, delayMs = 100L)
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -450,7 +454,7 @@ fun PeopleScreen(
                                     lineHeight = 20.sp,
                                     color = Muted
                                 ),
-                                maxLines = 1,
+                                maxLines = if (LocalDensity.current.fontScale > 1.2f) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

@@ -159,7 +159,28 @@ data class Entry(
     val quality: Quality? = null,
     val at: Long,
     val createdAt: Long,
+    /** Who logged it, see [origin]. A plain string, so a value from a newer version doesn't break loading. */
+    val source: String? = null,
 )
+
+/** The [Entry.source] of an entry the user edited. It counts as theirs from then on, whoever logged it. */
+const val EDITED_BY_USER = "user"
+
+/** Who logged an entry, if it wasn't the user. */
+enum class EntryOrigin(val source: String) {
+    /** The call detection on the phone. */
+    CALL_DETECTION("call_detection"),
+
+    /** An AI assistant, through the MCP server (functions/mcp/server.js). */
+    ASSISTANT("assistant"),
+}
+
+private val DETECTED_CALL_TEXT = Regex("\\d+ min call")
+
+val Entry.origin: EntryOrigin?
+    get() = EntryOrigin.entries.firstOrNull { it.source == source }
+        // Detected calls from before the source was saved are still recognisable by their text
+        ?: EntryOrigin.CALL_DETECTION.takeIf { source == null && kind == EntryKind.CALL && DETECTED_CALL_TEXT.matches(text) }
 
 @Serializable
 data class AppUser(

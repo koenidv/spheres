@@ -10,8 +10,11 @@ import de.koenidv.spheres.domain.DAY
 import de.koenidv.spheres.domain.DEFAULT_UNLIMITED_PRICE
 import de.koenidv.spheres.domain.Entry
 import de.koenidv.spheres.domain.EntryKind
+import de.koenidv.spheres.domain.EntryOrigin
 import de.koenidv.spheres.domain.EventLimitStatus
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
+import de.koenidv.spheres.domain.Fact
+import de.koenidv.spheres.domain.Gift
 import de.koenidv.spheres.domain.InteractionKind
 import de.koenidv.spheres.domain.MIN_PHONE_CALL_DURATION_SECONDS
 import de.koenidv.spheres.domain.Person
@@ -83,12 +86,18 @@ sealed interface SheetState {
         val name: String? = null,
         val note: String? = null,
     ) : SheetState
+    data class EditPerson(val personId: String) : SheetState
+    /** The text about someone that stays on their page, unlike a dated note. */
+    data class AboutEdit(val personId: String) : SheetState
+    /** A new one without [giftId]. */
+    data class GiftEdit(val personId: String, val giftId: String? = null) : SheetState
+    /** A new one without [factId]. */
+    data class FactEdit(val personId: String, val factId: String? = null) : SheetState
     data class SphereEdit(val sphereId: String? = null) : SheetState
     data class EventEdit(val eventId: String) : SheetState
-    data class AvatarEdit(val personId: String) : SheetState
     data class LocationEdit(val personId: String) : SheetState
     data object MissingLocations : SheetState
-    data class PickPerson(val then: LogMode) : SheetState
+    data class PickPerson(val then: LogMode, val selected: List<String> = emptyList()) : SheetState
     data class LinkContact(
         val contactId: String,
         val contactName: String,
@@ -100,7 +109,10 @@ sealed interface SheetState {
         val mode: LogMode,
         val personIds: List<String> = listOf(personId),
     ) : SheetState
+    data class EditEntry(val entryId: String) : SheetState
     data object Assistant : SheetState
+    /** Offers reminders, see [ReminderPrompt]. */
+    data object Reminders : SheetState
     data class Paywall(
         val reason: PaywallReason = PaywallReason.Settings,
         val returnTo: SheetState? = null,
@@ -108,6 +120,13 @@ sealed interface SheetState {
 }
 
 enum class LogMode { INTERACTION, NOTE }
+
+/** What an edit does to the phone contact someone is linked to. */
+sealed interface ContactChange {
+    data object Keep : ContactChange
+    data object Unlink : ContactChange
+    data class Link(val id: String?, val name: String, val phoneNumbers: List<String>) : ContactChange
+}
 
 data class ToastData(val id: Long, val text: String, val undo: (() -> Unit)? = null)
 
@@ -598,7 +617,13 @@ object SpheresStore {
         PlatformAnalytics.reset()
     }
 
-    fun openSheet(sheet: SheetState?) {
+    /** The sheets that led to the open one, to go back to. */
+    private var sheetTrail: List<SheetState> = emptyList()
+
+    val canGoBackInSheet: Boolean get() = sheetTrail.isNotEmpty()
+
+    /** [backTo] is what going back shows, if that isn't the open sheet as it was opened. */
+    fun openSheet(sheet: SheetState?, backTo: SheetState? = state.value.sheet) {
         if (!BuildFlags.PAYWALL_ENABLED && sheet is SheetState.Paywall) return
         val current = state.value
         val gated = when (sheet) {
@@ -626,10 +651,24 @@ object SpheresStore {
             }
             else -> sheet
         }
+        sheetTrail = when {
+            current.sheet == null || gated == null -> emptyList()
+            // Only what is picked from is worth going back to
+            backTo is SheetState.Action || backTo is SheetState.PickPerson -> sheetTrail + backTo
+            else -> sheetTrail
+        }
         _state.update { it.copy(sheet = gated) }
     }
 
+    /** One step back, or closed if this was the first sheet. */
+    fun backSheet() {
+        val previous = sheetTrail.lastOrNull() ?: return closeSheet()
+        sheetTrail = sheetTrail.dropLast(1)
+        _state.update { it.copy(sheet = previous, pendingTransfer = null) }
+    }
+
     fun closeSheet() {
+        sheetTrail = emptyList()
         _state.update { it.copy(sheet = null, pendingTransfer = null) }
     }
 
@@ -1032,6 +1071,8 @@ object SpheresStore {
         contactId: String? = null,
         contactName: String? = null,
         phoneNumbers: List<String> = emptyList(),
+        gifts: List<Gift> = emptyList(),
+        facts: List<Fact> = emptyList(),
     ): String {
         val id = randomUuid()
         val uid = state.value.user?.uid
@@ -1053,9 +1094,9 @@ object SpheresStore {
             followUpAt = null,
             baseContactAt = baseContactAt,
             birthday = birthday,
-            gifts = emptyList(),
+            gifts = gifts,
             note = note,
-            facts = emptyList(),
+            facts = facts,
             snoozedUntil = null,
             dismissedAt = null,
             contactName = contactName?.trim()?.ifEmpty { null },
@@ -1093,6 +1134,7 @@ object SpheresStore {
             }
             syncReminderSchedule(state.value.people, state.value.entries)
         }
+        ReminderPrompt.personAdded()
         return id
     }
 
@@ -1191,20 +1233,25 @@ object SpheresStore {
         return Result.success(uploadedUrl)
     }
 
-    suspend fun updatePersonAvatar(
+    /**
+     * Saves everything the edit sheet changed in one go, or nothing if a new photo can't be uploaded.
+     * Keeps going when the sheet is closed in the meantime.
+     */
+    suspend fun editPerson(
         personId: String,
-        avatar: AvatarConfig?,
-        newPhotoBytes: ByteArray?,
-        removePhoto: Boolean,
-    ): Result<Unit> {
+        contact: ContactChange = ContactChange.Keep,
+        newPhotoBytes: ByteArray? = null,
+        removePhoto: Boolean = false,
+        edit: (Person) -> Person,
+    ): Result<Unit> = scope.async {
         val person = state.value.people.firstOrNull { it.id == personId }
-            ?: return Result.failure(Exception("Connection not found"))
+            ?: return@async Result.failure(Exception("Person not found"))
         val previousPhotoUrl = person.photoUrl
 
         val finalPhotoUrl = if (newPhotoBytes != null) {
-            val user = state.value.user ?: return Result.failure(Exception("Sign in to sync photos"))
+            val user = state.value.user ?: return@async Result.failure(Exception("Sign in to sync photos"))
             uploadAvatarPhotoWithRetry(user, personId, newPhotoBytes).getOrElse {
-                return Result.failure(it)
+                return@async Result.failure(it)
             }
         } else if (removePhoto) {
             null
@@ -1212,11 +1259,29 @@ object SpheresStore {
             previousPhotoUrl
         }
 
+        val contactHashes = when (contact) {
+            is ContactChange.Link -> hashContactNumbers(contact.id, contact.phoneNumbers)
+            else -> emptyList()
+        }
+        when (contact) {
+            is ContactChange.Link -> {
+                setLocalContactId(personId, contact.id)
+                contact.id?.let { dismissUnlinkedCallPrompt(it) }
+            }
+            ContactChange.Unlink -> setLocalContactId(personId, null)
+            ContactChange.Keep -> Unit
+        }
+
         updatePerson(personId) {
-            it.copy(
-                avatar = avatar,
-                photoUrl = finalPhotoUrl,
-            )
+            val edited = edit(it).copy(photoUrl = finalPhotoUrl)
+            when (contact) {
+                is ContactChange.Link -> edited.copy(
+                    contactName = contact.name.trim().ifEmpty { null },
+                    contactPhoneHashes = contactHashes,
+                )
+                ContactChange.Unlink -> edited.copy(contactName = null, contactPhoneHashes = emptyList())
+                ContactChange.Keep -> edited
+            }
         }
 
         if (!previousPhotoUrl.isNullOrBlank() && previousPhotoUrl != finalPhotoUrl) {
@@ -1226,8 +1291,8 @@ object SpheresStore {
                 backend.deleteAvatarPhotoByUrl(previousPhotoUrl, token)
             }
         }
-        return Result.success(Unit)
-    }
+        Result.success(Unit)
+    }.await()
 
     fun setMembership(personId: String, sphereId: String, member: Boolean) {
         val person = state.value.people.firstOrNull { it.id == personId } ?: return
@@ -1241,6 +1306,7 @@ object SpheresStore {
         text: String = "",
         at: Long? = null,
         quality: Quality? = null,
+        source: String? = null,
     ): String {
         val id = randomUuid()
         val t = currentTimeMillis()
@@ -1252,6 +1318,7 @@ object SpheresStore {
             quality = if (kind.isNote) null else quality,
             at = at ?: t,
             createdAt = t,
+            source = source,
         )
         _state.update { s ->
             val updated = s.entries + entry
@@ -1295,6 +1362,20 @@ object SpheresStore {
         }
         scope.launch {
             state.value.user?.let { backend.deleteEntry(it.uid, id, it.idToken) }
+            syncReminderSchedule(state.value.people, state.value.entries)
+        }
+    }
+
+    /** Brings back a deleted entry just as it was. */
+    fun restoreEntry(entry: Entry) {
+        if (state.value.entries.any { it.id == entry.id }) return
+        _state.update { s ->
+            val updated = s.entries + entry
+            s.user?.let { u -> PlatformStorage.putString("cache_${u.uid}_entries", json.encodeToString(updated)) }
+            s.copy(entries = updated)
+        }
+        scope.launch {
+            state.value.user?.let { backend.saveEntry(it.uid, entry, it.idToken) }
             syncReminderSchedule(state.value.people, state.value.entries)
         }
     }
@@ -1543,6 +1624,7 @@ object SpheresStore {
                     kind = EntryKind.CALL,
                     text = "$durationMinutes min call",
                     at = call.startedAt,
+                    source = EntryOrigin.CALL_DETECTION.source,
                 )
                 if (person.snoozedUntil != null) {
                     updatePerson(person.id) { it.copy(snoozedUntil = null) }
@@ -1619,56 +1701,24 @@ object SpheresStore {
         dismissUnlinkedCallPrompt(contactId)
     }
 
-    fun linkContact(
-        personId: String,
-        contactId: String,
-        contactName: String?,
-        phoneNumbers: List<String> = emptyList(),
-        birthday: Birthday? = null,
-        city: String? = null,
-        address: String? = null,
-        country: String? = null,
-    ) {
-        val cleanId = contactId.trim().ifEmpty { return }
-        val cleanName = contactName?.trim()?.ifEmpty { null }
-        setLocalContactId(personId, cleanId)
-        dismissUnlinkedCallPrompt(cleanId)
-        val numbers = phoneNumbers.ifEmpty { PlatformPhoneIntegration.getPhoneNumbersForContact(cleanId) }
-        val uid = state.value.user?.uid
-        val hashes = if (uid != null && numbers.isNotEmpty()) hashPhoneNumbers(numbers, uid) else emptyList()
-        val cleanCity = city?.trim()?.ifEmpty { null }
-        val cleanAddress = address?.trim()?.ifEmpty { null }
-        val cleanCountry = country?.trim()?.ifEmpty { null }
-        var shouldGeocode = false
-        updatePerson(personId) { p ->
-            val hasLocation = !p.city.isNullOrBlank() ||
-                !p.address.isNullOrBlank() ||
-                !p.country.isNullOrBlank() ||
-                p.lat != null ||
-                p.lng != null
-            val nextCity = if (hasLocation) p.city else cleanCity
-            val nextAddress = if (hasLocation) p.address else cleanAddress
-            val nextCountry = if (hasLocation) p.country else cleanCountry
-            if (!hasLocation && nextCity != null && p.lat == null) {
-                shouldGeocode = true
-            }
-            p.copy(
-                contactName = cleanName,
-                contactPhoneHashes = (p.contactPhoneHashes + hashes).distinct(),
-                birthday = p.birthday ?: birthday,
-                city = nextCity,
-                address = nextAddress,
-                country = nextCountry,
-            )
+    private fun hashContactNumbers(contactId: String?, phoneNumbers: List<String>): List<String> {
+        val uid = state.value.user?.uid ?: return emptyList()
+        val numbers = phoneNumbers.ifEmpty {
+            contactId?.let { PlatformPhoneIntegration.getPhoneNumbersForContact(it) }.orEmpty()
         }
-        if (shouldGeocode) {
-            geocodeMissingCities()
-        }
+        return hashPhoneNumbers(numbers, uid)
     }
 
-    fun unlinkContact(personId: String) {
-        setLocalContactId(personId, null)
-        updatePerson(personId) { it.copy(contactName = null, contactPhoneHashes = emptyList()) }
-        showToast("Contact disconnected")
+    fun linkContact(personId: String, contactId: String, contactName: String?) {
+        val cleanId = contactId.trim().ifEmpty { return }
+        setLocalContactId(personId, cleanId)
+        dismissUnlinkedCallPrompt(cleanId)
+        val hashes = hashContactNumbers(cleanId, emptyList())
+        updatePerson(personId) { p ->
+            p.copy(
+                contactName = contactName?.trim()?.ifEmpty { null },
+                contactPhoneHashes = (p.contactPhoneHashes + hashes).distinct(),
+            )
+        }
     }
 }

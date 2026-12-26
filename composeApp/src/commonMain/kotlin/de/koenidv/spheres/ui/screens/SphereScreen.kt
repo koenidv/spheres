@@ -73,7 +73,7 @@ import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.ui.components.ButtonSize
 import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.theme.CardBg
-import de.koenidv.spheres.ui.components.Chip
+import de.koenidv.spheres.ui.components.PixelToggle
 import de.koenidv.spheres.ui.components.EmptyState
 import de.koenidv.spheres.ui.components.HealthRing
 import de.koenidv.spheres.ui.components.IconName
@@ -232,7 +232,7 @@ fun SphereScreen(
                                     }
                                     isRenaming = false
                                 }
-                                .autoFocus(delayMs = 0L)
+                                .autoFocus()
                         )
                     } else {
                         Text(
@@ -262,7 +262,7 @@ fun SphereScreen(
 
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    text = "${memberRows.size} ${if (memberRows.size == 1) "connection" else "connections"} in this sphere.",
+                    text = "${memberRows.size} ${if (memberRows.size == 1) "person" else "people"} in this sphere.",
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontSize = 16.sp,
@@ -282,7 +282,7 @@ fun SphereScreen(
                         onClick = { isAddingMembers = !isAddingMembers }
                     )
                     PixelButton(
-                        text = "New connection",
+                        text = "New person",
                         icon = IconName.PLUS,
                         variant = ButtonVariant.SECONDARY,
                         size = ButtonSize.SM,
@@ -307,7 +307,7 @@ fun SphereScreen(
                         PixelTextInput(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = "Search connections"
+                            placeholder = "Search your people"
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -499,7 +499,7 @@ private fun OptInFlowRow(
 ) {
     if (candidates.isEmpty()) {
         Text(
-            text = "No connections found.",
+            text = "Nobody found.",
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontSize = 14.sp,
@@ -518,15 +518,12 @@ private fun OptInFlowRow(
             val isDirectMember = p.sphereIds.contains(sphere.id)
             val isViaEvent = !isDirectMember && inSphere(p, sphere.id, events)
 
-            Chip(
+            PixelToggle(
                 label = p.name,
-                selected = isDirectMember || isViaEvent,
                 color = sphereColor,
-                onClick = {
-                    if (!isViaEvent) {
-                        SpheresStore.setMembership(p.id, sphere.id, !isDirectMember)
-                    }
-                }
+                on = isDirectMember || isViaEvent,
+                viaEvent = isViaEvent,
+                onToggle = { SpheresStore.setMembership(p.id, sphere.id, it) }
             )
         }
     }

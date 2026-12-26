@@ -1,5 +1,6 @@
 package de.koenidv.spheres
 
+import de.koenidv.spheres.ui.screens.HistoryScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -110,6 +111,7 @@ import de.koenidv.spheres.ui.components.PredictiveBackEasing
 import de.koenidv.spheres.ui.theme.Line
 import de.koenidv.spheres.data.LogMode
 import de.koenidv.spheres.data.SheetState
+import de.koenidv.spheres.data.ReminderPrompt
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.DueStatus
 import de.koenidv.spheres.domain.dueInfo
@@ -210,7 +212,7 @@ private fun isDetailRoute(path: String): Boolean =
 // The spheres list is only a pane layout on LARGE, where it is the left column of three
 private fun hasPane(path: String, large: Boolean): Boolean = when {
     path == "/spheres" -> large
-    else -> path in TABS || path == "/people" || path == "/people?search=1" ||
+    else -> path in TABS || path == "/people" || path == "/people?search=1" || path == "/history" ||
         path.startsWith("/spheres/") || path.startsWith("/events/")
 }
 
@@ -481,6 +483,7 @@ private fun ShellContent(windowClass: WindowClass) {
             currentPath.startsWith("/spheres") -> "spheres"
             currentPath == "/map" -> "map"
             currentPath == "/settings" -> "settings"
+            currentPath == "/history" -> "history"
             currentPath.startsWith("/people") -> "people"
             currentPath.startsWith("/person/") -> "person"
             currentPath.startsWith("/sphere/") -> "sphere"
@@ -653,6 +656,16 @@ private fun ShellContent(windowClass: WindowClass) {
     val personOrder = remember { PersonOrder() }
     var personMenu by remember { mutableStateOf<PersonMenuTarget?>(null) }
 
+    // Once the first person is in and nothing else is open. At an event there are more names to jot down first.
+    val offerReminders by ReminderPrompt.due.collectAsState()
+    val busy = state.sheet != null || personMenu != null || state.toast?.undo != null || currentPath.startsWith("/events/")
+    LaunchedEffect(offerReminders, busy) {
+        if (!offerReminders || busy) return@LaunchedEffect
+        delay(1600)
+        SpheresStore.dismissToast()
+        ReminderPrompt.show()
+    }
+
     val openPersonId = currentPath.takeIf { it.startsWith("/people/") }?.removePrefix("/people/")
 
     val runShortcut: (AppShortcut) -> Boolean = run@{ shortcut ->
@@ -699,7 +712,7 @@ private fun ShellContent(windowClass: WindowClass) {
         if (e.key == Key.Escape) {
             return@key when {
                 personMenu != null -> { personMenu = null; true }
-                state.sheet != null -> { SpheresStore.closeSheet(); true }
+                state.sheet != null -> { SpheresStore.backSheet(); true }
                 !rootFocused -> {
                     focusManager.clearFocus(force = true)
                     keyboard?.hide()
@@ -989,49 +1002,52 @@ private fun ShellContent(windowClass: WindowClass) {
                 contentAlignment = Alignment.TopCenter
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (windowClass.isCompact) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            screens()
-                            BottomNav(
+                    // The screens need the same place in every layout. Turning the phone would otherwise build them a
+                    // second time before the first ones are gone, and their transition can't be shared.
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (windowClass.hasFullSidebar) {
+                            NavSidebar(
                                 selectedTab = selectedTab,
+                                selectedPath = navPath,
+                                searchSelected = navPath == "/people?search=1",
+                                settingsSelected = navPath == "/settings",
+                                spheres = state.spheres,
                                 onTabSelect = selectTab,
                                 onAddClick = { SpheresStore.openSheet(SheetState.Action) },
-                                overdueCount = overdueCount,
-                                modifier = Modifier.align(Alignment.BottomCenter)
+                                onSearchClick = { if (currentPath != "/people?search=1") navigate("/people?search=1") },
+                                onSphereClick = selectSphere,
+                                onSettingsClick = { navigate("/settings") },
+                                overdueCount = overdueCount
+                            )
+                        } else if (!windowClass.isCompact) {
+                            NavRail(
+                                selectedTab = selectedTab,
+                                searchSelected = navPath == "/people?search=1",
+                                settingsSelected = navPath == "/settings",
+                                onTabSelect = selectTab,
+                                onAddClick = { SpheresStore.openSheet(SheetState.Action) },
+                                onSearchClick = { if (currentPath != "/people?search=1") navigate("/people?search=1") },
+                                onSettingsClick = { navigate("/settings") },
+                                overdueCount = overdueCount
                             )
                         }
-                    } else {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            if (windowClass.hasFullSidebar) {
-                                NavSidebar(
-                                    selectedTab = selectedTab,
-                                    selectedPath = navPath,
-                                    searchSelected = navPath == "/people?search=1",
-                                    settingsSelected = navPath == "/settings",
-                                    spheres = state.spheres,
-                                    onTabSelect = selectTab,
-                                    onAddClick = { SpheresStore.openSheet(SheetState.Action) },
-                                    onSearchClick = { if (currentPath != "/people?search=1") navigate("/people?search=1") },
-                                    onSphereClick = selectSphere,
-                                    onSettingsClick = { navigate("/settings") },
-                                    overdueCount = overdueCount
-                                )
-                            } else {
-                                NavRail(
-                                    selectedTab = selectedTab,
-                                    searchSelected = navPath == "/people?search=1",
-                                    settingsSelected = navPath == "/settings",
-                                    onTabSelect = selectTab,
-                                    onAddClick = { SpheresStore.openSheet(SheetState.Action) },
-                                    onSearchClick = { if (currentPath != "/people?search=1") navigate("/people?search=1") },
-                                    onSettingsClick = { navigate("/settings") },
-                                    overdueCount = overdueCount
-                                )
-                            }
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                                screens()
-                            }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(if (windowClass.isCompact) Modifier else Modifier.clipToBounds())
+                        ) {
+                            screens()
                         }
+                    }
+                    if (windowClass.isCompact) {
+                        BottomNav(
+                            selectedTab = selectedTab,
+                            onTabSelect = selectTab,
+                            onAddClick = { SpheresStore.openSheet(SheetState.Action) },
+                            overdueCount = overdueCount,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
                     }
 
             SheetHost(onNavigate = navigate)
@@ -1069,6 +1085,7 @@ private fun RouteContent(loc: String, onNavigate: (String) -> Unit) {
             onNavigate = onNavigate,
             focusSearch = loc == "/people?search=1"
         )
+        loc == "/history" -> HistoryScreen(onNavigate = onNavigate)
         loc == "/map" -> MapScreen(onNavigate = onNavigate)
         loc == "/settings" -> SettingsScreen(onNavigate = onNavigate)
         loc.startsWith("/spheres/") -> SphereScreen(
