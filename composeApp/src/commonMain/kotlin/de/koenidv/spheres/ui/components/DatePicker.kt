@@ -355,7 +355,7 @@ private fun PickerHeader(
             modifier = Modifier
                 .weight(1f)
                 .clip(PxClipShape)
-                .clickable(role = Role.Button, onClick = onToggleYearMode)
+                .handCursor().clickable(role = Role.Button, onClick = onToggleYearMode)
                 .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -467,7 +467,7 @@ private fun DayCell(
                 this.selected = selected
                 contentDescription = "${date.dayOfMonth} ${MonthNames[date.monthNumber - 1]} ${date.year}"
             }
-            .clickable(
+            .handCursor().clickable(
                 interactionSource = null,
                 indication = null,
                 role = Role.Button,
@@ -554,7 +554,7 @@ private fun YearCell(
             .heightIn(min = 40.dp)
             .pixelFill(PxClipShape, if (selected) Ink else FieldBg)
             .semantics { this.selected = selected }
-            .clickable(
+            .handCursor().clickable(
                 interactionSource = null,
                 indication = null,
                 role = Role.Button,

@@ -114,7 +114,7 @@ fun EntryRow(entry: Entry, person: Person? = null, onPersonClick: () -> Unit = {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (person != null) {
-            Box(modifier = Modifier.clickable(onClickLabel = "Open ${person.name}", onClick = onPersonClick).padding(end = 6.dp, bottom = 4.dp)) {
+            Box(modifier = Modifier.handCursor().clickable(onClickLabel = "Open ${person.name}", onClick = onPersonClick).padding(end = 6.dp, bottom = 4.dp)) {
                 PersonAvatar(person = person, colorHex = intervalInfo(person.intervalDays).color, size = 44.dp)
                 KindIcon(entry, 22.dp, Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp))
             }

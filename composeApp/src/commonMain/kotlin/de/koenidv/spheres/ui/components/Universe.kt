@@ -85,14 +85,14 @@ fun Universe(name: String, avatar: AvatarConfig?, people: List<Person>, onOpen: 
                             scaleY = shown.value
                         }
                         .semantics { contentDescription = person.name }
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpen(person) }
+                        .handCursor().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpen(person) }
                 )
             }
         }
         Box(
             modifier = Modifier
                 .semantics { contentDescription = "Change what you look like" }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onEditSelf)
+                .handCursor().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onEditSelf)
         ) {
             PixelAvatar(name = name, colorHex = "#9d7ce7", size = 72.dp, config = avatar)
         }

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.handCursor
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,7 +132,7 @@ private fun RowScope.Swatch(color: Color, label: String, selected: Boolean, onCl
 
 @Composable
 private fun Modifier.option(label: String, selected: Boolean, onClick: () -> Unit): Modifier =
-    semantics { contentDescription = label }.selectable(
+    semantics { contentDescription = label }.handCursor().selectable(
         selected = selected,
         interactionSource = remember { MutableInteractionSource() },
         indication = null,

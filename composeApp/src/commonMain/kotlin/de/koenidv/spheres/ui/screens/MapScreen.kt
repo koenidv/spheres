@@ -440,7 +440,8 @@ fun MapScreen(
                             .widthIn(max = 440.dp),
                         fill = Color.White,
                         shadow = Color(0xFFB4BCE0),
-                        lift = 3.dp
+                        lift = 3.dp,
+                        enabled = false
                     ) {
                         ScreenHeader(title = "Map", subtitle = subtitle, onSubtitleClick = onSubtitleClick)
                     }

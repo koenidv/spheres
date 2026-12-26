@@ -50,7 +50,7 @@ fun PixelToggle(
     PixelShell(
         modifier = modifier
             .heightIn(min = 44.dp)
-            .toggleable(
+            .handCursor().toggleable(
                 value = on,
                 interactionSource = source,
                 indication = null,
@@ -64,7 +64,8 @@ fun PixelToggle(
         fill = if (on) strong.fill else FieldBg,
         shadow = if (on) mixColors(strong.fill, Ink, 0.7f) else Color(0xFFD9D9D9),
         lift = 4.dp,
-        isPressed = pressed
+        isPressed = pressed,
+        enabled = !viaEvent
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 14.dp),

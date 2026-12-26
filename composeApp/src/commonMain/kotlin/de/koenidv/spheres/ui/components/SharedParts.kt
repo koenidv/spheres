@@ -128,7 +128,7 @@ fun PixelSwitch(on: Boolean, label: String, onChange: (Boolean) -> Unit, modifie
     Box(
         modifier = modifier
             .size(width = 56.dp, height = 32.dp)
-            .toggleable(
+            .handCursor().toggleable(
                 value = on,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

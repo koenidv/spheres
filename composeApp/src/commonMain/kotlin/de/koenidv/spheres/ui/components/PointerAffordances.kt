@@ -59,6 +59,9 @@ fun PublishPersonOrder(ids: List<String>) {
     }
 }
 
+/** The mouse turns into a hand, as nothing does that on the web by itself. */
+fun Modifier.handCursor(enabled: Boolean = true): Modifier = if (enabled) pointerHoverIcon(PointerIcon.Hand) else this
+
 /** Shows that a row can be clicked: a soft background that reaches a little beyond it. */
 @Composable
 fun Modifier.hoverHighlight(): Modifier {

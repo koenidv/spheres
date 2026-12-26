@@ -90,7 +90,7 @@ fun ColorField(value: String, onChange: (String) -> Unit) {
                         modifier = Modifier
                             .size(44.dp)
                             .semantics { contentDescription = if (hex in SPHERE_COLORS) "Color ${i + 1}" else "Your color $hex" }
-                            .selectable(
+                            .handCursor().selectable(
                                 selected = selected,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -109,7 +109,7 @@ fun ColorField(value: String, onChange: (String) -> Unit) {
                         .size(44.dp)
                         .semantics { contentDescription = if (open) "Close the color picker" else "Pick your own color" }
                         .clip(PxClipShape)
-                        .clickable(role = Role.Button) {
+                        .handCursor().clickable(role = Role.Button) {
                             haptic()
                             open = !open
                         }

@@ -105,13 +105,26 @@ fun PixelShell(
     shadow: Color? = null,
     lift: Dp = 0.dp,
     isPressed: Boolean = false,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val currentLift = if (isPressed) lift / 2f else lift
-    val faceOffset = if (isPressed) lift / 2f else 0.dp
+    val hover = remember { MutableInteractionSource() }
+    val isHovered by hover.collectIsHoveredAsState()
+    // Gives way a little under the mouse, and more when pressed
+    val faceOffset = when {
+        isPressed -> lift / 2f
+        isHovered && enabled -> minOf(1.dp, lift / 2f)
+        else -> 0.dp
+    }
+    val currentLift = lift - faceOffset
+    val flatFill = when {
+        isPressed -> Color.Black.copy(alpha = 0.06f)
+        isHovered && enabled -> Color.Black.copy(alpha = 0.04f)
+        else -> Color.Transparent
+    }
 
     Box(
-        modifier = modifier,
+        modifier = modifier.hoverable(hover).handCursor(enabled),
         propagateMinConstraints = true
     ) {
         if (lift > 0.dp && shadow != null) {
@@ -126,7 +139,7 @@ fun PixelShell(
             modifier = Modifier
                 .padding(bottom = lift)
                 .offset(y = faceOffset)
-                .pixelFill(PxClipShape, fill ?: if (isPressed) Color.Black.copy(alpha = 0.06f) else Color.Transparent),
+                .pixelFill(PxClipShape, fill ?: flatFill),
             contentAlignment = Alignment.Center,
             content = content
         )
@@ -200,7 +213,8 @@ fun PixelButton(
         fill = fill,
         shadow = shadow,
         lift = lift,
-        isPressed = isPressed && enabled
+        isPressed = isPressed && enabled,
+        enabled = enabled
     ) {
         CompositionLocalProvider(LocalContentColor provides textColor) {
             Row(
@@ -582,8 +596,12 @@ fun PixelPanel(
     val shadow = if (color != null) tintColor(color, 45) else Color(0xFFD9D9D9)
 
     val press = onClick != null
-    val currentLift = if (press && isPressed) 2.dp else 4.dp
-    val contentOffset = if (press && isPressed) 2.dp else 0.dp
+    val contentOffset = when {
+        press && isPressed -> 2.dp
+        press && isHovered && raised -> 1.dp
+        else -> 0.dp
+    }
+    val currentLift = 4.dp - contentOffset
 
     Box(
         modifier = modifier

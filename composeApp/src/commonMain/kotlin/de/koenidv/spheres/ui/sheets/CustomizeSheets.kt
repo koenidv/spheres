@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.domain.DETAILS_BLOCK
 import de.koenidv.spheres.ui.components.TileLabel
 import de.koenidv.spheres.ui.components.Tile
@@ -150,7 +151,7 @@ private fun IconField(value: String, color: Color, onChange: (String) -> Unit) {
                     modifier = Modifier
                         .size(44.dp)
                         .semantics { contentDescription = icon.name.lowercase() }
-                        .selectable(
+                        .handCursor().selectable(
                             selected = selected,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

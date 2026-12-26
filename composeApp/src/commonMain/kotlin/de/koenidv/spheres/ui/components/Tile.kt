@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -41,9 +42,11 @@ fun Tile(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val sink = if (pressed) 4.dp else if (on) 2.dp else 0.dp
+    val hovered by source.collectIsHoveredAsState()
+    val sink = if (pressed) 4.dp else if (on) 2.dp else if (hovered) 1.dp else 0.dp
     Column(
         modifier = modifier
+            .handCursor()
             .then(
                 if (isOption) {
                     Modifier.selectable(

@@ -152,7 +152,7 @@ fun PhotoCropDialog(
                         .size(40.dp)
                         .clip(PxClipShape)
                         .background(Color.White.copy(alpha = 0.12f))
-                        .clickable(enabled = !cropping) {
+                        .handCursor(!cropping).clickable(enabled = !cropping) {
                             onCancel()
                         },
                     contentAlignment = Alignment.Center
@@ -179,7 +179,7 @@ fun PhotoCropDialog(
                         .heightIn(min = 34.dp)
                         .clip(PxClipShape)
                         .background(if (canReset) Color.White.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable(enabled = canReset && !cropping) {
+                        .handCursor(canReset && !cropping).clickable(enabled = canReset && !cropping) {
                             zoom = 1f
                             offsetX = 0f
                             offsetY = 0f
@@ -466,9 +466,10 @@ private fun CropActionButton(
         shadow = shadow,
         lift = 4.dp,
         isPressed = pressed && enabled,
+        enabled = enabled,
         modifier = modifier
             .heightIn(min = 56.dp)
-            .clickable(
+            .handCursor().clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,

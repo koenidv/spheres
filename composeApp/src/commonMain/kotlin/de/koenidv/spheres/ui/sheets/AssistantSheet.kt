@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.ui.components.PixelDropdownItem
 import de.koenidv.spheres.ui.components.PixelDropdown
 import de.koenidv.spheres.ui.components.PixelTextButton
@@ -351,7 +352,7 @@ private fun CopyField(label: String, value: String, shown: String = value, hint:
                 .heightIn(min = 48.dp)
                 .clip(PxClipShape)
                 .background(FieldBg)
-                .clickable(onClickLabel = "Copy ${label.lowercase()}") { copy(value) }
+                .handCursor().clickable(onClickLabel = "Copy ${label.lowercase()}") { copy(value) }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)

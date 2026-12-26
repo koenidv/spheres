@@ -579,7 +579,7 @@ fun Radar(
                                             modifier = Modifier
                                                 .offset { cellOffset(si, c) }
                                                 .size(layout.cellW.dp, layout.cellH.dp)
-                                                .clickable(
+                                                .handCursor().clickable(
                                                     interactionSource = interactionSource,
                                                     indication = null,
                                                     onClick = { onAddClick(band.days) }

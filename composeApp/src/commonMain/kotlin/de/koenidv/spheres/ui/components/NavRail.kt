@@ -84,7 +84,7 @@ fun NavRail(
             PixelShell(
                 modifier = Modifier
                     .size(56.dp)
-                    .clickable(interactionSource = addInteraction, indication = null, onClick = onAddClick),
+                    .handCursor().clickable(interactionSource = addInteraction, indication = null, onClick = onAddClick),
                 fill = Ink,
                 shadow = Color(0xFF8A8A8A),
                 lift = 4.dp,
@@ -223,7 +223,7 @@ fun NavSidebar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
-                    .clickable(interactionSource = addInteraction, indication = null, onClick = onAddClick),
+                    .handCursor().clickable(interactionSource = addInteraction, indication = null, onClick = onAddClick),
                 fill = Ink,
                 shadow = Color(0xFF8A8A8A),
                 lift = 4.dp,

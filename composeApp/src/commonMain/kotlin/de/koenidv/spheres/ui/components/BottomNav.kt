@@ -107,7 +107,7 @@ fun BottomNav(
                         modifier = Modifier
                             .offset(y = (-20).dp)
                             .size(56.dp)
-                            .clickable(
+                            .handCursor().clickable(
                                 interactionSource = addInteraction,
                                 indication = null,
                                 onClick = onAddClick

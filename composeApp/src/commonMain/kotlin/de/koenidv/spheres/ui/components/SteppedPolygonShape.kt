@@ -171,5 +171,6 @@ fun Modifier.pixelClickable(
         .then(if (touched) Modifier.clip(shape) else Modifier)
         .pixelFill(shape, fill)
         .pixelFill(shape, if (hovered && enabled) hover else Color.Transparent)
+        .handCursor(enabled)
         .combinedClickable(source, LocalIndication.current, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick)
 }

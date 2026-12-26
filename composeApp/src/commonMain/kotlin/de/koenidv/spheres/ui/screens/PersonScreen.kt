@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.domain.Fact
 import de.koenidv.spheres.domain.DetailField
 import de.koenidv.spheres.ui.components.PixelDropdownItem
@@ -917,7 +918,7 @@ private fun DoneCheck(done: Boolean, label: String, color: Color, onChange: (Boo
     val strong = remember(color) { labelColors(color).fill }
     Box(
         modifier = Modifier
-            .toggleable(value = done, role = Role.Checkbox) {
+            .handCursor().toggleable(value = done, role = Role.Checkbox) {
                 haptic(if (it) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
                 onChange(it)
             }

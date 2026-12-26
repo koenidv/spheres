@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
@@ -406,7 +407,7 @@ fun EventScreen(
                                     else -> Ink.copy(alpha = 0.25f)
                                 }
                             )
-                            .clickable(enabled = isHardLimit || parsed.name.isNotBlank()) {
+                            .handCursor(isHardLimit || parsed.name.isNotBlank()).clickable(enabled = isHardLimit || parsed.name.isNotBlank()) {
                                 if (isHardLimit) {
                                     SpheresStore.openSheet(SheetState.Paywall(reason = paywallReason))
                                 } else {

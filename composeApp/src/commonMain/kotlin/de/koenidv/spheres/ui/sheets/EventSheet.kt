@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import androidx.compose.foundation.layout.heightIn
@@ -142,7 +143,7 @@ fun EventSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .toggleable(value = alsoPeople, role = Role.Checkbox) {
+                        .handCursor().toggleable(value = alsoPeople, role = Role.Checkbox) {
                             haptic(if (it) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
                             alsoPeople = it
                         },

@@ -356,7 +356,7 @@ fun MapPin(
                 .then(if (onClick != null && single) Modifier.contextMenu(MenuSubject.OfPerson(people[0].id)) else Modifier)
                 .offset(y = -lift)
                 .then(
-                    if (onClick != null) Modifier.clickable(
+                    if (onClick != null) Modifier.handCursor().clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onClick
@@ -522,7 +522,7 @@ fun UserLocationMarker(
                 alpha = appear.value.coerceIn(0f, 1f)
             }
             .then(
-                if (onClick != null) Modifier.clickable(
+                if (onClick != null) Modifier.handCursor().clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onClick

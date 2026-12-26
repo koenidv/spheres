@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.domain.detailsToAsk
 import de.koenidv.spheres.ui.components.iconNamed
 import de.koenidv.spheres.ui.theme.strongOnTint
@@ -775,7 +776,7 @@ class PersonDraft(
                     photoUrl = photoUrl,
                     photoOverride = photoBitmap,
                     size = 148.dp,
-                    modifier = Modifier.clickable(onClick = onClick)
+                    modifier = Modifier.handCursor().clickable(onClick = onClick)
                 )
             }
             actions()
