@@ -396,7 +396,7 @@ fun PixelDropdown(open: Boolean, onDismiss: () -> Unit, content: @Composable Col
 }
 
 @Composable
-fun PixelDropdownItem(text: String, selected: Boolean = false, onClick: () -> Unit) {
+fun PixelDropdownItem(text: String, selected: Boolean = false, icon: IconName? = null, tint: Color = Ink, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Text(
@@ -404,6 +404,9 @@ fun PixelDropdownItem(text: String, selected: Boolean = false, onClick: () -> Un
                 style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Ink)
             )
         },
+        leadingIcon = if (icon != null) {
+            { PixelIcon(name = icon, size = 18.dp, tint = tint) }
+        } else null,
         trailingIcon = if (selected) {
             { PixelIcon(name = IconName.CHECK, size = 18.dp, tint = Ink) }
         } else null,

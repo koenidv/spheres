@@ -396,19 +396,25 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
     val start = remember { rhythmUnits(existing?.days ?: 21) }
     var count by remember { mutableStateOf(start.first) }
     var unit by remember { mutableStateOf(start.second) }
-    var name by remember { mutableStateOf(existing?.label?.takeIf { it != rhythmText(existing.days) }.orEmpty()) }
+    var name by remember { mutableStateOf(existing?.label ?: rhythmText(21)) }
     var color by remember { mutableStateOf(existing?.color ?: "#8bc34a") }
-    HoldBackWhile(name.isNotBlank() && name != existing?.label)
+    HoldBackWhile(existing != null && (name != existing.label || count * unit.days != existing.days || color != existing.color))
 
     val days = count * unit.days
     fun change(newCount: Int, newUnit: RhythmUnit = unit) {
+        // The name goes along, unless it's their own
+        val named = name.isNotBlank() && name.trim() != rhythmText(count * unit.days)
         unit = newUnit
         count = newCount.coerceIn(1, minOf(99, MOST_DAYS / newUnit.days))
+        if (!named) name = rhythmText(count * unit.days)
     }
     val taken = remember(days) { allRhythms.firstOrNull { it.days == days && it.days != existing?.days } }
 
     SheetForm {
-        LookPreview(IconName.CLOCK, parseHexColor(color), name.ifBlank { rhythmText(days) }, if (name.isBlank()) "A ring of its own on your radar" else rhythmText(days))
+        LookPreview(IconName.CLOCK, parseHexColor(color), name.ifBlank { rhythmText(days) }, if (name.isBlank() || name.trim() == rhythmText(days)) "A ring of its own on your radar" else rhythmText(days))
+        Field(label = "Name") {
+            PixelTextInput(value = name, onValueChange = { name = it }, placeholder = rhythmText(days))
+        }
         Question("How often?") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -440,9 +446,6 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
                     style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
                 )
             }
-        }
-        Field(label = "Name (optional)") {
-            PixelTextInput(value = name, onValueChange = { name = it }, placeholder = rhythmText(days))
         }
         ColorField(value = color, onChange = { color = it })
         SaveAndDelete(

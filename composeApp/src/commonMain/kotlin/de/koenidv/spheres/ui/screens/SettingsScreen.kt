@@ -1,5 +1,25 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.EntryKind
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import de.koenidv.spheres.data.AppState
+import de.koenidv.spheres.domain.Customization
+import de.koenidv.spheres.ui.components.PanelClipShape
+import de.koenidv.spheres.ui.components.pixelClickable
+import de.koenidv.spheres.ui.components.iconNamed
+import de.koenidv.spheres.ui.components.Universe
+import de.koenidv.spheres.ui.theme.strongOnTint
+import de.koenidv.spheres.ui.theme.QuarterlyBlue
+import de.koenidv.spheres.ui.theme.HalfYearlyGreen
+import de.koenidv.spheres.ui.theme.Coral
+import de.koenidv.spheres.ui.theme.Amber
 import de.koenidv.spheres.ui.components.DeleteDialog
 import de.koenidv.spheres.ui.components.withPrice
 import de.koenidv.spheres.ui.components.PixelAlert
@@ -87,80 +107,133 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
 import kotlinx.datetime.toLocalDateTime
 
+/** How much of the free limit is used, with a pixel for each one. */
 @Composable
-private fun UsageBarRow(
-    label: String,
-    count: Int,
-    limit: Int,
-    fillColor: Color,
-) {
-    val fraction = (count.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+private fun UsageBar(label: String, count: Int, limit: Int, color: Color) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f)))
+            Text("$count of $limit", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (count >= limit) color else Color.White))
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (i in 0 until limit) Box(Modifier.weight(1f).fillMaxHeight().background(if (i < count) color else Color.White.copy(alpha = 0.16f)))
+        }
+    }
+}
+
+/** Where the stars are, from 0 to 1 across the sky. */
+private val Stars = listOf(
+    0.93f to 0.05f, 0.70f to 0.04f, 0.86f to 0.10f, 0.97f to 0.17f, 0.42f to 0.03f, 0.78f to 0.09f, 0.985f to 0.36f, 0.02f to 0.33f, 0.98f to 0.60f,
+    0.025f to 0.66f, 0.10f to 0.92f, 0.22f to 0.96f, 0.80f to 0.89f, 0.93f to 0.95f, 0.70f to 0.97f, 0.03f to 0.84f
+)
+private val StarColors = listOf(Color.White, WeeklyPink, Color.White, MonthlyPurple, QuarterlyBlue, Color.White, HalfYearlyGreen, Amber)
+private val Night = Color(0xFF17122B)
+private val UntrackedGrey = Color(0xFF8A8A8A)
+
+/** What Unlimited is about, under a sky full of stars. */
+@Composable
+private fun UnlimitedPanel(state: AppState) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .pixelFill(PanelClipShape, Night)
+            .drawBehind {
+                Stars.forEachIndexed { i, (x, y) ->
+                    val star = (if (i % 3 == 0) 4.dp else 2.dp).toPx()
+                    drawRect(StarColors[i % StarColors.size].copy(alpha = 0.8f), Offset(x * (size.width - star * 3), y * size.height), Size(star, star))
+                }
+            }
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PixelIcon(name = IconName.SPARKLE, size = 24.dp, tint = Amber)
+                Text("Spheres Unlimited", style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Color.White))
+            }
             Text(
-                text = label,
-                style = TextStyle(
-                    fontFamily = SansFontFamily(),
-                    fontSize = 13.sp,
-                    color = Ink.copy(alpha = 0.78f)
-                )
-            )
-            Text(
-                text = "$count / $limit",
-                style = TextStyle(
-                    fontFamily = SansFontFamily(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    color = if (count >= limit) WeeklyPink else Ink
-                )
+                text = "Room for everyone who matters, and an app that's all yours. Pay once, keep it forever.",
+                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.8f))
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .pixelFill(PxClipShape, Color.White)
-        ) {
-            if (fraction > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(fraction = fraction)
-                        .background(fillColor)
-                )
+        UsageBar("People", state.people.size, FREE_CONNECTIONS_LIMIT, WeeklyPink)
+        UsageBar("Spheres", state.spheres.size, FREE_SPHERES_LIMIT, QuarterlyBlue)
+        Column {
+            PixelButton(
+                text = if (state.isPurchasing) "Processing…" else withPrice(if (isWebPlatform) "Get Unlimited" else "Unlock forever", state.unlimitedPrice),
+                variant = ButtonVariant.SECONDARY,
+                size = ButtonSize.LG,
+                fullWidth = true,
+                enabled = !state.isPurchasing,
+                onClick = { SpheresStore.openSheet(SheetState.Paywall(reason = PaywallReason.Settings)) }
+            )
+            PixelTextButton(
+                if (isWebPlatform) "I already have it" else "Restore purchase",
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White.copy(alpha = 0.75f),
+                enabled = !state.isPurchasing,
+                onClick = { SpheresStore.restorePurchases() }
+            )
+        }
+    }
+}
+
+/** Leads to [CustomizeScreen], with a look at what's in there. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomizeCard(custom: Customization, unlocked: Boolean, onOpen: () -> Unit) {
+    Card(color = MonthlyPurple, onClick = onOpen) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CardLabel(title = "Make it yours", icon = IconName.SLIDERS, color = MonthlyPurple, right = { RowChevron() })
+            Text(
+                text = "What's on a person's page, your rhythms, and the ways you're in touch." + if (unlocked) "" else " Comes with Unlimited.",
+                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Ink.copy(alpha = 0.7f))
+            )
+            val looks = custom.blocks.filter { it.kind != null }.map { it.icon to it.color } + custom.interactionTypes.map { it.icon to it.color }
+            FlowRow(
+                modifier = Modifier.padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxLines = 1
+            ) {
+                for ((icon, color) in looks) LookIcon(iconNamed(icon), parseHexColor(color), size = 36.dp)
             }
         }
     }
 }
 
-/** Leads to [CustomizeScreen]. */
+/** A big number with what it counts. */
 @Composable
-private fun CustomizeCard(unlocked: Boolean, onOpen: () -> Unit) {
-    Card(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-                CardLabel(title = "Customize", icon = IconName.SLIDERS)
-                Text(
-                    text = "Your own lists, dates, rhythms and interactions",
-                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 24.sp, color = Ink)
-                )
-                if (!unlocked) Text(
-                    text = "Comes with Unlimited",
-                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, color = Muted),
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-            RowChevron()
+private fun Stat(count: Int, one: String, many: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier.pixelClickable(PxClipShape, tintColor(color, 18), onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("$count", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, color = strongOnTint(color)))
+        Text(if (count == 1) one else many, maxLines = 1, style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, lineHeight = 18.sp, color = Ink.copy(alpha = 0.7f)))
+    }
+}
+
+/** Rows that belong together. */
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CardLabel(title = title)
+            content()
         }
     }
 }
+
+@Composable
+private fun SettingRow(
+    icon: IconName,
+    color: Color,
+    title: String,
+    subtitle: String? = null,
+    trailing: @Composable () -> Unit = {},
+    onClick: () -> Unit
+) = LookRow(icon, color, title, subtitle, fill = tintColor(color, 22), trailing = trailing, onClick = onClick)
 
 @Composable
 fun SettingsScreen(
@@ -245,375 +318,121 @@ fun SettingsScreen(
             if (LocalWindowClass.current.isCompact) BackHeader("Settings", onBack = { onNavigate("..") })
             else ScreenHeader(title = "Settings")
 
+            val shownPeople = remember(state.people, state.entries) {
+                val lastSeen = state.entries.groupBy { it.personId }.mapValues { (_, entries) -> entries.maxOf { it.at } }
+                state.people.sortedByDescending { lastSeen[it.id] ?: 0L }
+            }
+            Universe(
+                name = user?.name ?: "You",
+                avatar = state.profile.avatar,
+                people = shownPeople,
+                onOpen = { onNavigate("/people/${it.id}") },
+                onEditSelf = { SpheresStore.openSheet(SheetState.MyFace) }
+            )
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (state.paywallEnabled) {
-                    if (state.isUnlimited) {
-                        PixelPanel(
-                            color = parseHexColor("#3fbf9f"),
-                            raised = true
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .pixelFill(PxClipShape, Color.White),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    PixelIcon(
-                                        name = IconName.SPARKLE,
-                                        size = 22.dp,
-                                        tint = parseHexColor("#3fbf9f")
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Spheres Unlimited · Active",
-                                        style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 20.sp,
-                                            lineHeight = 22.sp,
-                                            color = Ink
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "Thank you! You have room for everyone, forever.",
-                                        style = TextStyle(
-                                            fontFamily = SansFontFamily(),
-                                            fontSize = 13.sp,
-                                            lineHeight = 18.sp,
-                                            color = Ink.copy(alpha = 0.72f)
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        PixelPanel(
-                            color = MonthlyPurple,
-                            raised = true
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    PixelIcon(
-                                        name = IconName.SPARKLE,
-                                        size = 20.dp,
-                                        tint = MonthlyPurple
-                                    )
-                                    Text(
-                                        text = "Spheres Unlimited",
-                                        style = TextStyle(
-                                            fontFamily = PixelFontFamily(),
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 20.sp,
-                                            lineHeight = 24.sp,
-                                            color = Ink
-                                        ),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (state.unlimitedPrice.isNotBlank()) SpherePill(
-                                        label = "${state.unlimitedPrice} · ONCE",
-                                        color = tintColor(WeeklyPink, 35)
-                                    )
-                                }
-
-                                Text(
-                                    text = "Room for everyone who matters. Pay once, keep it forever.",
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                        color = Ink.copy(alpha = 0.72f)
-                                    )
-                                )
-
-                                UsageBarRow(
-                                    label = "People",
-                                    count = state.people.size,
-                                    limit = FREE_CONNECTIONS_LIMIT,
-                                    fillColor = WeeklyPink
-                                )
-
-                                UsageBarRow(
-                                    label = "Spheres",
-                                    count = state.spheres.size,
-                                    limit = FREE_SPHERES_LIMIT,
-                                    fillColor = MonthlyPurple
-                                )
-
-                                PixelButton(
-                                    text = if (state.isPurchasing) "Processing…" else withPrice(if (isWebPlatform) "Get Unlimited" else "Unlock forever", state.unlimitedPrice),
-                                    icon = IconName.SPARKLE,
-                                    variant = ButtonVariant.PRIMARY,
-                                    size = ButtonSize.MD,
-                                    fullWidth = true,
-                                    enabled = !state.isPurchasing,
-                                    onClick = {
-                                        SpheresStore.openSheet(SheetState.Paywall(reason = PaywallReason.Settings))
-                                    }
-                                )
-
-                                PixelTextButton(
-                                    if (isWebPlatform) "I already have it" else "Restore purchase",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !state.isPurchasing,
-                                    onClick = { SpheresStore.restorePurchases() }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                CustomizeCard(unlocked = state.isUnlimited, onOpen = { onNavigate("/settings/customize") })
-
-                Card {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        CardLabel(title = "Account", icon = IconName.USER)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            PixelAvatar(
-                                name = user?.name ?: "You",
-                                colorHex = INTERVALS.getOrNull(2)?.color ?: "#9d7ce7",
-                                size = 48.dp
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = user?.name ?: "You",
-                                    style = TextStyle(
-                                        fontFamily = PixelFontFamily(),
-                                        fontSize = 20.sp,
-                                        lineHeight = 26.sp,
-                                        color = Ink
-                                    )
-                                )
-                                if (!user?.email.isNullOrBlank()) {
-                                    Text(
-                                        text = user!!.email!!,
-                                        style = TextStyle(
-                                            fontFamily = SansFontFamily(),
-                                            fontSize = 14.sp,
-                                            color = Muted
-                                        )
-                                    )
-                                }
-                            }
-                            var accountMenuOpen by remember { mutableStateOf(false) }
-                            Box {
-                                PixelIconButton(
-                                    icon = IconName.MORE,
-                                    tint = Muted,
-                                    onClick = { accountMenuOpen = true }
-                                )
-                                PixelDropdown(open = accountMenuOpen, onDismiss = { accountMenuOpen = false }) {
-                                    PixelDropdownItem("Download my data") {
-                                        accountMenuOpen = false
-                                        val date = Instant.fromEpochMilliseconds(currentTimeMillis())
-                                            .toLocalDateTime(systemTimeZone()).date
-                                        shareJsonFile("spheres-$date.json", SpheresStore.exportData())
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        PixelButton(
-                            text = "Sign out",
-                            icon = IconName.LOGOUT,
-                            variant = ButtonVariant.SECONDARY,
-                            size = ButtonSize.MD,
-                            fullWidth = true,
-                            onClick = { SpheresStore.signOut() }
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Can't be undone, so this one asks first
-                        DeleteButton(
-                            text = if (deleting) "Deleting account…" else "Delete account",
-                            enabled = !deleting,
-                            onClick = {
-                                deleteError = null
-                                deleteConfirm = true
-                            }
-                        )
-
-                        if (deleteError != null) {
-                            Text(
-                                text = deleteError!!,
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 13.sp,
-                                    color = DangerText
-                                ),
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                }
-
-                Card {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        CardLabel(title = "Reminders", icon = IconName.BELL)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = if (notificationsSupported) {
-                                    "Remind me of people and birthdays"
-                                } else {
-                                    "This device can't show reminders"
-                                },
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 15.sp,
-                                    lineHeight = 24.sp,
-                                    color = Ink
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            PixelSwitch(on = notificationsGranted, label = "Reminders", enabled = notificationsSupported, onChange = {
-                                if (notificationsGranted) {
-                                    SpheresStore.showToast("You can turn these off in your phone's settings.")
-                                } else {
-                                    scope.launch {
-                                        val granted = PlatformNotifications.requestPermission()
-                                        notificationsGranted = granted
-                                        if (granted) {
-                                            haptic(Haptic.TOGGLE_ON)
-                                            SpheresStore.syncReminders()
-                                        }
-                                        SpheresStore.showToast(
-                                            if (granted) "Reminders are on!" else "No problem, no reminders then"
-                                        )
-                                    }
-                                }
-                            })
-                        }
-
-                        if (notificationsSupported) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "We'll nudge you around 9 in the morning. On Fridays you also hear about everyone who's been waiting a while.",
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontSize = 13.sp,
-                                    color = Muted
-                                )
-                            )
-                        }
-                    }
-                }
-
-                if (phoneSupported) {
-                    Card {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            CardLabel(title = "Phone calls", icon = IconName.PHONE)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    text = "Count long calls as interactions",
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontSize = 15.sp,
-                                        lineHeight = 24.sp,
-                                        color = Ink
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                PixelSwitch(on = state.phoneIntegrationEnabled, label = "Phone calls", onChange = { on ->
-                                    if (on) {
-                                        phoneDisclosure = true
-                                    } else {
-                                        haptic(Haptic.TOGGLE_OFF)
-                                        SpheresStore.setPhoneIntegrationEnabled(false)
-                                    }
-                                })
-                            }
-
-                            if (phoneSupported) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Works for people linked to a phone contact.",
-                                    style = TextStyle(
-                                        fontFamily = SansFontFamily(),
-                                        fontSize = 13.sp,
-                                        color = Muted
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AssistantAccessCard()
-
-                if (isWebPlatform) {
-                    PixelButton(
-                        text = "Keyboard shortcuts",
-                        variant = ButtonVariant.SECONDARY,
-                        size = ButtonSize.MD,
-                        fullWidth = true,
-                        modifier = Modifier.padding(top = 16.dp),
-                        onClick = { ShortcutHelp.open.value = true }
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Text(user?.name ?: "You", textAlign = TextAlign.Center, style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 26.sp, lineHeight = 32.sp, color = Ink))
+                if (!user?.email.isNullOrBlank()) Text(user?.email.orEmpty(), style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted))
+                if (state.paywallEnabled && state.isUnlimited) Row(
+                    modifier = Modifier.padding(top = 10.dp).pixelFill(PxClipShape, Night).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val previewColors = INTERVALS.take(3).map { it.color } + UNTRACKED_COLOR
-                        for (c in previewColors) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .background(parseHexColor(c))
-                            )
+                    PixelIcon(name = IconName.SPARKLE, size = 16.dp, tint = Amber)
+                    Text("Unlimited, forever", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White))
+                }
+            }
+
+            val yours: @Composable ColumnScope.() -> Unit = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat(state.people.size, "person", "people", WeeklyPink, Modifier.weight(1f)) { onNavigate("/") }
+                    Stat(state.spheres.size, "sphere", "spheres", MonthlyPurple, Modifier.weight(1f)) { onNavigate("/spheres") }
+                    Stat(state.entries.count { it.kind != EntryKind.NOTE }, "interaction", "interactions", QuarterlyBlue, Modifier.weight(1f)) { onNavigate("/history") }
+                }
+                if (state.paywallEnabled && !state.isUnlimited) UnlimitedPanel(state)
+                CustomizeCard(state.customization, unlocked = state.isUnlimited, onOpen = { onNavigate("/settings/customize") })
+            }
+
+            fun toggleReminders() {
+                if (notificationsGranted) {
+                    SpheresStore.showToast("You can turn these off in your phone's settings.")
+                    return
+                }
+                scope.launch {
+                    val granted = PlatformNotifications.requestPermission()
+                    notificationsGranted = granted
+                    if (granted) {
+                        haptic(Haptic.TOGGLE_ON)
+                        SpheresStore.syncReminders()
+                    }
+                    SpheresStore.showToast(if (granted) "Reminders are on!" else "No problem, no reminders then")
+                }
+            }
+            fun toggleCalls() {
+                if (!state.phoneIntegrationEnabled) {
+                    phoneDisclosure = true
+                    return
+                }
+                haptic(Haptic.TOGGLE_OFF)
+                SpheresStore.setPhoneIntegrationEnabled(false)
+            }
+
+            val app: @Composable ColumnScope.() -> Unit = {
+                SettingsGroup("Staying in touch") {
+                    if (notificationsSupported) SettingRow(
+                        icon = IconName.BELL,
+                        color = Amber,
+                        title = "Reminders",
+                        subtitle = "Around 9 in the morning, for people and birthdays",
+                        trailing = { PixelSwitch(on = notificationsGranted, label = "Reminders", onChange = { toggleReminders() }) },
+                        onClick = { toggleReminders() }
+                    )
+                    if (phoneSupported) SettingRow(
+                        icon = IconName.PHONE,
+                        color = QuarterlyBlue,
+                        title = "Phone calls",
+                        subtitle = "Count long calls with people linked to a contact",
+                        trailing = { PixelSwitch(on = state.phoneIntegrationEnabled, label = "Phone calls", onChange = { toggleCalls() }) },
+                        onClick = { toggleCalls() }
+                    )
+                    AssistantRow()
+                }
+                SettingsGroup("Your account") {
+                    SettingRow(IconName.DOWNLOAD, HalfYearlyGreen, "Download my data", "Everything in one file") {
+                        val date = Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(systemTimeZone()).date
+                        shareJsonFile("spheres-$date.json", SpheresStore.exportData())
+                    }
+                    if (isWebPlatform) SettingRow(IconName.STAR, WeeklyPink, "Keyboard shortcuts", "Get around faster") { ShortcutHelp.open.value = true }
+                    SettingRow(IconName.LOGOUT, UntrackedGrey, "Sign out") { SpheresStore.signOut() }
+                    // Can't be undone, so this one asks first
+                    SettingRow(IconName.TRASH, Coral, if (deleting) "Deleting account…" else "Delete account", deleteError) {
+                        if (!deleting) {
+                            deleteError = null
+                            deleteConfirm = true
                         }
                     }
-                    Text(
-                        text = "Spheres by Florian",
-                        style = TextStyle(
-                            fontFamily = SansFontFamily(),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            color = Muted
-                        )
-                    )
-                    PixelIcon(name = IconName.RADAR, size = 16.dp, tint = Muted)
                 }
+            }
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                if (maxWidth >= 728.dp) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = yours)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = app)
+                } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    yours()
+                    app()
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                PixelIcon(name = IconName.RADAR, size = 16.dp, tint = Muted)
+                Text("Spheres by Florian", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Muted))
             }
         }
         StatusBarFade(scrolled = { pageScroll.value })

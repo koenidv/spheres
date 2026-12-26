@@ -40,19 +40,22 @@ class CustomizationTest {
                     CustomRhythm(days = 30, label = "Mine", color = "#333333"),
                 )
             )
-            assertEquals(listOf(7, 10, 14, 21, 30, 90, 180, 365), allRhythms.map { it.days })
+            assertEquals(listOf(7, 10, 21, 30, 90, 365), allRhythms.map { it.days })
             assertEquals("Mine", intervalInfo(30).label)
             assertEquals("Ten days", intervalInfo(10).label)
             assertEquals("#222222", intervalInfo(10).color)
             // Built-in ones can go, but never all of them without anything instead
             useRhythms(listOf(CustomRhythm(days = 10, label = "Ten days", color = "#222222")), hidden = listOf(7, 365))
-            assertEquals(listOf(10, 14, 30, 90, 180), allRhythms.map { it.days })
+            assertEquals(listOf(10, 30, 90), allRhythms.map { it.days })
+            // Those that aren't there by default are for whoever already uses them
+            useRhythms(emptyList(), hidden = listOf(7), inUse = setOf(14, 30, 45))
+            assertEquals(listOf(14, 30, 90, 365), allRhythms.map { it.days })
             useRhythms(emptyList(), hidden = INTERVALS.map { it.days })
-            assertEquals(INTERVALS, allRhythms)
+            assertEquals(DEFAULT_RHYTHMS, allRhythms)
             // Not an own rhythm any more, so it's written out
             useRhythms(emptyList())
             assertEquals("Every 3 weeks", intervalInfo(21).label)
-            assertEquals(INTERVALS.map { it.days }, allRhythms.map { it.days })
+            assertEquals(DEFAULT_RHYTHMS.map { it.days }, allRhythms.map { it.days })
         } finally {
             useRhythms(emptyList())
         }

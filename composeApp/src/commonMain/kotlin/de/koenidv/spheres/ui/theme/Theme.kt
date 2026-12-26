@@ -1,6 +1,5 @@
 package de.koenidv.spheres.ui.theme
 
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.LocalRippleConfiguration
@@ -162,13 +161,13 @@ private val LightColorScheme = lightColorScheme(
     onError = Color.White
 )
 
-/** Quieter than Material's under the mouse, as most of what can be tapped has a color already. */
+/** Nothing under the mouse: pixelClickable and hoverHighlight show that themselves, behind what's there and with pixel corners. */
 @OptIn(ExperimentalMaterial3Api::class)
 private val Ripples = ripples(Color.Unspecified)
 
 /** For what can be tapped on something that has [color], so that it's tinted instead of grey. */
 @OptIn(ExperimentalMaterial3Api::class)
-fun ripples(color: Color) = RippleConfiguration(color, rippleAlpha = RippleAlpha(draggedAlpha = 0.1f, focusedAlpha = 0.1f, hoveredAlpha = if (color.isSpecified) 0.09f else 0.045f, pressedAlpha = 0.1f))
+fun ripples(color: Color) = RippleConfiguration(color, rippleAlpha = RippleAlpha(draggedAlpha = 0.1f, focusedAlpha = 0.1f, hoveredAlpha = 0f, pressedAlpha = 0.1f))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

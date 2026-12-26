@@ -60,6 +60,9 @@ val INTERVALS: List<IntervalSpec> = listOf(
     IntervalSpec(365, "Yearly", "#f0a83c"),
 )
 
+/** What everyone starts with. The others in [INTERVALS] are there for those who use them, or add them in Customize. */
+val DEFAULT_RHYTHMS: List<IntervalSpec> = INTERVALS.filter { it.days != 14 && it.days != 180 }
+
 const val UNTRACKED_COLOR = "#8a8a8a"
 
 data class IntervalInfo(val days: Int?, val label: String, val color: String)

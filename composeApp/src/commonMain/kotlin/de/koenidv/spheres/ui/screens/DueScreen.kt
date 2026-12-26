@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import androidx.compose.foundation.border
 import de.koenidv.spheres.domain.lists
 import de.koenidv.spheres.domain.inUse
 import de.koenidv.spheres.domain.has
@@ -679,7 +680,7 @@ private fun DueRow(
         left = swipeLeft,
         right = swipeRight
     ) {
-        PixelPanel {
+        PixelPanel(modifier = if (LocalSelectedPersonId.current == person.id) Modifier.border(2.dp, Ink, PxClipShape) else Modifier) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -687,9 +688,6 @@ private fun DueRow(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .then(
-                            if (LocalSelectedPersonId.current == person.id) Modifier.background(Ink.copy(alpha = 0.06f)) else Modifier
-                        )
                         .contextMenu(MenuSubject.OfPerson(person.id))
                         .hoverHighlight()
                         .clickable(onClick = onOpen),

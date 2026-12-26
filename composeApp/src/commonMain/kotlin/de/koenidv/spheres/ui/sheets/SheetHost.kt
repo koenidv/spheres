@@ -66,6 +66,7 @@ fun SheetHost(
         }
         is SheetState.FactEdit -> "Remember about ${nameOf(activeSheet.personId)}"
         is SheetState.ItemEdit -> state.customization.blocks.firstOrNull { it.id == activeSheet.listId }?.name?.let { "$it · ${nameOf(activeSheet.personId)}" }
+        is SheetState.MyFace -> "This is you"
         is SheetState.TextEdit -> state.customization.blocks.firstOrNull { it.id == activeSheet.blockId }?.name?.let { "$it · ${nameOf(activeSheet.personId)}" }
         is SheetState.DateEdit -> {
             val name = state.customization.blocks.firstOrNull { it.id == activeSheet.blockId }?.name ?: activeSheet.label
@@ -133,6 +134,7 @@ fun SheetHost(
                 is SheetState.FactEdit -> FactSheet(sheet = current)
                 is SheetState.ItemEdit -> ItemSheet(sheet = current)
                 is SheetState.DateEdit -> DateSheet(sheet = current)
+                is SheetState.MyFace -> MyFaceSheet()
                 is SheetState.TextEdit -> TextSheet(sheet = current)
                 is SheetState.BlockEdit -> BlockSheet(sheet = current)
                 is SheetState.RhythmEdit -> RhythmSheet(sheet = current)

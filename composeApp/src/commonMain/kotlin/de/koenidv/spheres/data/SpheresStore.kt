@@ -1,5 +1,8 @@
 package de.koenidv.spheres.data
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import de.koenidv.spheres.domain.Profile
 import de.koenidv.spheres.domain.isDefaultBlock
 import de.koenidv.spheres.domain.inUse
 import de.koenidv.spheres.domain.asShown
@@ -139,6 +142,8 @@ sealed interface SheetState {
     ) : SheetState
     data class EditEntry(val entryId: String) : SheetState
     data object Assistant : SheetState
+    /** What the user themselves looks like. */
+    data object MyFace : SheetState
     /** Offers reminders, see [ReminderPrompt]. */
     data object Reminders : SheetState
     data class Paywall(
@@ -176,6 +181,7 @@ data class AppState(
     val items: List<ListItem> = emptyList(),
     val dates: List<ImportantDate> = emptyList(),
     val customization: Customization = Customization(),
+    val profile: Profile = Profile(),
     val paywallEnabled: Boolean = BuildFlags.PAYWALL_ENABLED,
     val isUnlimited: Boolean = !BuildFlags.PAYWALL_ENABLED,
     val unlimitedPrice: String = DEFAULT_UNLIMITED_PRICE,
@@ -237,7 +243,10 @@ object SpheresStore {
             }
         }
         loadCachedAuthAndData()
-        scope.launch { state.map { it.customization.rhythms to it.customization.hiddenRhythms }.distinctUntilChanged().collect { (own, hidden) -> useRhythms(own, hidden) } }
+        scope.launch {
+            state.map { s -> Triple(s.customization.rhythms, s.customization.hiddenRhythms, s.people.mapNotNull { it.intervalDays }.toSet()) }
+                .distinctUntilChanged().collect { (own, hidden, inUse) -> useRhythms(own, hidden, inUse) }
+        }
         scope.launch { state.map { it.customization.interactionTypes }.distinctUntilChanged().collect(::useInteractionTypes) }
         backend.onLimitReached = { collection ->
             showToast(
@@ -325,6 +334,7 @@ object SpheresStore {
                     items = extras.items,
                     dates = extras.dates,
                     customization = extras.customization,
+                    profile = extras.profile,
                     dataReady = true
                 )
             }
@@ -337,6 +347,7 @@ object SpheresStore {
         val items: List<ListItem> = emptyList(),
         val dates: List<ImportantDate> = emptyList(),
         val customization: Customization = Customization(),
+        val profile: Profile = Profile(),
     )
 
     private inline fun <reified T> cached(uid: String, name: String, fallback: T): T {
@@ -353,12 +364,14 @@ object SpheresStore {
         items = cached(uid, "items", emptyList()),
         dates = cached(uid, "dates", emptyList()),
         customization = cached(uid, "customize", Customization()),
+        profile = cached(uid, "profile", Profile()),
     )
 
     private fun persistExtras(uid: String, extras: Extras) {
         PlatformStorage.putString("cache_${uid}_items", json.encodeToString(extras.items))
         PlatformStorage.putString("cache_${uid}_dates", json.encodeToString(extras.dates))
         PlatformStorage.putString("cache_${uid}_customize", json.encodeToString(extras.customization))
+        PlatformStorage.putString("cache_${uid}_profile", json.encodeToString(extras.profile))
     }
 
     /** What couldn't be loaded stays as it is here. */
@@ -366,10 +379,12 @@ object SpheresStore {
         val items = async { backend.fetchItems(uid, token) }
         val dates = async { backend.fetchDates(uid, token) }
         val customization = async { backend.fetchCustomization(uid, token) }
+        val profile = async { backend.fetchProfile(uid, token) }
         Extras(
             items = items.await() ?: state.value.items,
             dates = dates.await() ?: state.value.dates,
             customization = customization.await() ?: state.value.customization,
+            profile = profile.await() ?: state.value.profile,
         )
     }
 
@@ -455,6 +470,7 @@ object SpheresStore {
                     items = extras.items,
                     dates = extras.dates,
                     customization = extras.customization,
+                    profile = extras.profile,
                     dataReady = true
                 )
             }
@@ -496,10 +512,10 @@ object SpheresStore {
                     applied = it.user?.uid == uid && !backend.hasFailedWrites &&
                         it.spheres === before.spheres && it.events === before.events &&
                         it.people === before.people && it.entries === before.entries &&
-                        it.items === before.items && it.dates === before.dates && it.customization === before.customization
+                        it.items === before.items && it.dates === before.dates && it.customization === before.customization && it.profile === before.profile
                     if (applied) it.copy(
                         spheres = spheres, events = events, people = people, entries = entries,
-                        items = extras.items, dates = extras.dates, customization = extras.customization
+                        items = extras.items, dates = extras.dates, customization = extras.customization, profile = extras.profile
                     ) else it
                 }
                 if (applied) {
@@ -702,6 +718,7 @@ object SpheresStore {
                 items = emptyList(),
                 dates = emptyList(),
                 customization = Customization(),
+                profile = Profile(),
                 isUnlimited = !BuildFlags.PAYWALL_ENABLED,
                 isPurchasing = false,
                 pendingTransfer = null,
@@ -1547,6 +1564,15 @@ object SpheresStore {
         }
     }
 
+    /** What the user looks like. Null goes back to the face made from their name. */
+    fun saveMyFace(avatar: AvatarConfig?) {
+        val profile = state.value.profile.copy(avatar = avatar)
+        _state.update { it.copy(profile = profile) }
+        val user = state.value.user ?: return
+        PlatformStorage.putString("cache_${user.uid}_profile", json.encodeToString(profile))
+        scope.launch { backend.saveProfile(user.uid, profile, user.idToken) }
+    }
+
     private var customizeJob: Job? = null
 
     /** Changes how the app is set up, or offers Unlimited to those who can't. True if it was changed. */
@@ -1647,9 +1673,17 @@ object SpheresStore {
         return refreshed.first
     }
 
+    private val photoTokenLock = Mutex()
+
     suspend fun downloadPhotoBytes(url: String): ByteArray? {
         val token = state.value.user?.idToken
-        return backend.downloadBytes(url, token)
+        val first = backend.downloadBytes(url, token)
+        if (!first.refused) return first.bytes
+        // Right after the start the saved token is often too old. Only the first photo has to get a new one.
+        val fresh = photoTokenLock.withLock {
+            state.value.user?.idToken?.takeIf { it != token } ?: refreshSessionToken()
+        }
+        return if (fresh.isNullOrBlank() || fresh == token) null else backend.downloadBytes(url, fresh).bytes
     }
 
     private suspend fun uploadAvatarPhotoWithRetry(
@@ -1929,6 +1963,7 @@ object SpheresStore {
             val listItems: List<ListItem>,
             val dates: List<ImportantDate>,
             val customization: Customization,
+            val profile: Profile,
         )
         val payload = ExportPayload(
             exportedAt = Instant.fromEpochMilliseconds(currentTimeMillis()).toString(),
@@ -1939,6 +1974,7 @@ object SpheresStore {
             listItems = s.items,
             dates = s.dates,
             customization = s.customization,
+            profile = s.profile,
         )
         return Json { prettyPrint = true }.encodeToString(payload)
     }

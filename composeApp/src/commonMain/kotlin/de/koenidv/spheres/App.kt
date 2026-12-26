@@ -234,7 +234,6 @@ private fun primaryIndex(stack: List<String>): Int {
 private fun isSpheresFlow(path: String): Boolean =
     path.startsWith("/spheres") || path.startsWith("/events/")
 
-private val SpheresListWidth = 300.dp
 private val SphereContentMaxWidth = 640.dp
 
 private enum class AppStage { SPLASH, SIGN_IN, SHELL }
@@ -1235,9 +1234,7 @@ private fun SphereColumn(selected: String, onNavigate: (String) -> Unit) {
                 }
             } else {
                 CompositionLocalProvider(LocalDetailPaneDepth provides 1) {
-                    Box(modifier = Modifier.widthIn(max = SphereContentMaxWidth).fillMaxHeight()) {
-                        RouteContent(path, onNavigate)
-                    }
+                    RouteContent(path, onNavigate)
                 }
             }
         }
@@ -1261,7 +1258,8 @@ private fun PaneLayout(
     CompositionLocalProvider(LocalSelectedPersonId provides selectedPerson) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val sidePane = if (large) (maxWidth * 0.4f).coerceIn(420.dp, 560.dp) else 400.dp
-            val listWidth = minOf(480.dp, maxWidth * 0.45f)
+            // The same on every tab with a list
+            val listWidth = if (large) (maxWidth * 0.34f).coerceIn(340.dp, 420.dp) else minOf(480.dp, maxWidth * 0.45f)
             val open = detail.isNotEmpty()
 
             when {
@@ -1279,21 +1277,23 @@ private fun PaneLayout(
                         if (target.startsWith("/spheres/") || target.startsWith("/events/")) onSelectSphere(target)
                         else onNavigate(target)
                     }
-                    SlidePaneLayout(
-                        primary = primary,
-                        detail = detail,
-                        paneWidth = 420.dp,
-                        totalWidth = maxWidth,
-                        onDetailNavigate = onDetailNavigate
-                    ) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            Box(modifier = Modifier.width(SpheresListWidth).fillMaxHeight()) {
-                                CompositionLocalProvider(
-                                    LocalSelectedRoute provides primary.takeIf { it != "/spheres" }
-                                ) { RouteContent("/spheres", listNavigate) }
+                    // Whatever is left of the list, so there's no gap between a sphere and the person picked from it
+                    val rest = maxWidth - listWidth
+                    val sphereWidth = minOf(rest * 0.45f, SphereContentMaxWidth)
+                    val picked = primary != "/spheres"
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.width(listWidth).fillMaxHeight()) {
+                            CompositionLocalProvider(LocalSelectedRoute provides primary.takeIf { picked }) {
+                                RouteContent("/spheres", listNavigate)
                             }
-                            PaneDivider()
+                        }
+                        PaneDivider()
+                        Box(modifier = if (picked) Modifier.width(sphereWidth) else Modifier.weight(1f)) {
                             SphereColumn(primary, onNavigate)
+                        }
+                        if (picked) {
+                            PaneDivider()
+                            DetailPane(detail, primary, onDetailNavigate, Modifier.weight(1f))
                         }
                     }
                 }

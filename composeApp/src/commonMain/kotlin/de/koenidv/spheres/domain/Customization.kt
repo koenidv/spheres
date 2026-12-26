@@ -118,12 +118,13 @@ fun Customization.asShown(people: List<Person>): List<Person> =
     if (has(BIRTHDAY_BLOCK)) people else people.map { it.copy(birthday = null) }
 
 /** The built-in rhythms and the user's own, from often to seldom. Compose notices when it changes. */
-var allRhythms: List<IntervalSpec> by mutableStateOf(INTERVALS)
+var allRhythms: List<IntervalSpec> by mutableStateOf(DEFAULT_RHYTHMS)
     private set
 
-fun useRhythms(own: List<CustomRhythm>, hidden: List<Int> = emptyList()) {
-    allRhythms = (own.map { IntervalSpec(it.days, it.label, it.color) } + INTERVALS.filter { it.days !in hidden })
-        .ifEmpty { INTERVALS }
+/** [inUse] are the days people already have, as a rhythm that isn't there by default must not take them off the radar. */
+fun useRhythms(own: List<CustomRhythm>, hidden: List<Int> = emptyList(), inUse: Set<Int> = emptySet()) {
+    allRhythms = (own.map { IntervalSpec(it.days, it.label, it.color) } + INTERVALS.filter { (it in DEFAULT_RHYTHMS || it.days in inUse) && it.days !in hidden })
+        .ifEmpty { DEFAULT_RHYTHMS }
         .distinctBy { it.days }
         .sortedBy { it.days }
 }

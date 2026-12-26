@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.ui.theme.Ink
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.LocalIndication
@@ -139,7 +143,7 @@ fun Modifier.pixelFill(shape: SteppedPolygonShape, color: Color): Modifier = if 
  * A clickable [shape], filled with [fill]. Only the touch ripple needs the stepped corners clipped, so the
  * clip is only there while it shows (see [pixelFill]).
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun Modifier.pixelClickable(
     shape: SteppedPolygonShape,
@@ -152,6 +156,8 @@ fun Modifier.pixelClickable(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val hovered by source.collectIsHoveredAsState()
+    val tint = LocalRippleConfiguration.current?.color ?: Color.Unspecified
+    val hover = if (tint.isSpecified) tint.copy(alpha = 0.12f) else Ink.copy(alpha = 0.045f)
     var touched by remember { mutableStateOf(false) }
     LaunchedEffect(pressed) {
         if (pressed) touched = true
@@ -161,7 +167,8 @@ fun Modifier.pixelClickable(
         }
     }
     return this
-        .then(if (touched || hovered) Modifier.clip(shape) else Modifier)
+        .then(if (touched) Modifier.clip(shape) else Modifier)
         .pixelFill(shape, fill)
+        .pixelFill(shape, if (hovered && enabled) hover else Color.Transparent)
         .combinedClickable(source, LocalIndication.current, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick)
 }

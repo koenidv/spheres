@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.Fact
+import de.koenidv.spheres.domain.DetailField
+import de.koenidv.spheres.ui.components.PixelDropdownItem
+import de.koenidv.spheres.ui.components.PixelDropdown
 import de.koenidv.spheres.domain.detailsToAsk
 import de.koenidv.spheres.ui.components.iconForDetail
 import de.koenidv.spheres.domain.titleFor
@@ -1064,6 +1068,12 @@ private class PageContent(val person: Person, private val items: List<ListItem>,
     /** The dates that go with the details, the next one first. */
     val detailDates = dates.filter { it.blockId == null }.sortedBy { nextBirthday(it.asBirthday()).inDays }
 
+    /** The details to ask for that aren't known yet. */
+    fun missingDetails(custom: Customization, withDates: Boolean): List<DetailField> {
+        val known = (person.facts.map { it.label } + detailDates.map { it.label }).map { it.trim().lowercase() }
+        return custom.detailsToAsk.filter { it.label.trim().lowercase() !in known && (withDates || !it.date) }
+    }
+
     fun items(block: Block): List<ListItem> = itemsOn(block.id, person.id, items)
     fun date(block: Block): ImportantDate? = dates.firstOrNull { it.blockId == block.id }
 
@@ -1084,7 +1094,7 @@ private fun BlockCard(block: Block, content: PageContent) {
         block.id == BIRTHDAY_BLOCK -> TextCard(block, person, person.birthday?.let { birthdayText(it) }, onClick = rememberBirthdayPicker(person))
         block.id == GIFTS_LIST -> GiftsCard(person, block)
         block.id == ABOUT_BLOCK -> TextCard(block, person, person.note) { SpheresStore.openSheet(SheetState.AboutEdit(person.id)) }
-        block.kind == BlockType.DETAILS -> DetailsCard(block, person, content.detailDates)
+        block.kind == BlockType.DETAILS -> DetailsCard(block, content)
         block.kind == BlockType.LIST -> OwnListCard(person, block, content.items(block))
         block.kind == BlockType.DATE -> {
             val date = content.date(block)
@@ -1143,20 +1153,9 @@ private fun AddMore(custom: Customization, content: PageContent, canAddDate: Boo
         if (person.locationLabel() == null) {
             add(if (chips.firstOrNull()?.id == BIRTHDAY_BLOCK) 1 else 0, More("City", IconName.PIN, QuarterlyBlue) { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) })
         }
-        custom.blocks.firstOrNull { it.id == DETAILS_BLOCK }?.let { block ->
-            val color = parseHexColor(block.color)
-            for (field in custom.detailsToAsk) {
-                val known = if (field.date) content.detailDates.map { it.label } else person.facts.map { it.label }
-                if (known.any { it.trim().equals(field.label, ignoreCase = true) }) continue
-                add(More(field.label, iconForDetail(field.label) ?: if (field.date) IconName.CALENDAR else IconName.NOTE, color) {
-                    SpheresStore.openSheet(if (field.date) SheetState.DateEdit(person.id, label = field.label) else SheetState.FactEdit(person.id, label = field.label))
-                })
-            }
-            add(More("Something else", IconName.PLUS) { SpheresStore.openSheet(SheetState.FactEdit(person.id)) })
-            if (canAddDate) add(More("Date", IconName.CALENDAR, color) { SpheresStore.openSheet(SheetState.DateEdit(person.id)) })
-        }
     }
-    if (all.isEmpty()) return
+    val details = custom.blocks.firstOrNull { it.id == DETAILS_BLOCK }
+    if (all.isEmpty() && details == null) return
     // One more is as big as the button that would show it
     val few = if (expanded || all.size <= MORE_PREVIEW + 1) all else all.take(MORE_PREVIEW)
     Question("What else do you know?") {
@@ -1166,75 +1165,107 @@ private fun AddMore(custom: Customization, content: PageContent, canAddDate: Boo
         ) {
             for (more in few) SmallAction(more.icon, more.label, tint = more.color?.let(::strongOnTint) ?: Ink, onClick = more.onClick)
             if (few.size < all.size) SmallAction(IconName.MORE, "${all.size - few.size} more") { expanded = true }
+            if (details != null && !details.always) DetailMenu(details.name, content, content.missingDetails(custom, canAddDate), canAddDate) { open ->
+                SmallAction(iconNamed(details.icon), if (details.name == "Details") "Detail" else details.name, tint = strongOnTint(parseHexColor(details.color)), onClick = open)
+            }
         }
     }
 }
 
+/** Adds a detail: one of those that are [missing], or anything else. */
+@Composable
+private fun DetailMenu(title: String, content: PageContent, missing: List<DetailField>, canAddDate: Boolean, button: @Composable (open: () -> Unit) -> Unit) {
+    val personId = content.person.id
+    var open by remember { mutableStateOf(false) }
+    fun openSheet(sheet: SheetState) {
+        open = false
+        SpheresStore.openSheet(sheet)
+    }
+    Box(modifier = Modifier.semantics { contentDescription = "Add to $title" }) {
+        button { if (missing.isEmpty() && !canAddDate) openSheet(SheetState.FactEdit(personId)) else open = true }
+        PixelDropdown(open = open, onDismiss = { open = false }) {
+            for (field in missing) PixelDropdownItem(field.label, icon = field.icon) { openSheet(field.sheet(personId)) }
+            if (canAddDate) PixelDropdownItem("Another day", icon = IconName.CALENDAR) { openSheet(SheetState.DateEdit(personId)) }
+            PixelDropdownItem("Something else", icon = IconName.PLUS_THIN) { openSheet(SheetState.FactEdit(personId)) }
+        }
+    }
+}
+
+private val DetailField.icon: IconName get() = iconForDetail(label) ?: if (date) IconName.CALENDAR else IconName.NOTE
+
+private fun DetailField.sheet(personId: String): SheetState =
+    if (date) SheetState.DateEdit(personId, label = label) else SheetState.FactEdit(personId, label = label)
+
 private const val MORE_PREVIEW = 6
 
+/** What's known in short lines. If it's always there, it also has a line for everything that's still missing. */
 @Composable
-private fun DetailsCard(block: Block, person: Person, dates: List<ImportantDate>) {
+private fun DetailsCard(block: Block, content: PageContent) {
+    val state by SpheresStore.state.collectAsState()
+    val person = content.person
     val color = parseHexColor(block.color)
-    val empty = person.facts.isEmpty() && dates.isEmpty()
-    val add = { SpheresStore.openSheet(SheetState.FactEdit(person.id)) }
-    Card(color = color, onClick = add.takeIf { empty }) {
+    val missing = if (block.always) content.missingDetails(state.customization, withDates = state.isUnlimited) else emptyList()
+    val order = state.customization.details.map { it.label.trim().lowercase() }
+    // In the order they're asked for, so that a line stays where it is once it's filled in. The others follow.
+    fun place(label: String) = order.indexOf(label.trim().lowercase()).let { if (it < 0) order.size else it }
+    val lines = (person.facts.map { place(it.label) to it } + content.detailDates.map { place(it.label) to it } + missing.map { place(it.label) to it })
+        .sortedBy { it.first }.map { it.second }
+
+    Card(color = color) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CardLabel(title = block.name, icon = iconNamed(block.icon), color = color)
-            for (f in person.facts) {
-                val value = f.value.trim()
-                val link = when (f.label.trim().lowercase()) {
-                    "phone" -> "tel:${value.filter { it.isDigit() || it == '+' }}"
-                    "email" -> "mailto:$value"
-                    else -> null
+            for (line in lines) when (line) {
+                is Fact -> key(line.id) {
+                    val value = line.value.trim()
+                    val link = when (line.label.trim().lowercase()) {
+                        "phone" -> "tel:${value.filter { it.isDigit() || it == '+' }}"
+                        "email" -> "mailto:$value"
+                        else -> null
+                    }
+                    DetailLine(line.label, MenuSubject.OfFact(person.id, line.id), onClick = { SpheresStore.openSheet(SheetState.FactEdit(person.id, line.id)) }) {
+                        CardText(
+                            text = value,
+                            decoration = if (link != null) TextDecoration.Underline else null,
+                            modifier = if (link != null) Modifier.clickable { openExternalUrl(link) } else Modifier
+                        )
+                    }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .contextMenu(MenuSubject.OfFact(person.id, f.id))
-                        .hoverHighlight()
-                        .clickable { SpheresStore.openSheet(SheetState.FactEdit(person.id, f.id)) }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = f.label,
-                        style = TextStyle(
-                            fontFamily = SansFontFamily(),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
-                            lineHeight = 24.sp,
-                            color = Muted
-                        ),
-                        modifier = Modifier.weight(0.36f)
-                    )
-                    CardText(
-                        text = value,
-                        decoration = if (link != null) TextDecoration.Underline else null,
-                        modifier = Modifier.weight(0.64f).then(if (link != null) Modifier.clickable { openExternalUrl(link) } else Modifier)
-                    )
+                is ImportantDate -> key(line.id) {
+                    DetailLine(line.label, MenuSubject.OfDate(line.id), onClick = { SpheresStore.openSheet(SheetState.DateEdit(person.id, line.id)) }) {
+                        CardText(dateText(line.asBirthday()))
+                    }
+                }
+                is DetailField -> key(line.label) {
+                    DetailLine(line.label, menu = null, onClick = { SpheresStore.openSheet(line.sheet(person.id)) }) {
+                        CardText(if (line.date) "Add the day" else "Add", color = strongOnTint(color).copy(alpha = 0.75f))
+                    }
                 }
             }
-            for (date in dates) key(date.id) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .contextMenu(MenuSubject.OfDate(date.id))
-                        .hoverHighlight()
-                        .clickable { SpheresStore.openSheet(SheetState.DateEdit(person.id, date.id)) }
-                        .padding(vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = date.label,
-                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 24.sp, color = Muted),
-                        modifier = Modifier.weight(0.36f)
-                    )
-                    CardText(dateText(date.asBirthday()), modifier = Modifier.weight(0.64f))
-                }
-            }
-            if (empty) EmptyText(emptyTextFor(block, firstName(person.name)))
+            if (lines.isEmpty()) EmptyText("Partner, pets, coffee order… Keep the little things here.")
+            if (block.always) DetailMenu(block.name, content, missing = emptyList(), canAddDate = state.isUnlimited) { open -> AddRow("Add something else", color, open) }
         }
+    }
+}
+
+/** What a detail is about, and next to it what's known. */
+@Composable
+private fun DetailLine(label: String, menu: MenuSubject?, onClick: () -> Unit, value: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (menu != null) Modifier.contextMenu(menu) else Modifier)
+            .hoverHighlight()
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 24.sp, color = Muted),
+            modifier = Modifier.weight(0.36f)
+        )
+        Box(modifier = Modifier.weight(0.64f)) { value() }
     }
 }
 

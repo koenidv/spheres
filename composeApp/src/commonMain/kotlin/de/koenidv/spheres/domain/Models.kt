@@ -122,6 +122,18 @@ data class AvatarConfig(
     val glasses: String? = null,
 )
 
+/** The user themselves. */
+@Serializable
+data class Profile(
+    val id: String = ID,
+    /** Without one, their face is made from their name. */
+    val avatar: AvatarConfig? = null,
+) {
+    companion object {
+        const val ID = "profile"
+    }
+}
+
 @Serializable
 data class Person(
     val id: String,

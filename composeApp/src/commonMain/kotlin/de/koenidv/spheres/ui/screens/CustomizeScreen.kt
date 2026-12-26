@@ -181,7 +181,7 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                     Actions {
                         for (i in INTERVALS) {
                             if (allRhythms.any { it.days == i.days }) continue
-                            SmallAction(IconName.CLOCK, i.label) { SpheresStore.saveRhythm(null, CustomRhythm(i.days, i.label, i.color)) }
+                            SmallAction(IconName.CLOCK, i.label, tint = strongOnTint(parseHexColor(i.color))) { SpheresStore.saveRhythm(null, CustomRhythm(i.days, i.label, i.color)) }
                         }
                         SmallAction(IconName.PLUS, "Your own rhythm") { SpheresStore.openSheet(SheetState.RhythmEdit()) }
                     }
@@ -431,14 +431,14 @@ private fun Actions(content: @Composable () -> Unit) {
 
 /** An icon on a tile in its colour. */
 @Composable
-internal fun LookIcon(icon: IconName, color: Color, size: Dp = 40.dp) {
-    Box(modifier = Modifier.size(size).pixelFill(PxClipShape, Color.White), contentAlignment = Alignment.Center) {
+internal fun LookIcon(icon: IconName, color: Color, size: Dp = 40.dp, fill: Color = Color.White) {
+    Box(modifier = Modifier.size(size).pixelFill(PxClipShape, fill), contentAlignment = Alignment.Center) {
         PixelIcon(name = icon, size = size * 0.55f, tint = strongOnTint(color))
     }
 }
 
 @Composable
-private fun TwoLines(title: String, subtitle: String, modifier: Modifier = Modifier) {
+private fun TwoLines(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
             text = title,
@@ -446,10 +446,10 @@ private fun TwoLines(title: String, subtitle: String, modifier: Modifier = Modif
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
+        if (subtitle != null) Text(
             text = subtitle,
             style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted),
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -466,7 +466,15 @@ private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun LookRow(icon: IconName, color: Color, title: String, subtitle: String, onClick: () -> Unit) {
+internal fun LookRow(
+    icon: IconName,
+    color: Color,
+    title: String,
+    subtitle: String?,
+    fill: Color = Color.White,
+    trailing: @Composable () -> Unit = { RowChevron() },
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .bleed(RowBleed)
@@ -477,8 +485,8 @@ private fun LookRow(icon: IconName, color: Color, title: String, subtitle: Strin
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        LookIcon(icon, color)
+        LookIcon(icon, color, fill = fill)
         TwoLines(title, subtitle, Modifier.weight(1f))
-        RowChevron()
+        trailing()
     }
 }

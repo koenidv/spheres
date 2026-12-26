@@ -1,5 +1,6 @@
 package de.koenidv.spheres.data
 
+import de.koenidv.spheres.domain.Profile
 import kotlinx.coroutines.delay
 import io.ktor.http.HttpStatusCode
 import io.ktor.client.statement.HttpResponse
@@ -406,6 +407,16 @@ class FirestoreBackend(
         saveDocument(uid, "settings", customization.id, customization, idToken)
     }
 
+    /** Null when it couldn't be loaded. */
+    suspend fun fetchProfile(uid: String, idToken: String?): Profile? {
+        val all = fetchCollection<Profile>(uid, "settings", idToken) ?: return null
+        return all.firstOrNull { it.id == Profile.ID } ?: Profile()
+    }
+
+    suspend fun saveProfile(uid: String, profile: Profile, idToken: String?) {
+        saveDocument(uid, "settings", profile.id, profile, idToken)
+    }
+
     /** What the server knows about a purchase, or null when that couldn't be loaded. */
     suspend fun fetchEntitlement(uid: String, idToken: String?): BillingEntitlement? {
         val all = fetchCollection<BillingEntitlement>(uid, "billing", idToken) ?: return null
@@ -452,17 +463,19 @@ class FirestoreBackend(
         }
     }
 
-    suspend fun downloadBytes(url: String, idToken: String? = null): ByteArray? {
+    class Download(val bytes: ByteArray?, val refused: Boolean = false)
+
+    suspend fun downloadBytes(url: String, idToken: String? = null): Download {
         return try {
             val response = client.get(url) {
                 if (!idToken.isNullOrBlank() && url.startsWith(STORAGE_BASE)) {
                     header("Authorization", "Firebase $idToken")
                 }
             }
-            if (!response.status.isSuccess()) return null
-            response.readRawBytes()
+            if (!response.status.isSuccess()) return Download(null, refused = response.status.value in listOf(401, 403))
+            Download(response.readRawBytes())
         } catch (_: Exception) {
-            null
+            Download(null)
         }
     }
 

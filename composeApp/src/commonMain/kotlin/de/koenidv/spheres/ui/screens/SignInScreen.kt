@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.DEFAULT_RHYTHMS
 import de.koenidv.spheres.platform.isWebPlatform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -296,7 +297,7 @@ private fun SignInArcs(modifier: Modifier, avatarSize: Dp, labelSize: TextUnit, 
                 val wDp = maxWidth.value
                 val hDp = maxHeight.value
 
-                val firstThreeIntervals = remember { INTERVALS.take(3) }
+                val firstThreeIntervals = remember { DEFAULT_RHYTHMS.take(3) }
                 val bandPaths = remember(wDp, hDp, density) {
                     if (wDp > 0f && hDp > 0f) {
                         firstThreeIntervals.mapIndexed { i, interval ->

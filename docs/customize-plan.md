@@ -100,3 +100,7 @@ Deploying and store uploads wait for your go.
   - Birthday, Gift ideas, About and Details can be removed, which keeps what's in them. Without Birthday or Details there are no reminders for the days in them. Other blocks are deleted with their contents, after asking, with undo.
   - Birthday, gifts, about and details stay on `Person`. Other texts are in `items` and other dates in `dates`, with the id `{blockId}_{personId}`, so two devices can't create a second one.
 - An interaction is "Other" when nothing is picked. It's never offered, and can't be changed or deleted.
+- **Rhythms:** without Customize there are Weekly, Monthly, Quarterly and Yearly. 2 Weekly and Half-yearly are suggestions now, but whoever already has people on them keeps those rings. Every rhythm can be renamed.
+- **Details:** "Detail" under "What else do you know?" opens a menu with the details picked in Customize, plus "Something else". With "Always show", empty details are listed too.
+- **Colors:** any color can be picked, next to the ready-made ones.
+- **The user's own face** is in `settings/profile`, free for everyone, and opens by tapping yourself in Settings.

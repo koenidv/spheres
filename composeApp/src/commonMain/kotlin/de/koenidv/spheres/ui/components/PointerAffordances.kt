@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.geometry.Size
 import de.koenidv.spheres.platform.scrolledBy
 import kotlin.math.exp
 import androidx.compose.ui.input.pointer.isMetaPressed
@@ -55,6 +59,7 @@ fun PublishPersonOrder(ids: List<String>) {
     }
 }
 
+/** Shows that a row can be clicked: a soft background that reaches a little beyond it. */
 @Composable
 fun Modifier.hoverHighlight(): Modifier {
     val source = remember { MutableInteractionSource() }
@@ -62,7 +67,13 @@ fun Modifier.hoverHighlight(): Modifier {
     return this
         .hoverable(source)
         .pointerHoverIcon(PointerIcon.Hand)
-        .drawBehind { if (hovered) drawRect(Ink.copy(alpha = 0.05f)) }
+        .drawBehind {
+            if (!hovered) return@drawBehind
+            val beyond = 8.dp.toPx()
+            translate(left = -beyond) {
+                drawOutline(PxClipShape.createOutline(Size(size.width + beyond * 2, size.height), layoutDirection, this), Ink.copy(alpha = 0.05f))
+            }
+        }
 }
 
 @Composable

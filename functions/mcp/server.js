@@ -39,7 +39,7 @@ const interval = z
   .min(1)
   .max(3650)
   .nullable()
-  .describe("Days between check-ins. The app offers 7, 14, 30, 90, 180 and 365 unless the user changed that. null = not tracked");
+  .describe("Days between check-ins. The app offers 7, 30, 90 and 365 unless the user changed that. null = not tracked");
 const birthday = z
   .object({
     month: z.number().int().min(1).max(12),

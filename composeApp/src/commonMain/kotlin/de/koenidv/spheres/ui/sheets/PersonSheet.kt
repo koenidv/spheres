@@ -880,7 +880,7 @@ private fun SubViewHeader(
 }
 
 @Composable
-private fun SceneButton(icon: IconName, label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun SceneButton(icon: IconName, label: String, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier = modifier
             .padding(12.dp)
