@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -150,6 +151,7 @@ fun Modifier.pixelClickable(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val hovered by source.collectIsHoveredAsState()
     var touched by remember { mutableStateOf(false) }
     LaunchedEffect(pressed) {
         if (pressed) touched = true
@@ -159,7 +161,7 @@ fun Modifier.pixelClickable(
         }
     }
     return this
-        .then(if (touched) Modifier.clip(shape) else Modifier)
+        .then(if (touched || hovered) Modifier.clip(shape) else Modifier)
         .pixelFill(shape, fill)
         .combinedClickable(source, LocalIndication.current, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick)
 }

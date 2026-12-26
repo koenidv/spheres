@@ -339,39 +339,6 @@ fun EventCard(event: SocialEvent, metCount: Int, tags: List<Sphere>, onClick: ()
     }
 }
 
-/** The colour of a sphere or event. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ColorField(value: String, onChange: (String) -> Unit) {
-    Field(label = "Color") {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SPHERE_COLORS.forEachIndexed { i, hex ->
-                val selected = value == hex
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .semantics { contentDescription = "Color ${i + 1}" }
-                        .selectable(
-                            selected = selected,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.RadioButton,
-                            onClick = {
-                                if (!selected) haptic()
-                                onChange(hex)
-                            }
-                        )
-                        .then(if (selected) Modifier.border(2.dp, Ink, PxClipShape).padding(4.dp) else Modifier)
-                        .pixelFill(PxClipShape, parseHexColor(hex))
-                )
-            }
-        }
-    }
-}
-
 /** A small window for a question or a bit of information. */
 @Composable
 fun PixelAlert(title: String, onDismiss: () -> Unit, maxWidth: Dp = 400.dp, content: @Composable ColumnScope.() -> Unit) {

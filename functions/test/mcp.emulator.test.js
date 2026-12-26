@@ -208,17 +208,20 @@ test("lists, list items, important dates and interaction types", async () => {
 
   // Without Customize there are no lists, and the person has nothing extra
   const empty = await call(alice, "list_spheres_and_events");
-  assert.deepEqual([empty.lists, empty.interaction_types], [[], []]);
+  assert.deepEqual([empty.lists, empty.text_blocks, empty.date_blocks, empty.interaction_types], [[], [], [], []]);
   const before = await call(alice, "get_person", { person_id: personId });
   assert.deepEqual([before.list_items, before.important_dates], [[], []]);
   const noList = await call(alice, "update_person", { person_id: personId, add_list_items: [{ list_id: "promises", text: "x" }] });
   assert.match(noList.error, /no lists yet/);
 
   await db.doc("users/alice/settings/customize").set({
-    lists: [
-      { id: "promises", name: "Promises", icon: "heart", color: "#9d7ce7" },
-      { id: "lent", name: "Lent out", icon: "box", color: "#9d7ce7" },
+    id: "customize",
+    blocks: [
+      { id: "promises", type: "list", name: "Promises", icon: "heart", color: "#9d7ce7", always: false },
+      { id: "lent", type: "list", name: "Lent out", icon: "box", color: "#9d7ce7", always: true },
+      { id: "details", type: "details", name: "Details", icon: "user", color: "#5b9cf0", always: false },
     ],
+    details: [],
     interactionTypes: [{ id: "coffee", label: "Coffee", icon: "cup", color: "#9d7ce7" }],
   });
   const overview = await call(alice, "list_spheres_and_events");
@@ -249,7 +252,9 @@ test("lists, list items, important dates and interaction types", async () => {
     ["Lent out", "Climbing rope", false, null],
     ["Promises", "Send the photos", false, "2999-03-04"],
   ]);
-  assert.deepEqual(added.important_dates.map(({ id, ...d }) => d), [{ label: "Anniversary", month: 6, day: 1, year: 2015 }]);
+  assert.deepEqual(added.important_dates.map(({ id, ...d }) => d), [
+    { block_id: null, label: "Anniversary", month: 6, day: 1, year: 2015 },
+  ]);
   // Stored the way the app reads them
   const stored = (await db.doc(`users/alice/items/${added.list_items[0].id}`).get()).data();
   assert.deepEqual([stored.personId, stored.listId, stored.done, typeof stored.dueAt, typeof stored.createdAt], [personId, "lent", false, "object", "number"]);
@@ -316,4 +321,161 @@ test("list items of one account are invisible to another", async () => {
   await db.doc("users/alice/items/secret").set({ personId: id, listId: "x", text: "secret", done: false, dueAt: null, createdAt: 1 });
   assert.ok(!JSON.stringify(await call(bob, "get_upcoming", { days: 366 })).includes("secret"));
   assert.match((await call(bob, "update_person", { person_id: id, delete_list_items: ["secret"] })).error, /No person/);
+});
+
+const customizeWith = (blocks, extra = {}) =>
+  db.doc("users/alice/settings/customize").set({ id: "customize", blocks, details: [], ...extra });
+const block = (id, type, name = id) => ({ id, type, name, icon: "star", color: "#9d7ce7", always: false });
+const builtIns = [block("birthday", "date"), block("gifts", "list"), block("about", "text"), block("details", "details")];
+
+test("text blocks", async () => {
+  const { id: personId } = await call(alice, "add_person", { name: "Texty" });
+  await customizeWith([...builtIns, block("hobbies", "text", "Hobbies"), block("promises", "list", "Promises")]);
+  const overview = await call(alice, "list_spheres_and_events");
+  assert.deepEqual([overview.lists, overview.text_blocks, overview.date_blocks], [
+    [{ id: "promises", name: "Promises" }],
+    [{ id: "hobbies", name: "Hobbies" }],
+    [],
+  ]);
+
+  assert.deepEqual((await call(alice, "get_person", { person_id: personId })).texts, []);
+  // Unknown and list blocks are refused, and nothing is written
+  const bad = await call(alice, "update_person", {
+    person_id: personId,
+    city: "Nowhere",
+    set_texts: [{ block_id: "hobbies", text: "ok" }, { block_id: "promises", text: "bad" }],
+  });
+  assert.match(bad.error, /No text block with id "promises"\. Available text blocks: hobbies \(Hobbies\)/);
+  assert.equal((await call(alice, "get_person", { person_id: personId })).city, null);
+  assert.equal((await db.doc(`users/alice/items/hobbies_${personId}`).get()).exists, false);
+
+  const set = await call(alice, "update_person", { person_id: personId, set_texts: [{ block_id: "hobbies", text: "Climbing and chess" }] });
+  assert.deepEqual(set.texts, [{ block_id: "hobbies", name: "Hobbies", text: "Climbing and chess" }]);
+  assert.deepEqual(set.list_items, [], "a text is not a list item");
+  const ref = db.doc(`users/alice/items/hobbies_${personId}`);
+  const first = (await ref.get()).data();
+  assert.deepEqual(
+    [first.personId, first.listId, first.text, first.done, first.dueAt, typeof first.createdAt],
+    [personId, "hobbies", "Climbing and chess", false, null, "number"]
+  );
+
+  await db.doc(`users/alice/items/hobbies_${personId}`).update({ createdAt: 42, dueAt: Date.now() - 2 * DAY });
+  const over = await call(alice, "update_person", { person_id: personId, set_texts: [{ block_id: "hobbies", text: "Only chess" }] });
+  assert.equal(over.texts[0].text, "Only chess");
+  const second = (await ref.get()).data();
+  assert.deepEqual([second.createdAt, second.dueAt], [42, null]);
+  assert.equal((await db.collection("users/alice/items").where("personId", "==", personId).get()).size, 1);
+  // Never due, even with a due day
+  await ref.update({ dueAt: Date.now() - 2 * DAY });
+  assert.equal((await call(alice, "get_upcoming", { days: 7 })).list_items_due.length, 0);
+
+  const cleared = await call(alice, "update_person", { person_id: personId, set_texts: [{ block_id: "hobbies", text: "  " }] });
+  assert.deepEqual(cleared.texts, []);
+  assert.equal((await ref.get()).exists, false);
+
+  // A text whose block was removed is left out
+  await call(alice, "update_person", { person_id: personId, set_texts: [{ block_id: "hobbies", text: "Again" }] });
+  await customizeWith(builtIns);
+  assert.deepEqual((await call(alice, "get_person", { person_id: personId })).texts, []);
+});
+
+test("date blocks", async () => {
+  const { id: personId } = await call(alice, "add_person", { name: "Dated" });
+  await customizeWith([...builtIns, block("wedding", "date", "Wedding day"), block("hobbies", "text")]);
+  assert.deepEqual((await call(alice, "list_spheres_and_events")).date_blocks, [{ id: "wedding", name: "Wedding day" }]);
+
+  const bad = await call(alice, "update_person", {
+    person_id: personId,
+    set_dates: [{ block_id: "wedding", date: { month: 6, day: 1 } }, { block_id: "hobbies", date: { month: 1, day: 1 } }],
+  });
+  assert.match(bad.error, /No date block with id "hobbies"\. Available date blocks: wedding \(Wedding day\)/);
+  assert.equal((await db.doc(`users/alice/dates/wedding_${personId}`).get()).exists, false);
+  assert.ok((await call(alice, "update_person", { person_id: personId, set_dates: [{ block_id: "wedding", date: { month: 2, day: 30 } }] })).error);
+
+  const set = await call(alice, "update_person", {
+    person_id: personId,
+    set_dates: [{ block_id: "wedding", date: { month: 6, day: 1, year: 2015 } }],
+    add_important_dates: [{ label: "Moved", month: 3, day: 3 }],
+  });
+  assert.deepEqual(set.important_dates.map(({ id, ...d }) => d), [
+    { block_id: null, label: "Moved", month: 3, day: 3, year: null },
+    { block_id: "wedding", label: "Wedding day", month: 6, day: 1, year: 2015 },
+  ]);
+  const ref = db.doc(`users/alice/dates/wedding_${personId}`);
+  const stored = (await ref.get()).data();
+  assert.deepEqual(
+    [stored.personId, stored.blockId, stored.label, stored.month, stored.day, stored.year, typeof stored.createdAt],
+    [personId, "wedding", "Wedding day", 6, 1, 2015, "number"]
+  );
+
+  await ref.update({ createdAt: 42 });
+  const moved = await call(alice, "update_person", { person_id: personId, set_dates: [{ block_id: "wedding", date: { month: 7, day: 2, year: null } }] });
+  assert.deepEqual(moved.important_dates.find((d) => d.block_id === "wedding").year, null);
+  assert.equal((await ref.get()).data().createdAt, 42);
+
+  // The block's current name is the label, also when due
+  await customizeWith([...builtIns, block("wedding", "date", "Anniversary")]);
+  const view = await call(alice, "get_person", { person_id: personId });
+  assert.equal(view.important_dates.find((d) => d.block_id === "wedding").label, "Anniversary");
+  const upcoming = await call(alice, "get_upcoming", { days: 366 });
+  const due = upcoming.important_dates.filter((d) => d.person_id === personId);
+  assert.deepEqual(due.map((d) => [d.block_id, d.label]).sort(), [[null, "Moved"], ["wedding", "Anniversary"]]);
+
+  const cleared = await call(alice, "update_person", { person_id: personId, set_dates: [{ block_id: "wedding", date: null }] });
+  assert.deepEqual(cleared.important_dates.map((d) => d.label), ["Moved"]);
+  assert.equal((await ref.get()).exists, false);
+
+  // Block dates can be deleted by id, and dates of removed blocks are left out
+  await call(alice, "update_person", { person_id: personId, set_dates: [{ block_id: "wedding", date: { month: 7, day: 2 } }] });
+  await customizeWith(builtIns);
+  assert.deepEqual((await call(alice, "get_person", { person_id: personId })).important_dates.map((d) => d.label), ["Moved"]);
+  assert.ok(!(await call(alice, "get_upcoming", { days: 366 })).important_dates.some((d) => d.block_id === "wedding"));
+  await ref.set({ ...stored, blockId: "wedding" });
+  assert.equal((await call(alice, "update_person", { person_id: personId, delete_important_dates: [ref.id] })).error, undefined);
+  assert.equal((await ref.get()).exists, false);
+});
+
+test("built-in block ids are not accepted", async () => {
+  const { id: personId } = await call(alice, "add_person", { name: "Builtin" });
+  await customizeWith([...builtIns, block("hobbies", "text")]);
+  const overview = await call(alice, "list_spheres_and_events");
+  assert.deepEqual([overview.lists, overview.text_blocks, overview.date_blocks].map((l) => l.length), [0, 1, 0]);
+  for (const blockId of ["birthday", "gifts", "about", "details"]) {
+    assert.match((await call(alice, "update_person", { person_id: personId, add_list_items: [{ list_id: blockId, text: "x" }] })).error, /No list with id/);
+    assert.match((await call(alice, "update_person", { person_id: personId, set_texts: [{ block_id: blockId, text: "x" }] })).error, /No text block with id/);
+    assert.match(
+      (await call(alice, "update_person", { person_id: personId, set_dates: [{ block_id: blockId, date: { month: 1, day: 1 } }] })).error,
+      /No date block with id/
+    );
+  }
+  // Even a document that wrongly holds them
+  await customizeWith([block("about", "text"), block("gifts", "list")]);
+  const wrong = await call(alice, "list_spheres_and_events");
+  assert.deepEqual([wrong.lists, wrong.text_blocks], [[], []]);
+});
+
+test("birthdays are left out of what is due once the user removed them", async () => {
+  const soon = new Date(Date.now() + 3 * DAY);
+  const { id: personId } = await call(alice, "add_person", {
+    name: "Birthday Child",
+    birthday: { month: soon.getUTCMonth() + 1, day: soon.getUTCDate() },
+  });
+  const birthdays = async () => (await call(alice, "get_upcoming", { days: 14 })).birthdays.filter((b) => b.id === personId);
+  await db.doc("users/alice/settings/customize").delete();
+  assert.equal((await birthdays()).length, 1, "no customize document");
+  await customizeWith([]);
+  assert.equal((await birthdays()).length, 0, "all blocks removed");
+  await customizeWith(builtIns);
+  assert.equal((await birthdays()).length, 1, "birthday block there");
+  const dates = async () => (await call(alice, "get_upcoming", { days: 14 })).important_dates.filter((d) => d.person_id === personId);
+  await call(alice, "update_person", {
+    person_id: personId,
+    add_important_dates: [{ label: "Name day", month: soon.getUTCMonth() + 1, day: soon.getUTCDate() }],
+  });
+  assert.equal((await dates()).length, 1, "details block there");
+  await customizeWith([block("gifts", "list"), block("about", "text")]);
+  assert.equal((await dates()).length, 0, "details block removed");
+  assert.equal((await birthdays()).length, 0, "birthday block removed");
+  assert.deepEqual((await call(alice, "get_person", { person_id: personId })).birthday.month, soon.getUTCMonth() + 1);
+  await db.doc("users/alice/settings/customize").delete();
 });

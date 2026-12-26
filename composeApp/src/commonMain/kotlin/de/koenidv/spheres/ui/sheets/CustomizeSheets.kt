@@ -1,9 +1,13 @@
 package de.koenidv.spheres.ui.sheets
 
-import de.koenidv.spheres.domain.listCardKey
-import de.koenidv.spheres.domain.CARD_DETAILS
-import de.koenidv.spheres.domain.CARD_ABOUT
-import de.koenidv.spheres.domain.CARD_BIRTHDAY
+import de.koenidv.spheres.domain.DETAILS_BLOCK
+import de.koenidv.spheres.ui.components.TileLabel
+import de.koenidv.spheres.ui.components.Tile
+import de.koenidv.spheres.domain.isDefaultBlock
+import de.koenidv.spheres.domain.BIRTHDAY_BLOCK
+import de.koenidv.spheres.domain.DetailField
+import de.koenidv.spheres.domain.BlockType
+import de.koenidv.spheres.domain.Block
 import de.koenidv.spheres.ui.theme.readable
 import de.koenidv.spheres.domain.type
 import de.koenidv.spheres.domain.GIFTS_LIST
@@ -60,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
-import de.koenidv.spheres.domain.CustomList
 import de.koenidv.spheres.domain.CustomRhythm
 import de.koenidv.spheres.domain.Customization
 import de.koenidv.spheres.domain.InteractionType
@@ -107,181 +110,6 @@ import de.koenidv.spheres.ui.theme.labelColors
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.tintColor
 
-// ---- What's on a person's page ----
-
-
-internal class PersonCard(val key: String, val label: String, val icon: IconName, val color: Color)
-
-/** Every card a person's page can have, in the order the user wants them. */
-internal fun personCards(c: Customization): List<PersonCard> {
-    val all = listOf(PersonCard(CARD_BIRTHDAY, "Birthday", IconName.CAKE, Amber)) + c.lists.map { PersonCard(listCardKey(it.id), it.name, iconNamed(it.icon), parseHexColor(it.color)) } + listOf(
-        PersonCard(CARD_ABOUT, "About", IconName.HEART, MonthlyPurple),
-        PersonCard(CARD_DETAILS, "Details", IconName.USER, QuarterlyBlue),
-    )
-    return all.sortedBy { card -> c.cardOrder.indexOf(card.key).let { if (it < 0) Int.MAX_VALUE else it } }
-}
-
-/** Cards to drag into place and to switch on or off. Every change counts right away. */
-@Composable
-fun PersonPageSheet() {
-    val state by SpheresStore.state.collectAsState()
-    val custom = state.customization
-    val cards = personCards(custom)
-    val byKey = cards.associateBy { it.key }
-    var order by remember(cards.map { it.key }) { mutableStateOf(cards.map { it.key }) }
-    var dragged by remember { mutableStateOf<String?>(null) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-
-    val rowHeight = 56.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val step = rowHeight + 8.dp
-    val stepPx = with(LocalDensity.current) { step.toPx() }
-    fun save() = SpheresStore.customize { it.copy(cardOrder = order) }
-    fun move(key: String, by: Int): Boolean {
-        val from = order.indexOf(key)
-        val to = from + by
-        if (to !in order.indices) return false
-        order = order.toMutableList().apply { add(to, removeAt(from)) }
-        return true
-    }
-
-    SheetForm {
-        Text(
-            text = "Drag to rearrange. Cards you switch off wait at the bottom of the page until there's something on them.",
-            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
-        )
-        Box(modifier = Modifier.fillMaxWidth().height(step * order.size)) {
-            order.forEachIndexed { index, cardKey ->
-                val card = byKey[cardKey] ?: return@forEachIndexed
-                key(cardKey) {
-                    val held = dragged == cardKey
-                    val y by animateDpAsState(step * index, if (held) snap() else spring(stiffness = 700f, dampingRatio = 0.85f))
-                    val hidden = cardKey in custom.quietCards
-                    Row(
-                        modifier = Modifier
-                            .zIndex(if (held) 1f else 0f)
-                            .offset(y = y)
-                            .graphicsLayer { translationY = if (held) dragY else 0f }
-                            .fillMaxWidth()
-                            .height(rowHeight)
-                            .pixelFill(PxClipShape, if (hidden) FieldBg else tintColor(card.color, if (held) 40 else 20))
-                            .padding(end = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 44.dp, height = rowHeight)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .semantics {
-                                    contentDescription = "Move ${card.label}"
-                                    customActions = listOf(
-                                        CustomAccessibilityAction("Move up") { move(cardKey, -1).also { if (it) save() } },
-                                        CustomAccessibilityAction("Move down") { move(cardKey, 1).also { if (it) save() } }
-                                    )
-                                }
-                                .pointerInput(cardKey, stepPx) {
-                                    detectDragGestures(
-                                        onDragStart = {
-                                            dragged = cardKey
-                                            dragY = 0f
-                                            haptic()
-                                        },
-                                        onDragEnd = {
-                                            dragged = null
-                                            save()
-                                        },
-                                        onDragCancel = {
-                                            dragged = null
-                                            save()
-                                        }
-                                    ) { change, amount ->
-                                        change.consume()
-                                        dragY += amount.y
-                                        while (dragY > stepPx / 2 && move(cardKey, 1)) {
-                                            dragY -= stepPx
-                                            haptic()
-                                        }
-                                        while (dragY < -stepPx / 2 && move(cardKey, -1)) {
-                                            dragY += stepPx
-                                            haptic()
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) { PixelIcon(name = IconName.HANDLE, size = 18.dp, tint = Ink.copy(alpha = 0.35f)) }
-                        PixelIcon(name = card.icon, size = 22.dp, tint = if (hidden) Ink.copy(alpha = 0.3f) else labelColors(card.color).fill)
-                        Text(
-                            text = card.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                fontFamily = SansFontFamily(),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
-                                lineHeight = 22.sp,
-                                color = if (hidden) Ink.copy(alpha = 0.45f) else Ink
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        PixelSwitch(on = !hidden, label = "Show ${card.label}", onChange = { show ->
-                            haptic(if (show) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
-                            SpheresStore.customize { it.copy(quietCards = if (show) it.quietCards - cardKey else it.quietCards - cardKey + cardKey) }
-                        })
-                    }
-                }
-            }
-        }
-        PixelButton(text = "Done", size = ButtonSize.LG, fullWidth = true, onClick = { SpheresStore.closeSheet() })
-    }
-}
-
-private val MORE_DETAILS = listOf("Job", "Partner", "Kids", "Pets", "Allergies", "Favourite food", "Coffee order", "Hobbies", "Shoe size", "How we met")
-
-/** What everyone's page asks for. Every change counts right away. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun DetailSuggestionsSheet() {
-    val state by SpheresStore.state.collectAsState()
-    val picked = state.customization.detailSuggestions
-    var own by remember { mutableStateOf("") }
-    // Those that were typed stay in view after they're switched off, until the sheet closes
-    var shown by remember { mutableStateOf((MORE_DETAILS + picked).distinctBy { it.lowercase() }) }
-    HoldBackWhile(own.isNotBlank())
-
-    fun add() {
-        val label = own.trim()
-        if (label.isEmpty()) return
-        val known = shown.firstOrNull { it.equals(label, ignoreCase = true) }
-        if (known == null) shown = shown + label
-        haptic(Haptic.TOGGLE_ON)
-        SpheresStore.customize { c -> c.copy(detailSuggestions = c.detailSuggestions - (known ?: label) + (known ?: label)) }
-        own = ""
-    }
-
-    SheetForm {
-        Text(
-            text = "Pick what matters to you. It's at the bottom of everyone's page until you fill it in.",
-            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (label in shown) {
-                val on = label in picked
-                PixelToggle(label = label, on = on, color = QuarterlyBlue, onToggle = {
-                    SpheresStore.customize { c -> c.copy(detailSuggestions = if (on) c.detailSuggestions - label else c.detailSuggestions + label) }
-                })
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelTextInput(value = own, onValueChange = { own = it }, placeholder = "Something else…", modifier = Modifier.weight(1f), keyboardActions = KeyboardActions(onDone = { add() }))
-            if (own.isNotBlank()) SmallAction(IconName.PLUS, "Add", onClick = ::add)
-        }
-        PixelButton(text = "Done", size = ButtonSize.LG, fullWidth = true, onClick = {
-            add()
-            SpheresStore.closeSheet()
-        })
-    }
-}
-
 // ---- Things with a name, an icon and a color ----
 
 /** How it's going to look, above the form. */
@@ -298,7 +126,7 @@ private fun LookPreview(icon: IconName, color: Color, title: String, text: Strin
                 text = title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink).readable(title)
+                style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, color = Ink)
             )
             Text(
                 text = text,
@@ -361,42 +189,155 @@ private fun SaveAndDelete(saveLabel: String, canSave: Boolean, onSave: () -> Uni
 /** The colour that's used the least so far. */
 private fun nextColor(used: List<String>): String = SPHERE_COLORS.minBy { c -> used.count { it == c } }
 
+private val NEW_BLOCKS = listOf(
+    Triple(BlockType.LIST, IconName.CHECKLIST, "Things to tick off"),
+    Triple(BlockType.DATE, IconName.CALENDAR, "One day every year"),
+    Triple(BlockType.TEXT, IconName.NOTE, "Something to write down"),
+)
+
+/** A block on everyone's page: how it looks, when it's there, and for the details what to ask for. */
 @Composable
-fun ListSheet(sheet: SheetState.ListEdit) {
+fun BlockSheet(sheet: SheetState.BlockEdit) {
     val before = remember { SpheresStore.state.value.customization }
-    val existing = remember { before.lists.firstOrNull { it.id == sheet.listId } }
+    val existing = remember { before.blocks.firstOrNull { it.id == sheet.blockId } }
+    var type by remember { mutableStateOf(existing?.kind ?: BlockType.LIST) }
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var icon by remember { mutableStateOf(existing?.icon ?: "star") }
-    var color by remember { mutableStateOf(existing?.color ?: nextColor(before.lists.map { it.color })) }
-    HoldBackWhile(name != existing?.name.orEmpty())
+    var color by remember { mutableStateOf(existing?.color ?: nextColor(before.blocks.map { it.color })) }
+    var always by remember { mutableStateOf(existing?.always ?: true) }
+    var details by remember { mutableStateOf(before.details) }
+    HoldBackWhile(
+        if (existing == null) name.isNotBlank()
+        else name != existing.name || icon != existing.icon || color != existing.color || always != existing.always || details != before.details
+    )
 
     SheetForm {
-        LookPreview(iconNamed(icon), parseHexColor(color), name.ifBlank { "Your list" }, if (existing != null) exampleFor(existing.id) else "On everyone's page")
-        PixelTextInput(value = name, onValueChange = { name = it }, placeholder = "Books to swap", modifier = Modifier.autoFocus(enabled = existing == null))
+        LookPreview(iconNamed(icon), parseHexColor(color), name.ifBlank { "Your ${type.label.lowercase()}" }, if (always) "Always on the page" else "On the page once it's filled in")
+        if (existing == null) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((option, optionIcon, _) in NEW_BLOCKS) {
+                    val on = option == type
+                    Tile(
+                        on = on,
+                        fill = if (on) Ink else FieldBg,
+                        shadow = if (on) Ink.copy(alpha = 0.5f) else Ink.copy(alpha = 0.12f),
+                        onClick = { type = option },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        PixelIcon(name = optionIcon, size = 28.dp, tint = if (on) Color.White else Ink)
+                        TileLabel(option.label, if (on) Color.White else Ink)
+                    }
+                }
+            }
+            Text(
+                text = NEW_BLOCKS.first { it.first == type }.third + ", for everyone you know.",
+                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
+            )
+        }
+        PixelTextInput(
+            value = name,
+            onValueChange = { name = it },
+            placeholder = when (type) {
+                BlockType.LIST -> "Books to swap"
+                BlockType.DATE -> "Name day"
+                else -> "Food they love"
+            },
+            modifier = Modifier.autoFocus(enabled = existing == null)
+        )
+        if (type == BlockType.DETAILS) {
+            // What has a block of its own doesn't have to be asked for here as well
+            fun taken(label: String) = before.blocks.any { it.name.equals(label, ignoreCase = true) }
+            Text(
+                text = "What you pick here is offered on everyone's page until it's filled in.",
+                style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
+            )
+            DetailFields("Things to know", MORE_DETAILS.filter { !taken(it) }, date = false, details, "Something else…") { details = it }
+            DetailFields("Days to remember", MORE_DAYS.filter { !taken(it) }, date = true, details, "Another day…") { details = it }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Always show",
+                    style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, color = Ink)
+                )
+                Text(
+                    text = "Otherwise it's a button at the bottom until it's filled in",
+                    style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
+                )
+            }
+            PixelSwitch(on = always, label = "Always show", onChange = {
+                haptic(if (it) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
+                always = it
+            })
+        }
         IconField(icon, parseHexColor(color)) { icon = it }
         ColorField(value = color, onChange = { color = it })
+        val kept = existing != null && isDefaultBlock(existing.id)
         SaveAndDelete(
-            saveLabel = if (existing != null) "Save" else "Add list",
+            saveLabel = if (existing != null) "Save" else "Add ${type.label.lowercase()}",
             canSave = name.isNotBlank(),
             onSave = {
-                val next = CustomList(existing?.id ?: randomUuid(), name.trim(), icon, color)
-                if (next != existing && SpheresStore.customize { c ->
-                        c.copy(lists = if (existing == null) c.lists + next else c.lists.map { if (it.id == next.id) next else it })
-                    }) SpheresStore.showToast(if (existing != null) "Saved" else "${next.name} is now on everyone's page")
+                val next = Block(existing?.id ?: randomUuid(), existing?.type ?: type.value, name.trim(), icon, color, always)
+                if ((next != existing || details != before.details) && SpheresStore.customize { c ->
+                        c.copy(blocks = if (existing == null) c.blocks + next else c.blocks.map { if (it.id == next.id) next else it }, details = details)
+                    }) SpheresStore.showToast(if (existing != null) "Saved" else addedText(next))
             },
-            deleteLabel = "Delete list",
-            deleteTitle = "Delete ${existing?.name}?",
+            deleteLabel = if (kept) "Remove from the page" else "Delete block",
+            deleteTitle = if (kept) "Remove this block?" else "Delete this block?",
             deleteText = remember {
                 val state = SpheresStore.state.value
-                val count = if (sheet.listId == GIFTS_LIST) state.people.sumOf { it.gifts.size } else state.items.count { it.listId == sheet.listId }
-                when (count) {
-                    0 -> "There's nothing on it yet."
-                    1 -> "The one thing on it will be deleted too."
-                    else -> "All $count things on it will be deleted too, for everyone."
+                val count = state.items.count { it.listId == sheet.blockId } + state.dates.count { it.blockId == sheet.blockId }
+                when {
+                    sheet.blockId == BIRTHDAY_BLOCK -> "Birthdays won't be on anyone's page any more, and there are no reminders for them. They're kept in case you add this again."
+                    sheet.blockId == DETAILS_BLOCK -> "Details won't be on anyone's page any more, and there are no reminders for the days in them. They're kept in case you add this again."
+                    kept -> "It won't be on anyone's page any more. What's in it is kept in case you add it again."
+                    count == 0 -> "There's nothing in it yet."
+                    count == 1 -> "The one thing in it will be deleted too."
+                    else -> "All $count things in it will be deleted too, for everyone."
                 }
             },
-            onDelete = existing?.let { { SpheresStore.deleteList(it) } }
+            onDelete = existing?.let { { SpheresStore.removeBlock(it) } }
         )
+    }
+}
+
+internal fun addedText(block: Block) = if (block.always) "${block.name} is now on everyone's page" else "You can add ${block.name} to people now"
+
+private val MORE_DETAILS = listOf("How we met", "Partner", "Kids", "Pets", "Work", "Hometown", "Hobbies", "Favourite food", "Allergies", "Dream trip")
+private val MORE_DAYS = listOf("Wedding anniversary", "Name day", "Work anniversary")
+
+/** Picks what to ask for in the details, either texts or days. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetailFields(title: String, suggestions: List<String>, date: Boolean, fields: List<DetailField>, placeholder: String, onChange: (List<DetailField>) -> Unit) {
+    val picked = fields.filter { it.date == date }.map { it.label }
+    var own by remember { mutableStateOf("") }
+    // Those that were typed stay in view after they're switched off, until the sheet closes
+    var shown by remember { mutableStateOf((suggestions + picked).distinctBy { it.lowercase() }) }
+
+    fun add() {
+        val label = own.trim()
+        if (label.isEmpty()) return
+        val known = shown.firstOrNull { it.equals(label, ignoreCase = true) } ?: label.also { shown = shown + it }
+        haptic(Haptic.TOGGLE_ON)
+        if (known !in picked) onChange(fields + DetailField(known, date))
+        own = ""
+    }
+
+    Question(title) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (label in shown) {
+                    PixelToggle(label = label, on = label in picked, color = if (date) Amber else QuarterlyBlue, onToggle = { on ->
+                        onChange(if (on) fields + DetailField(label, date) else fields.filter { it.date != date || it.label != label })
+                    })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelTextInput(value = own, onValueChange = { own = it }, placeholder = placeholder, modifier = Modifier.weight(1f), keyboardActions = KeyboardActions(onDone = { add() }))
+                if (own.isNotBlank()) SmallAction(IconName.PLUS, "Add", onClick = ::add)
+            }
+        }
     }
 }
 
@@ -424,7 +365,7 @@ fun InteractionTypeSheet(sheet: SheetState.InteractionTypeEdit) {
                     }) SpheresStore.showToast(if (existing != null) "Saved" else "You can log ${next.label} now")
             },
             deleteLabel = "Delete type",
-            deleteTitle = "Delete ${existing?.label}?",
+            deleteTitle = "Delete this type?",
             deleteText = remember {
                 when (val count = SpheresStore.state.value.entries.count { it.type?.id == sheet.typeId }) {
                     0 -> "You haven't logged anything with it yet."
@@ -512,7 +453,7 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
                 if (next != existing) SpheresStore.saveRhythm(existing, next)
             },
             deleteLabel = "Delete rhythm",
-            deleteTitle = "Delete ${existing?.label}?",
+            deleteTitle = "Delete this rhythm?",
             deleteText = remember {
                 when (val count = SpheresStore.state.value.people.count { it.intervalDays == sheet.days }) {
                     0 -> "Nobody has this rhythm."

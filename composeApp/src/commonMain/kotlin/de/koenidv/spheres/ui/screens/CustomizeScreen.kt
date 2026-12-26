@@ -1,11 +1,55 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.ui.theme.ripples
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.ScrollState
+import androidx.compose.animation.core.animateFloatAsState
+import kotlin.math.roundToInt
+import kotlin.math.abs
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import de.koenidv.spheres.ui.theme.tintColor
+import de.koenidv.spheres.ui.sheets.addedText
+import de.koenidv.spheres.domain.has
+import de.koenidv.spheres.domain.BLOCK_TEMPLATES
+import de.koenidv.spheres.domain.Block
 import de.koenidv.spheres.domain.OTHER_TYPE
 import de.koenidv.spheres.domain.INTERACTION_TYPES
 import de.koenidv.spheres.domain.type
 import de.koenidv.spheres.domain.allRhythms
 import de.koenidv.spheres.domain.CustomRhythm
-import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.domain.INTERVALS
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +84,6 @@ import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.data.PaywallReason
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
-import de.koenidv.spheres.domain.LIST_TEMPLATES
 import de.koenidv.spheres.domain.rhythmText
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
@@ -62,7 +105,6 @@ import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.pixelFill
 import de.koenidv.spheres.ui.components.withPrice
 import de.koenidv.spheres.ui.sheets.SmallAction
-import de.koenidv.spheres.ui.sheets.personCards
 import de.koenidv.spheres.ui.theme.HalfYearlyGreen
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.MonthlyPurple
@@ -97,49 +139,20 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
             ) {
                 if (!state.isUnlimited) LockedPanel(state.unlimitedPrice)
 
-                Group("Lists", IconName.CHECKLIST, WeeklyPink, "Things to keep about everyone.") {
-                    for (list in custom.lists) {
-                        val open = if (list.id == GIFTS_LIST) state.people.sumOf { p -> p.gifts.count { !it.done } }
-                        else state.items.count { it.listId == list.id && !it.done }
-                        LookRow(
-                            icon = iconNamed(list.icon),
-                            color = parseHexColor(list.color),
-                            title = list.name,
-                            subtitle = when (open) {
-                                0 -> "Nothing on it yet"
-                                1 -> "1 open thing"
-                                else -> "$open open things"
-                            }
-                        ) { SpheresStore.openSheet(SheetState.ListEdit(list.id)) }
-                    }
+                Group("Person page", IconName.USER, MonthlyPurple, "What you see when you open someone. Drag to rearrange.") {
+                    BlockRows(custom.blocks.filter { it.kind != null }, pageScroll)
                     Actions {
-                        for (t in LIST_TEMPLATES) {
-                            if (custom.lists.any { it.id == t.list.id }) continue
-                            SmallAction(iconNamed(t.list.icon), t.list.name) {
-                                if (SpheresStore.customize { c -> c.copy(lists = c.lists + t.list) }) {
+                        for (t in BLOCK_TEMPLATES) {
+                            if (custom.has(t.block.id)) continue
+                            SmallAction(iconNamed(t.block.icon), t.block.name, tint = strongOnTint(parseHexColor(t.block.color))) {
+                                if (SpheresStore.customize { c -> c.copy(blocks = c.blocks + t.block) }) {
                                     haptic(Haptic.SUCCESS)
-                                    SpheresStore.showToast("${t.list.name} is now on everyone's page")
+                                    SpheresStore.showToast(addedText(t.block))
                                 }
                             }
                         }
-                        SmallAction(IconName.PLUS, "Your own") { SpheresStore.openSheet(SheetState.ListEdit()) }
+                        SmallAction(IconName.PLUS, "Your own") { SpheresStore.openSheet(SheetState.BlockEdit()) }
                     }
-                }
-
-                Group("Person page", IconName.USER, MonthlyPurple, "What you see when you open someone.") {
-                    val cards = personCards(custom)
-                    LookRow(
-                        icon = IconName.HANDLE,
-                        color = MonthlyPurple,
-                        title = "Cards and their order",
-                        subtitle = cards.joinToString(", ") { it.label }
-                    ) { SpheresStore.openSheet(SheetState.PersonPage) }
-                    LookRow(
-                        icon = IconName.EDIT,
-                        color = MonthlyPurple,
-                        title = "Details to ask for",
-                        subtitle = custom.detailSuggestions.joinToString(", ").ifEmpty { "Job, kids, allergies… whatever matters to you" }
-                    ) { SpheresStore.openSheet(SheetState.DetailSuggestions) }
                 }
 
                 Group("Radar and rhythms", IconName.RADAR, QuarterlyBlue, "How often you want to be in touch.") {
@@ -191,7 +204,7 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                     Actions {
                         for (t in INTERACTION_TYPES) {
                             if (custom.interactionTypes.any { it.id == t.id }) continue
-                            SmallAction(iconNamed(t.icon), t.label) {
+                            SmallAction(iconNamed(t.icon), t.label, tint = strongOnTint(parseHexColor(t.color))) {
                                 if (SpheresStore.customize { c -> c.copy(interactionTypes = c.interactionTypes + t) }) {
                                     haptic(Haptic.SUCCESS)
                                     SpheresStore.showToast("You can log ${t.label} now")
@@ -204,6 +217,164 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
             }
         }
         StatusBarFade(scrolled = { pageScroll.value })
+    }
+}
+
+/**
+ * The blocks on a person's page, to open for changes or to drag into place: anywhere with a mouse, and by the handle or
+ * after a long press with a finger, as that scrolls otherwise. [scroll] moves along when a block is held at the edge.
+ */
+@Composable
+private fun BlockRows(blocks: List<Block>, scroll: ScrollState) {
+    val ids = blocks.map { it.id }
+    var order by remember(ids) { mutableStateOf(ids) }
+    var held by remember { mutableStateOf<String?>(null) }
+    // Where the held block is, from the top of the list
+    var heldTop by remember { mutableFloatStateOf(0f) }
+    var bounds by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val density = LocalDensity.current
+    val step = 60.dp * density.fontScale.coerceAtLeast(1f)
+    val stepPx = with(density) { step.toPx() }
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+
+    fun save() {
+        if (order == ids) return
+        val saved = SpheresStore.customize { c ->
+            val sorted = order.mapNotNull { id -> c.blocks.firstOrNull { it.id == id } }
+            c.copy(blocks = sorted + (c.blocks - sorted.toSet()))
+        }
+        if (!saved) order = ids
+    }
+    fun moveTo(id: String, index: Int): Boolean {
+        if (index !in order.indices || order.indexOf(id) == index) return false
+        order = (order - id).toMutableList().apply { add(index, id) }
+        return true
+    }
+    /** Puts the held block at [top], and into the place that's closest. */
+    fun hold(top: Float) {
+        val id = held ?: return
+        heldTop = top.coerceIn(0f, stepPx * (order.size - 1))
+        if (moveTo(id, (heldTop / stepPx).roundToInt())) haptic()
+    }
+    // The gesture outlives a recomposition, so it has to find the latest of these
+    val currentOrder by rememberUpdatedState(order)
+    // These have to be lambdas: references to a local function are equal even if what they captured has changed
+    val currentSave by rememberUpdatedState { save() }
+    val currentHold by rememberUpdatedState { top: Float -> hold(top) }
+
+    LaunchedEffect(held) {
+        if (held == null) return@LaunchedEffect
+        val edge = with(density) { 110.dp.toPx() }
+        val speed = with(density) { 9.dp.toPx() }
+        while (true) {
+            withFrameNanos { }
+            val list = bounds?.takeIf { it.isAttached } ?: continue
+            val top = list.positionInRoot().y + heldTop
+            val by = when {
+                top < edge -> -speed
+                top + stepPx > windowHeight - edge -> speed
+                else -> continue
+            }
+            // At the end of the list there's nothing more to scroll to
+            if (by < 0 && heldTop <= 0f || by > 0 && heldTop >= stepPx * (order.size - 1)) continue
+            val scrolled = scroll.scrollBy(by)
+            if (scrolled != 0f) currentHold(heldTop + scrolled)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(step * order.size)
+            .onGloballyPositioned { bounds = it }
+            .pointerInput(stepPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+                    val id = currentOrder.getOrNull((down.position.y / stepPx).toInt()) ?: return@awaitEachGesture
+                    if (down.type == PointerType.Mouse || down.position.x < 44.dp.toPx()) {
+                        val slop = 4.dp.toPx()
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed || change.isConsumed) return@awaitEachGesture
+                            if (abs(change.position.y - down.position.y) > slop) {
+                                change.consume()
+                                break
+                            }
+                        }
+                    } else if (awaitLongPressOrCancellation(down.id) == null) return@awaitEachGesture
+
+                    // Measured against the window, as the list moves when it scrolls
+                    fun inRoot(y: Float) = (bounds?.positionInRoot()?.y ?: 0f) + y
+                    var last = inRoot(currentEvent.changes.first().position.y)
+                    heldTop = currentOrder.indexOf(id) * stepPx
+                    held = id
+                    haptic()
+                    var top = heldTop + last - inRoot(down.position.y)
+                    currentHold(top)
+                    try {
+                        while (true) {
+                            // Before the row gets to see it, which would take letting go for a click
+                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                            change.consume()
+                            if (!change.pressed) break
+                            val y = inRoot(change.position.y)
+                            // At the end of the list the block waits until the pointer is back
+                            val scrolledTo = heldTop - top.coerceIn(0f, stepPx * (currentOrder.size - 1))
+                            top += scrolledTo + y - last
+                            last = y
+                            currentHold(top)
+                        }
+                    } finally {
+                        held = null
+                        currentSave()
+                    }
+                }
+            }
+    ) {
+        for (block in blocks) key(block.id) {
+            val index = order.indexOf(block.id)
+            val isHeld = held == block.id
+            val settled by animateFloatAsState(
+                targetValue = if (isHeld) heldTop else stepPx * index,
+                animationSpec = if (isHeld) snap() else spring(stiffness = 700f, dampingRatio = 0.85f)
+            )
+            Row(
+                modifier = Modifier
+                    .zIndex(if (isHeld) 1f else 0f)
+                    .offset { IntOffset(0, (if (isHeld) heldTop else settled).roundToInt()) }
+                    .bleed(RowBleed)
+                    .fillMaxWidth()
+                    .height(step)
+                    .then(if (isHeld) Modifier.pixelFill(PxClipShape, tintColor(MonthlyPurple, 40)) else Modifier)
+                    .pixelClickable(PxClipShape) { SpheresStore.openSheet(SheetState.BlockEdit(block.id)) }
+                    .padding(horizontal = RowBleed),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = step)
+                        .semantics {
+                            contentDescription = "Move ${block.name}"
+                            customActions = listOf(
+                                CustomAccessibilityAction("Move up") { moveTo(block.id, order.indexOf(block.id) - 1).also { if (it) save() } },
+                                CustomAccessibilityAction("Move down") { moveTo(block.id, order.indexOf(block.id) + 1).also { if (it) save() } }
+                            )
+                        },
+                    contentAlignment = Alignment.CenterStart
+                ) { PixelIcon(name = IconName.HANDLE, size = 18.dp, tint = Ink.copy(alpha = 0.35f)) }
+                LookIcon(iconNamed(block.icon), parseHexColor(block.color))
+                TwoLines(
+                    block.name,
+                    listOfNotNull(
+                        block.kind?.label?.takeIf { it != block.name },
+                        if (block.always) "Always there" else "Once it's filled in"
+                    ).joinToString(" · "),
+                    Modifier.weight(1f).padding(start = 12.dp)
+                )
+                RowChevron()
+            }
+        }
     }
 }
 
@@ -232,6 +403,7 @@ private fun LockedPanel(price: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Group(title: String, icon: IconName, color: Color, text: String, content: @Composable ColumnScope.() -> Unit) {
     Card(color = color) {
@@ -242,7 +414,7 @@ private fun Group(title: String, icon: IconName, color: Color, text: String, con
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Ink.copy(alpha = 0.7f)),
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            content()
+            CompositionLocalProvider(LocalRippleConfiguration provides ripples(color)) { content() }
         }
     }
 }
@@ -283,14 +455,25 @@ private fun TwoLines(title: String, subtitle: String, modifier: Modifier = Modif
     }
 }
 
+/** How far a row reaches into the padding of its card, so that its background has some room around what's in it. */
+private val RowBleed = 8.dp
+
+private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra * 2))
+    val width = (placeable.width - extra * 2).coerceAtLeast(0)
+    layout(width, placeable.height) { placeable.place(-extra, 0) }
+}
+
 @Composable
 private fun LookRow(icon: IconName, color: Color, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
+            .bleed(RowBleed)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .pixelClickable(PxClipShape, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(horizontal = RowBleed, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

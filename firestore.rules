@@ -55,9 +55,10 @@ service cloud.firestore {
           && !(collection in ['people', 'spheres', 'events', 'items', 'dates', 'settings', 'billing', 'server']);
       }
 
-      // Own lists and important dates, from Customize in 1.5. Adding them needs Unlimited. After a refund they stay
-      // readable, and can still be ticked, edited and deleted. They can't be moved to another person or list then,
-      // which would be a way to keep adding.
+      // Contents of the user's own blocks, from Customize in 1.5: list items and texts (items), and dates, including
+      // important dates without a block. Adding them needs Unlimited. After a refund they stay readable, and can still
+      // be ticked, edited and deleted. They can't be moved to another person or block then, which would be a way to
+      // keep adding. A missing blockId is the same as null.
       match /items/{id} {
         allow read, delete: if isOwner(uid);
         allow create: if isOwner(uid) && isUnlimited(uid);
@@ -72,11 +73,13 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create: if isOwner(uid) && isUnlimited(uid);
         allow update: if isOwner(uid) && (
-          isUnlimited(uid) || request.resource.data.personId == resource.data.personId
+          isUnlimited(uid)
+          || (request.resource.data.personId == resource.data.personId
+            && request.resource.data.get('blockId', null) == resource.data.get('blockId', null))
         );
       }
 
-      // Customize (lists, rhythms, order of the cards) needs Unlimited to change; clearing it never does. Any other
+      // Customize (blocks, rhythms, interaction types) needs Unlimited to change; clearing it never does. Any other
       // document here is free, for example the playful settings.
       match /settings/{id} {
         allow read, delete: if isOwner(uid);

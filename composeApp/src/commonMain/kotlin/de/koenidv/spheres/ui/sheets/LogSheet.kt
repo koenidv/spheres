@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.lists
 import de.koenidv.spheres.domain.OTHER_TYPE
 import de.koenidv.spheres.ui.theme.readable
 import de.koenidv.spheres.domain.allInteractionTypes

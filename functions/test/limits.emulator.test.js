@@ -155,7 +155,11 @@ test("nothing is left behind once an account is empty", async () => {
 
 const item = (extra = {}) => ({ personId: "p0", listId: "promises", text: "Send the photos", done: false, dueAt: null, createdAt: 1, ...extra });
 const importantDate = (extra = {}) => ({ personId: "p0", label: "Anniversary", month: 6, day: 1, year: null, createdAt: 1, ...extra });
-const customize = { lists: [{ id: "promises", name: "Promises", icon: "heart", color: "#9d7ce7" }], showUntracked: true };
+const customize = {
+  blocks: [{ id: "promises", type: "list", name: "Promises", icon: "heart", color: "#9d7ce7", always: false }],
+  details: [{ label: "Partner", date: false }],
+  showUntracked: true,
+};
 
 test("free accounts can't add items, dates or customize, but can still tick, edit and delete", async () => {
   const uid = await account({ people: 2 });
@@ -174,6 +178,15 @@ test("free accounts can't add items, dates or customize, but can still tick, edi
   assert.equal(await save(uid, "items/old", item({ personId: "p1" })), 403);
   assert.equal(await save(uid, "items/old", item({ listId: "other" })), 403);
   assert.equal(await save(uid, "dates/old", importantDate({ personId: "p1" })), 403);
+  // A missing blockId is the same as null, but a block can't be set or changed
+  assert.equal(await save(uid, "dates/old", importantDate({ blockId: null })), 200);
+  assert.equal(await save(uid, "dates/old", importantDate({ blockId: "wedding" })), 403);
+  await db.doc(`users/${uid}/dates/block`).set(importantDate({ blockId: "wedding" }));
+  assert.equal(await save(uid, "dates/block", importantDate({ blockId: "wedding", label: "Renamed" })), 200);
+  assert.equal(await save(uid, "dates/block", importantDate({ blockId: "other" })), 403);
+  assert.equal(await save(uid, "dates/block", importantDate({ blockId: null })), 403);
+  assert.equal(await save(uid, "dates/block", importantDate()), 403);
+  assert.equal(await remove(uid, "dates/block"), 200);
   assert.equal(await save(uid, "settings/customize", { ...customize, showUntracked: false }), 403);
   assert.equal(await remove(uid, "items/old"), 200);
   assert.equal(await remove(uid, "dates/old"), 200);
@@ -187,6 +200,8 @@ test("Unlimited accounts can add and change items, dates and customize", async (
   assert.equal(await save(uid, "items/new", item({ personId: "p1", listId: "lent" })), 200);
   assert.equal(await save(uid, "dates/new", importantDate()), 200);
   assert.equal(await save(uid, "dates/new", importantDate({ personId: "p1" })), 200);
+  assert.equal(await save(uid, "dates/new", importantDate({ blockId: "wedding" })), 200);
+  assert.equal(await save(uid, "dates/new", importantDate({ blockId: null })), 200);
   assert.equal(await save(uid, "settings/customize", customize), 200);
   assert.equal(await save(uid, "settings/customize", { ...customize, showUntracked: false }), 200);
 });

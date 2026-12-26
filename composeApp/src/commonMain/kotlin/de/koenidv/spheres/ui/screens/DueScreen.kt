@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.lists
+import de.koenidv.spheres.domain.inUse
+import de.koenidv.spheres.domain.has
+import de.koenidv.spheres.domain.BIRTHDAY_BLOCK
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
 import androidx.compose.ui.semantics.contentDescription
@@ -190,10 +194,10 @@ fun DueScreen(
             .sortedBy { it.followUpAt ?: 0L }
     }
 
-    val birthdays = remember(people, byPerson, state.dates, now) {
+    val birthdays = remember(people, byPerson, state.dates, state.customization, now) {
         val list = mutableListOf<BirthdayRow>()
         for (p in people) {
-            val b = p.birthday ?: continue
+            val b = p.birthday?.takeIf { state.customization.has(BIRTHDAY_BLOCK) } ?: continue
             val nb = nextBirthday(b, now)
             if (nb.inDays <= 30) {
                 list.add(BirthdayRow(p, nb.inDays, nb.turns))
@@ -207,7 +211,7 @@ fun DueScreen(
             }
         }
         val names = people.associateBy { it.id }
-        for (d in state.dates) {
+        for (d in state.customization.inUse(state.dates)) {
             val p = names[d.personId] ?: continue
             val nb = nextBirthday(d.asBirthday(), now)
             if (nb.inDays <= 30) list.add(BirthdayRow(p, nb.inDays, nb.turns, d))

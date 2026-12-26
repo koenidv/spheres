@@ -94,15 +94,35 @@ class CustomizationTest {
     fun customizationLoadsWithMissingAndUnknownFields() {
         val empty = json.decodeFromString<Customization>("{}")
         assertEquals(Customization.ID, empty.id)
-        assertEquals(listOf(GIFTS_LIST), empty.lists.map { it.id })
-        assertTrue(json.decodeFromString<Customization>("""{"lists":[]}""").lists.isEmpty())
-        assertTrue(empty.rhythms.isEmpty() && empty.cardOrder.isEmpty())
+        assertEquals(DEFAULT_BLOCKS, empty.blocks)
+        assertTrue(json.decodeFromString<Customization>("""{"blocks":[]}""").blocks.isEmpty())
+        assertTrue(empty.rhythms.isEmpty() && empty.details == DEFAULT_DETAILS)
         assertEquals(false, empty.showUntracked)
 
         val newer = json.decodeFromString<Customization>(
-            """{"lists":[{"id":"a","name":"A","icon":"star","color":"#fff","extra":1}],"showUntracked":true,"somethingNew":{"x":1}}"""
+            """{"blocks":[{"id":"a","type":"list","name":"A","icon":"star","color":"#fff","extra":1},{"id":"b","type":"fromTheFuture","name":"B","icon":"star","color":"#fff"}],"showUntracked":true,"somethingNew":{"x":1}}"""
         )
         assertEquals(listOf("a"), newer.lists.map { it.id })
+        assertNull(newer.blocks[1].kind)
         assertEquals(true, newer.showUntracked)
+    }
+
+    @Test
+    fun whatHasABlockIsNotAskedForInTheDetails() {
+        val custom = Customization(blocks = DEFAULT_BLOCKS + BLOCK_TEMPLATES.first { it.block.id == "howwemet" }.block)
+        assertEquals(DEFAULT_DETAILS.map { it.label } - "How we met", custom.detailsToAsk.map { it.label })
+    }
+
+    @Test
+    fun removedBlocksTakeTheirDatesAlong() {
+        fun date(id: String, blockId: String?) = ImportantDate(id = id, personId = "p", label = "Old name", month = 3, day = 1, blockId = blockId, createdAt = 1)
+        val dates = listOf(date("1", null), date("2", "anniversary"), date("3", "gone"))
+        val custom = Customization(blocks = DEFAULT_BLOCKS + Block("anniversary", "date", "New name", "heart", "#fff"))
+        assertEquals(listOf("1" to "Old name", "2" to "New name"), custom.inUse(dates).map { it.id to it.label })
+        assertTrue(Customization(blocks = emptyList()).inUse(dates).isEmpty())
+
+        val person = Person(id = "p", name = "Anna", birthday = Birthday(3, 1), createdAt = 1)
+        assertNull(Customization(blocks = emptyList()).asShown(listOf(person)).single().birthday)
+        assertEquals(person, Customization().asShown(listOf(person)).single())
     }
 }

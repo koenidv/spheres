@@ -37,14 +37,32 @@ answers 403 without it, and `mcpAccessToken` won't create a token. Turning acces
 | Tool | Purpose |
 | --- | --- |
 | `search_people`, `get_person` | Look people up |
-| `get_upcoming` | Due check-ins, follow-ups, birthdays, important dates and list items with a due day |
-| `list_spheres_and_events` | Groups and events, plus the user's own lists and interaction types with their ids |
+| `get_upcoming` | Due check-ins, follow-ups, birthdays, dates (also of date blocks) and list items with a due day. Birthdays are left out if the user removed the birthday block |
+| `list_spheres_and_events` | Groups and events, plus the user's own lists, text blocks, date blocks and interaction types with their ids |
 | `log_entry`, `update_entry`, `delete_entry` | Log interactions and notes, change or remove one. `type_id` sets an own interaction type (kind `other`) |
-| `add_person`, `update_person` | Profiles, membership, facts, gift ideas, reminders, list items (`add_list_items`, `update_list_items`, `delete_list_items`) and important dates (`add_important_dates`, `delete_important_dates`) |
+| `add_person`, `update_person` | Profiles, membership, facts, gift ideas, reminders, list items (`add_list_items`, `update_list_items`, `delete_list_items`), texts (`set_texts`), block dates (`set_dates`) and important dates (`add_important_dates`, `delete_important_dates`) |
 | `save_sphere`, `save_event` | Create or change groups and events |
 
-`get_person` shows `list_items` and `important_dates`. Lists and interaction types come from Customize in the app and can't be
-created here; an unknown id gets an error that names the available ones. Changing an entry's kind away from `other` clears its type.
+## Blocks
+
+The person page is a list of blocks from Customize. A block is a `list`, `text`, `date` or `details` block. The app has four
+built-in blocks: `birthday`, `gifts`, `about` and `details`. Their contents are the person's `birthday`, `gifts`, `note` and `facts`,
+which have their own fields. Their ids are never accepted as `list_id` or `block_id`.
+
+- **List block**: items with an optional due day. Use `add_list_items` with `list_id`. They show as `list_items`.
+- **Text block**: one text per person. `set_texts` with `block_id` and `text`; an empty text clears it. It shows as `texts`
+  (`block_id`, `name`, `text`) when filled. It is stored as one document in `items` with the id `{blockId}_{personId}`.
+  It is not a list item and is never due.
+- **Date block**: one yearly date per person. `set_dates` with `block_id` and `date` as `month`, `day` and an optional `year`;
+  `null` clears it. It is stored in `dates` with the id `{blockId}_{personId}`. Its label is the block's current name.
+- **Important dates** without a block (`add_important_dates`) are one-off dates, shown as a line in the person's details.
+  `important_dates` lists both kinds and has a `block_id` (`null` for one-offs). `delete_important_dates` works for both.
+
+Contents of a block that no longer exists are left out. Blocks and interaction types come from Customize in the app and can't be
+created here; an unknown id gets an error that names the available ones, and nothing is changed. If the user removed the
+birthday block, `get_upcoming` leaves out birthdays, and without the details block it leaves out one-off dates. `get_person` still
+shows both.
+Changing an entry's kind away from `other` clears its type.
 
 People, spheres and events can't be deleted over MCP. For read-only access, limit the tools in OpenClaw:
 

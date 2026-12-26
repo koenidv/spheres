@@ -63,22 +63,94 @@ enum class IconName {
     PAW,
     LETTER,
     SLIDERS,
-    HANDLE
+    HANDLE,
+    FOOD,
+    BALLOON,
+    FLOWER
 }
 
 /** What the user's own lists and interaction types can look like. */
 val PICKABLE_ICONS = listOf(
     IconName.STAR, IconName.GIFT, IconName.HEART, IconName.CHECKLIST, IconName.BOX, IconName.PLANE, IconName.CAMERA, IconName.BOOK,
     IconName.GAME, IconName.BALL, IconName.MUSIC, IconName.COFFEE, IconName.PHONE, IconName.MESSAGE, IconName.CAKE, IconName.BRIEFCASE, IconName.HOME,
-    IconName.PAW, IconName.LETTER, IconName.MAP, IconName.SPARKLE
+    IconName.PAW, IconName.LETTER, IconName.MAP, IconName.USER, IconName.CALENDAR, IconName.SPARKLE,
+    IconName.FOOD, IconName.BALLOON, IconName.FLOWER
 )
 
 /** An icon by the name it's saved with. A newer version may know more of them. */
 fun iconNamed(name: String): IconName = IconName.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: IconName.STAR
 
+/** What goes with a detail such as "Work" or "Favourite food", whatever people call it. */
+fun iconForDetail(label: String): IconName? {
+    val words = label.lowercase().split(' ', '-', '/', '\'')
+    return DETAIL_ICONS.firstOrNull { (starts, _) -> starts.any { start -> words.any { it.startsWith(start) } } }?.second
+}
+
+// The first match counts, so what's more specific is further up
+private val DETAIL_ICONS = listOf(
+    listOf("allerg", "intoleran") to IconName.FLOWER,
+    listOf("coffee", "drink", "tea") to IconName.COFFEE,
+    listOf("food", "dish", "restaurant", "snack", "diet", "cuisine") to IconName.FOOD,
+    listOf("pet", "dog", "cat") to IconName.PAW,
+    listOf("kid", "child", "son", "daughter") to IconName.BALLOON,
+    listOf("partner", "wife", "husband", "wedding", "girlfriend", "boyfriend", "spouse") to IconName.HEART,
+    listOf("work", "job", "company", "career") to IconName.BRIEFCASE,
+    listOf("hometown", "home", "address", "live") to IconName.HOME,
+    listOf("trip", "travel", "holiday", "vacation") to IconName.PLANE,
+    listOf("met") to IconName.SPARKLE,
+    listOf("phone", "mobile", "number") to IconName.PHONE,
+    listOf("mail", "email") to IconName.LETTER,
+    listOf("music", "song", "band", "instrument") to IconName.MUSIC,
+    listOf("book", "read", "stud", "school", "universit") to IconName.BOOK,
+    listOf("sport", "team") to IconName.BALL,
+    listOf("hobb", "game", "interest") to IconName.GAME,
+)
+
 internal data class PixelRect(val x: Int, val y: Int, val w: Int)
 
 private val GRIDS: Map<IconName, List<String>> = mapOf(
+    IconName.FOOD to listOf(
+        "............",
+        ".#.#.#...##.",
+        ".#.#.#..#.#.",
+        ".#.#.#..#.#.",
+        ".#####..#.#.",
+        "...#....#.#.",
+        "...#....###.",
+        "...#......#.",
+        "...#......#.",
+        "...#......#.",
+        "...#......#.",
+        "............"
+    ),
+    IconName.BALLOON to listOf(
+        "....####....",
+        "...#....#...",
+        "..#..##..#..",
+        "..#....#.#..",
+        "..#......#..",
+        "...#....#...",
+        "....####....",
+        ".....##.....",
+        "......#.....",
+        ".....#......",
+        "......#.....",
+        ".....#......"
+    ),
+    IconName.FLOWER to listOf(
+        "....####....",
+        "...#....#...",
+        ".###....###.",
+        "#...#..#...#",
+        "#....##....#",
+        "#...#..#...#",
+        ".###....###.",
+        "...#....#...",
+        "....####....",
+        ".##..#..##..",
+        "...##.##....",
+        ".....#......"
+    ),
     IconName.CHECKLIST to listOf(
         "............",
         "....#.......",

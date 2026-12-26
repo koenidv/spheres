@@ -1,7 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
-import de.koenidv.spheres.ui.components.SegmentedOption
-import de.koenidv.spheres.ui.components.Segmented
+import de.koenidv.spheres.domain.detailsToAsk
+import de.koenidv.spheres.domain.contentId
 import de.koenidv.spheres.ui.components.DeleteButton
 import de.koenidv.spheres.ui.components.SheetForm
 import androidx.compose.foundation.layout.Arrangement
@@ -140,17 +140,22 @@ fun FactSheet(sheet: SheetState.FactEdit) {
                 modifier = Modifier.autoFocus(enabled = fact == null && sheet.label == null)
             )
             val suggestions = remember {
-                (SpheresStore.state.value.customization.detailSuggestions + SUGGESTED_FACTS).distinctBy { it.lowercase() }.filter { s -> person.facts.none { it.label.trim().equals(s, ignoreCase = true) } }
+                val state = SpheresStore.state.value
+                val known = person.facts.map { it.label } + state.dates.filter { it.personId == person.id }.map { it.label }
+                state.customization.detailsToAsk.filter { d -> known.none { it.trim().equals(d.label, ignoreCase = true) } && (!d.date || state.isUnlimited) }
             }
             if (fact == null && label.isBlank() && suggestions.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    suggestions.forEach { s ->
-                        Chip(label = s, onClick = {
-                            label = s
-                            labelPicked = true
+                    suggestions.forEach { field ->
+                        Chip(label = field.label, onClick = {
+                            if (field.date) SpheresStore.openSheet(SheetState.DateEdit(person.id, label = field.label))
+                            else {
+                                label = field.label
+                                labelPicked = true
+                            }
                         })
                     }
                 }
@@ -208,30 +213,60 @@ fun ItemSheet(sheet: SheetState.ItemEdit) {
 
 private val SUGGESTED_DATES = listOf("Wedding anniversary", "Name day", "Child's birthday", "The day we met")
 
+/** What someone has in a text block. Without a text there's nothing to keep. */
+@Composable
+fun TextSheet(sheet: SheetState.TextEdit) {
+    val id = contentId(sheet.blockId, sheet.personId)
+    val item = remember { SpheresStore.state.value.items.firstOrNull { it.id == id } }
+    var text by remember { mutableStateOf(item?.text.orEmpty()) }
+    QuickForm(
+        changed = text != item?.text.orEmpty(),
+        canSave = text.isNotBlank(),
+        onSave = {
+            SpheresStore.saveItem(
+                item?.copy(text = text.trim()) ?: ListItem(id, sheet.personId, sheet.blockId, text.trim(), createdAt = currentTimeMillis())
+            )
+        },
+        deleteLabel = "Delete",
+        onDelete = item?.let { { SpheresStore.deleteItem(it) } }
+    ) {
+        PixelTextArea(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = exampleFor(sheet.blockId),
+            minLines = 4,
+            maxLines = 10,
+            modifier = Modifier.autoFocus()
+        )
+    }
+}
+
 /** A day that comes around every year. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DateSheet(sheet: SheetState.DateEdit) {
     val date = remember { SpheresStore.state.value.dates.firstOrNull { it.id == sheet.dateId } }
     val dayBefore = remember { date?.let { birthdayToEpochMillis(it.asBirthday()) } }
-    var label by remember { mutableStateOf(date?.label.orEmpty()) }
+    // The block says what it is
+    val block = remember { SpheresStore.state.value.customization.blocks.firstOrNull { it.id == (date?.blockId ?: sheet.blockId) } }
+    val labelBefore = block?.name ?: date?.label ?: sheet.label.orEmpty()
+    var label by remember { mutableStateOf(labelBefore) }
     var day by remember { mutableStateOf(dayBefore) }
-    var inDetails by remember { mutableStateOf(date?.inDetails ?: false) }
     QuickForm(
-        changed = label != date?.label.orEmpty() || day != dayBefore || inDetails != (date?.inDetails ?: false),
+        changed = label != labelBefore || day != dayBefore,
         canSave = label.isNotBlank() && day != null,
         onSave = {
             // Without a year, only a newly picked day brings one
             val picked = if (day == dayBefore && date != null) date.asBirthday() else epochMillisToBirthday(day!!)
             SpheresStore.saveDate(
                 ImportantDate(
-                    id = date?.id ?: randomUuid(),
+                    id = date?.id ?: block?.let { contentId(it.id, sheet.personId) } ?: randomUuid(),
                     personId = sheet.personId,
                     label = label.trim(),
                     month = picked.month,
                     day = picked.day,
                     year = picked.year,
-                    inDetails = inDetails,
+                    blockId = block?.id,
                     createdAt = date?.createdAt ?: currentTimeMillis()
                 )
             )
@@ -240,7 +275,7 @@ fun DateSheet(sheet: SheetState.DateEdit) {
         onDelete = date?.let { { SpheresStore.deleteDate(it) } }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelTextInput(
+            if (block == null && sheet.label == null) PixelTextInput(
                 value = label,
                 onValueChange = { label = it },
                 placeholder = "What happens that day?",
@@ -261,11 +296,6 @@ fun DateSheet(sheet: SheetState.DateEdit) {
             Text(
                 text = "We'll remind you every year. The year it started tells how long it's been.",
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
-            )
-            Segmented(
-                options = listOf(SegmentedOption(false, "On its own"), SegmentedOption(true, "In the details")),
-                value = inDetails,
-                onChange = { inDetails = it }
             )
         }
     }

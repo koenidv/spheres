@@ -1,7 +1,11 @@
 package de.koenidv.spheres.data
 
+import de.koenidv.spheres.domain.isDefaultBlock
+import de.koenidv.spheres.domain.inUse
+import de.koenidv.spheres.domain.asShown
+import de.koenidv.spheres.domain.contentId
+import de.koenidv.spheres.domain.Block
 import de.koenidv.spheres.domain.INTERVALS
-import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.domain.systemTimeZone
 import de.koenidv.spheres.BuildFlags
@@ -18,7 +22,6 @@ import de.koenidv.spheres.domain.EventLimitStatus
 import de.koenidv.spheres.domain.FREE_CONNECTIONS_LIMIT
 import de.koenidv.spheres.domain.Fact
 import de.koenidv.spheres.domain.Gift
-import de.koenidv.spheres.domain.CustomList
 import de.koenidv.spheres.domain.Customization
 import de.koenidv.spheres.domain.ImportantDate
 import de.koenidv.spheres.domain.ListItem
@@ -106,18 +109,16 @@ sealed interface SheetState {
     data class GiftEdit(val personId: String, val giftId: String? = null) : SheetState
     /** Something on one of the user's lists. A new one without [itemId]. */
     data class ItemEdit(val personId: String, val listId: String, val itemId: String? = null) : SheetState
-    /** A new one without [dateId]. */
-    data class DateEdit(val personId: String, val dateId: String? = null) : SheetState
-    /** A new one without [listId]. */
-    data class ListEdit(val listId: String? = null) : SheetState
+    /** What someone has in a text block. */
+    data class TextEdit(val personId: String, val blockId: String) : SheetState
+    /** A new one without [dateId], for a block or with a [label] that's clear already. */
+    data class DateEdit(val personId: String, val dateId: String? = null, val blockId: String? = null, val label: String? = null) : SheetState
+    /** A new one without [blockId]. */
+    data class BlockEdit(val blockId: String? = null) : SheetState
     /** A new one without [days]. */
     data class RhythmEdit(val days: Int? = null) : SheetState
     /** A new one without [typeId]. */
     data class InteractionTypeEdit(val typeId: String? = null) : SheetState
-    /** What's on a person's page, and in which order. */
-    data object PersonPage : SheetState
-    /** The details to ask for on everyone's page. */
-    data object DetailSuggestions : SheetState
     /** A new one without [factId]. */
     data class FactEdit(val personId: String, val factId: String? = null, val label: String? = null) : SheetState
     data class SphereEdit(val sphereId: String? = null) : SheetState
@@ -372,7 +373,7 @@ object SpheresStore {
         )
     }
 
-    private fun planReminders() = state.value.let { syncReminderSchedule(it.people, it.entries, it.dates, it.items) }
+    private fun planReminders() = state.value.let { syncReminderSchedule(it.customization.asShown(it.people), it.entries, it.customization.inUse(it.dates), it.items) }
 
     private fun persistLocalData(
         uid: String,
@@ -765,8 +766,8 @@ object SpheresStore {
     private fun needsUnlimited(sheet: SheetState): Boolean = when (sheet) {
         is SheetState.ItemEdit -> sheet.itemId == null
         is SheetState.DateEdit -> sheet.dateId == null
-        is SheetState.ListEdit, is SheetState.RhythmEdit, is SheetState.InteractionTypeEdit,
-        SheetState.PersonPage, SheetState.DetailSuggestions -> true
+        is SheetState.TextEdit -> state.value.items.none { it.id == contentId(sheet.blockId, sheet.personId) }
+        is SheetState.BlockEdit, is SheetState.RhythmEdit, is SheetState.InteractionTypeEdit -> true
         else -> false
     }
 
@@ -1519,18 +1520,30 @@ object SpheresStore {
     }
 
     fun deleteDate(date: ImportantDate) {
-        changeDates { list -> list.filter { it.id != date.id } }
-        val removal = scope.launch {
-            state.value.user?.let { backend.deleteDate(it.uid, date.id, it.idToken) }
+        val removal = removeDates(listOf(date))
+        showToast("${date.label} deleted") { putBackDates(listOf(date), removal) }
+    }
+
+    private fun removeDates(dates: List<ImportantDate>): Job {
+        val ids = dates.map { it.id }.toSet()
+        changeDates { list -> list.filter { it.id !in ids } }
+        return scope.launch {
+            state.value.user?.let { user ->
+                coroutineScope { dates.forEach { launch { backend.deleteDate(user.uid, it.id, user.idToken) } } }
+            }
             planReminders()
         }
-        showToast("${date.label} deleted") {
-            changeDates { list -> list.filter { it.id != date.id } + date }
-            scope.launch {
-                removal.join()
-                state.value.user?.let { backend.saveDate(it.uid, date, it.idToken) }
-                planReminders()
+    }
+
+    private fun putBackDates(dates: List<ImportantDate>, removal: Job) {
+        val ids = dates.map { it.id }.toSet()
+        changeDates { list -> list.filter { it.id !in ids } + dates }
+        scope.launch {
+            removal.join()
+            state.value.user?.let { user ->
+                coroutineScope { dates.forEach { launch { backend.saveDate(user.uid, it, user.idToken) } } }
             }
+            planReminders()
         }
     }
 
@@ -1552,6 +1565,7 @@ object SpheresStore {
             // One after the other, so the last change is the one that stays
             before?.join()
             state.value.let { s -> s.user?.let { backend.saveCustomization(it.uid, s.customization, it.idToken) } }
+            planReminders()
         }
         return true
     }
@@ -1592,19 +1606,23 @@ object SpheresStore {
         }
     }
 
-    /** Deletes a list with everything on it, for everyone. */
-    fun deleteList(list: CustomList) {
-        val index = state.value.customization.lists.indexOfFirst { it.id == list.id }
+    /**
+     * Takes a block off everyone's page. The default ones keep what's in them for when they come back, the others are
+     * deleted with everything.
+     */
+    fun removeBlock(block: Block) {
+        val index = state.value.customization.blocks.indexOfFirst { it.id == block.id }
         if (index < 0) return
-        if (!customize { c -> c.copy(lists = c.lists.filter { it.id != list.id }) }) return
-        val items = state.value.items.filter { it.listId == list.id }
-        val removal = removeItems(items)
-        val gifts = if (list.id == GIFTS_LIST) state.value.people.filter { it.gifts.isNotEmpty() }.associate { it.id to it.gifts } else emptyMap()
-        for (id in gifts.keys) updatePerson(id) { it.copy(gifts = emptyList()) }
-        showToast("${list.name} deleted") {
-            for ((id, before) in gifts) updatePerson(id) { p -> p.copy(gifts = before + p.gifts) }
-            customize { c -> c.copy(lists = c.lists.filter { it.id != list.id }.let { it.take(index) + list + it.drop(index) }) }
-            putBackItems(items, removal)
+        if (!customize { c -> c.copy(blocks = c.blocks.filter { it.id != block.id }) }) return
+        val kept = isDefaultBlock(block.id)
+        val items = if (kept) emptyList() else state.value.items.filter { it.listId == block.id }
+        val dates = if (kept) emptyList() else state.value.dates.filter { it.blockId == block.id }
+        val itemRemoval = removeItems(items)
+        val dateRemoval = removeDates(dates)
+        showToast(if (kept) "${block.name} removed" else "${block.name} deleted") {
+            customize { c -> c.copy(blocks = c.blocks.filter { it.id != block.id }.let { it.take(index) + block + it.drop(index) }) }
+            putBackItems(items, itemRemoval)
+            putBackDates(dates, dateRemoval)
         }
     }
 

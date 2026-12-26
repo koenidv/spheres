@@ -1,5 +1,13 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.detailsToAsk
+import de.koenidv.spheres.ui.components.iconNamed
+import de.koenidv.spheres.ui.theme.strongOnTint
+import de.koenidv.spheres.domain.has
+import de.koenidv.spheres.domain.GIFTS_LIST
+import de.koenidv.spheres.domain.DETAILS_BLOCK
+import de.koenidv.spheres.domain.ABOUT_BLOCK
+import de.koenidv.spheres.domain.BIRTHDAY_BLOCK
 import de.koenidv.spheres.domain.addLabel
 import de.koenidv.spheres.domain.giftList
 import de.koenidv.spheres.ui.components.withPrice
@@ -133,8 +141,6 @@ import de.koenidv.spheres.ui.theme.SansFontFamily
 import de.koenidv.spheres.ui.theme.parseHexColor
 
 private enum class PersonSubView { FORM, AVATAR, LOCATION }
-
-internal val SUGGESTED_FACTS = listOf("Partner", "Kids", "Work", "How we met")
 
 /**
  * What's typed into the form for adding someone, or for editing [existing] as they were when the sheet opened.
@@ -633,6 +639,7 @@ class PersonDraft(
                                     )
                                     val place = listOfNotNull(address, city.trim().ifEmpty { null }).joinToString(", ")
                                     val bday = birthday
+                                    val custom = state.customization
                                     Question(if (existing == null) "Anything else?" else "Good to know") {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             RowGroup {
@@ -645,10 +652,10 @@ class PersonDraft(
                                                         lng = null
                                                     }
                                                 }
-                                                if (bday != null) row("birthday") {
+                                                if (bday != null && custom.has(BIRTHDAY_BLOCK)) row("birthday") {
                                                     ExtraRow(IconName.CAKE, formatBirthday(bday), Amber, onClick = openBirthdayPicker) { birthday = null }
                                                 }
-                                                if (noteOpen) row("note") {
+                                                if (noteOpen && custom.has(ABOUT_BLOCK)) row("note") {
                                                     FilledRow(IconName.HEART, MonthlyPurple, onClear = {
                                                         note = ""
                                                         noteOpen = false
@@ -661,7 +668,7 @@ class PersonDraft(
                                                         )
                                                     }
                                                 }
-                                                gifts.forEach { g ->
+                                                if (custom.has(GIFTS_LIST)) gifts.forEach { g ->
                                                     row(g.id) {
                                                         FilledRow(IconName.GIFT, WeeklyPink, onClear = { gifts = gifts.filter { it.id != g.id } }) {
                                                             InlineInput(
@@ -673,11 +680,11 @@ class PersonDraft(
                                                         }
                                                     }
                                                 }
-                                                facts.forEach { f ->
+                                                if (custom.has(DETAILS_BLOCK)) facts.forEach { f ->
                                                     row(f.id) {
                                                         FactRow(
                                                             fact = f,
-                                                            suggestions = (state.customization.detailSuggestions + SUGGESTED_FACTS).distinctBy { it.trim().lowercase() }.filter { s -> facts.none { it.label.trim().equals(s, ignoreCase = true) } },
+                                                            suggestions = custom.detailsToAsk.filter { !it.date }.map { it.label }.filter { s -> facts.none { it.label.trim().equals(s, ignoreCase = true) } },
                                                             focusLabel = focusLabel == f.id,
                                                             focusValue = focusValue == f.id,
                                                             onChange = { next -> facts = facts.map { if (it.id == f.id) next else it } },
@@ -695,18 +702,18 @@ class PersonDraft(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                if (place.isEmpty()) SmallAction(IconName.PLUS, "City") { openView(PersonSubView.LOCATION) }
-                                                if (bday == null) SmallAction(IconName.PLUS, "Birthday", onClick = openBirthdayPicker)
-                                                if (!noteOpen) SmallAction(IconName.PLUS, "About them") {
+                                                if (place.isEmpty()) SmallAction(IconName.PIN, "City", tint = strongOnTint(QuarterlyBlue)) { openView(PersonSubView.LOCATION) }
+                                                if (bday == null && custom.has(BIRTHDAY_BLOCK)) SmallAction(IconName.CAKE, "Birthday", tint = strongOnTint(Amber), onClick = openBirthdayPicker)
+                                                if (!noteOpen && custom.has(ABOUT_BLOCK)) SmallAction(IconName.HEART, "About them", tint = strongOnTint(MonthlyPurple)) {
                                                     focusNote = true
                                                     noteOpen = true
                                                 }
-                                                state.customization.giftList?.let { list -> SmallAction(IconName.PLUS, list.addLabel) {
+                                                state.customization.giftList?.let { list -> SmallAction(iconNamed(list.icon), list.addLabel, tint = strongOnTint(parseHexColor(list.color))) {
                                                     val gift = Gift(id = randomUuid(), text = "")
                                                     gifts = gifts + gift
                                                     focusValue = gift.id
                                                 } }
-                                                SmallAction(IconName.PLUS, "Detail") {
+                                                if (custom.has(DETAILS_BLOCK)) SmallAction(IconName.PLUS, "Detail") {
                                                     val fact = Fact(id = randomUuid(), label = "", value = "")
                                                     facts = facts + fact
                                                     focusLabel = fact.id
@@ -808,7 +815,7 @@ class PersonDraft(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SmallAction(IconName.CAMERA, if (hasPhoto) "Other photo" else "Use a photo", Modifier.weight(1f), pickPhoto)
+                            SmallAction(IconName.CAMERA, if (hasPhoto) "Other photo" else "Use a photo", Modifier.weight(1f), onClick = pickPhoto)
                             if (hasPhoto) {
                                 SmallAction(IconName.USER, "Pixel face", Modifier.weight(1f)) {
                                     photoUrl = null

@@ -144,7 +144,7 @@ private fun Modifier.option(label: String, selected: Boolean, onClick: () -> Uni
 
 /** A quiet button with an icon, for something to do next to the main button. */
 @Composable
-internal fun SmallAction(icon: IconName, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun SmallAction(icon: IconName, label: String, modifier: Modifier = Modifier, tint: Color = Ink, onClick: () -> Unit) {
     Row(
         modifier = modifier
             .heightIn(min = 44.dp)
@@ -155,7 +155,7 @@ internal fun SmallAction(icon: IconName, label: String, modifier: Modifier = Mod
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
         // The usual plus is made for big buttons
-        PixelIcon(name = if (icon == IconName.PLUS) IconName.PLUS_THIN else icon, size = 16.dp, tint = Ink)
+        PixelIcon(name = if (icon == IconName.PLUS) IconName.PLUS_THIN else icon, size = 16.dp, tint = tint)
         TileLabel(label, Ink)
     }
 }

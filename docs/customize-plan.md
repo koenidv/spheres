@@ -93,6 +93,10 @@ Deploying and store uploads wait for your go.
 - Gift ideas is a list like any other, on by default. The gifts themselves stay on `Person`, so 1.4 keeps working.
 - The built-in rhythms and interaction types can be renamed, restyled and deleted too. Deleted ones come back as a chip.
 - Deleting a list, rhythm or interaction type asks first, because it changes something for everyone. Undo is still offered.
-- A card that's switched on is always on the page, with a friendly text while it's empty. Switched off, it's a chip at the bottom until there's something on it. Gift ideas is on by default; Birthday, About and Details are off, which is how the app was before.
-- The birthday has its own card. Other dates get a card of their own too, or go with the details. List items can have a day.
+- **The person page is made of blocks.** They replace the separate settings for lists, card order and hidden cards.
+  - A block is a list, a date (one day a year), a text, or the details (only one). Each has a name, an icon, a color and a place on the page, set right on the Customize screen.
+  - With "Always show" it's on the page even while it's empty, with a friendly text. Otherwise it's a chip at the bottom until it's filled in. Only Gift ideas is always shown at first, which is how the app was before.
+  - The details can ask for things to know (text) and days to remember (date). One-off details and dates stay possible.
+  - Birthday, Gift ideas, About and Details can be removed, which keeps what's in them. Without Birthday or Details there are no reminders for the days in them. Other blocks are deleted with their contents, after asking, with undo.
+  - Birthday, gifts, about and details stay on `Person`. Other texts are in `items` and other dates in `dates`, with the id `{blockId}_{personId}`, so two devices can't create a second one.
 - An interaction is "Other" when nothing is picked. It's never offered, and can't be changed or deleted.
