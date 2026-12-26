@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.theme.SansFontFamily
@@ -61,7 +62,8 @@ data class PersonMenuTarget(
     val anchorX: Float,
     val anchorY: Float,
     val anchorWidth: Float,
-    val anchorHeight: Float
+    val anchorHeight: Float,
+    val avatarSize: Dp = RADAR_AVATAR_SIZE
 )
 
 private const val MENU_WIDTH = 232f
@@ -172,7 +174,7 @@ fun PersonMenu(
                         colorHex = activeColor,
                         config = activeAvatar,
                         photoUrl = activePhotoUrl,
-                        size = RADAR_AVATAR_SIZE
+                        size = currentTarget.avatarSize
                     )
                 }
 

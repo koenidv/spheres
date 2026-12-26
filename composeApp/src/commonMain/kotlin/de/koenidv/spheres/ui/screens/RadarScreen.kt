@@ -192,8 +192,8 @@ fun RadarScreen(
             Radar(
                 people = radarPeople,
                 onPersonClick = { id -> onNavigate("/people/$id") },
-                onPersonLongPress = { id, x, y, w, h ->
-                    menuTarget = PersonMenuTarget(id, x, y, w, h)
+                onPersonLongPress = { id, x, y, w, h, avatarSize ->
+                    menuTarget = PersonMenuTarget(id, x, y, w, h, avatarSize)
                 },
                 onAddClick = { intervalDays ->
                     SpheresStore.openSheet(

@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.components
 
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
@@ -93,6 +95,17 @@ private const val GUTTER = 12f
 private const val CELL_H = 84f
 private const val LABEL_LINE = 16f
 val RADAR_AVATAR_SIZE = 48.dp
+
+// On a phone the avatars are as big as they fit. With more room they grow along, instead of ever longer rows
+private const val WIDE_FROM = 500f
+private const val WIDE_AVATAR = 60f
+private const val WIDE_CELL_H = 104f
+private const val WIDE_PER_ROW = 7
+private const val VERY_WIDE_FROM = 1300f
+private const val VERY_WIDE_PER_ROW = 9
+
+/** How far a ring may drop towards the sides. Beyond that it looks like a hill. */
+private const val MAX_DROP = 100f
 private const val ROW_OFFSET = 36f
 private const val SPHERE_GAP = 20f
 private const val MIN_BAND = 140f
@@ -119,18 +132,25 @@ data class RadarLayout(
     val radius: Float,
     val cellW: Float,
     val cellH: Float,
+    val avatar: Float,
     val bands: List<BandLayout>
-)
+) {
+    val wide: Boolean get() = avatar >= WIDE_AVATAR
+}
 
 /** [textScale] is the system text size, names and labels need more room with a larger one. */
 fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f): RadarLayout {
     val extra = LABEL_LINE * (textScale - 1f).coerceAtLeast(0f)
-    val cellH = CELL_H + extra
+    val wide = width >= WIDE_FROM
+    val cellH = (if (wide) WIDE_CELL_H else CELL_H) + extra
     val rowOffset = ROW_OFFSET + extra
     val cx = floor(width / 2f)
-    val radius = 1.7f * width
-    val cellW = min(84f, max(64f, floor((width - GUTTER * 2f) / 5f)))
+    val radius = max(1.7f * width, (width * width / 4f + MAX_DROP * MAX_DROP) / (2f * MAX_DROP))
+    val widePerRow = if (width >= VERY_WIDE_FROM) VERY_WIDE_PER_ROW else WIDE_PER_ROW
+    val cellW = if (wide) floor((width - GUTTER * 2f) / widePerRow).coerceIn(84f, 112f)
+    else min(84f, max(64f, floor((width - GUTTER * 2f) / 5f)))
     val kMax = max(0, floor((width / 2f - GUTTER - cellW / 2f) / cellW).toInt())
+        .let { if (wide) min(it, widePerRow / 2) else it }
     val order = mutableListOf(0)
     for (k in 1..kMax) {
         order.add(k)
@@ -177,6 +197,7 @@ fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f): RadarLa
         radius = radius,
         cellW = cellW,
         cellH = cellH,
+        avatar = if (wide) WIDE_AVATAR else RADAR_AVATAR_SIZE.value,
         bands = out
     )
 }
@@ -393,7 +414,7 @@ fun RadarBadge(status: DueStatus, bounce: State<Float>, modifier: Modifier = Mod
 fun Radar(
     people: List<RadarPerson>,
     onPersonClick: (String) -> Unit,
-    onPersonLongPress: (id: String, anchorX: Float, anchorY: Float, anchorWidth: Float, anchorHeight: Float) -> Unit,
+    onPersonLongPress: (id: String, anchorX: Float, anchorY: Float, anchorWidth: Float, anchorHeight: Float, avatarSize: Dp) -> Unit,
     onAddClick: (intervalDays: Int) -> Unit,
     modifier: Modifier = Modifier,
     minHeightDp: Float = 0f,
@@ -561,7 +582,7 @@ fun Radar(
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(RADAR_AVATAR_SIZE)
+                                                        .size(layout.avatar.dp)
                                                         .offset(y = pressOffset)
                                                         .background(Color.White.copy(alpha = if (isPressed) 0.8f else 0.5f)),
                                                     contentAlignment = Alignment.Center
@@ -605,7 +626,8 @@ fun Radar(
                                                         bounds?.left ?: 0f,
                                                         bounds?.top ?: 0f,
                                                         bounds?.width ?: 0f,
-                                                        bounds?.height ?: 0f
+                                                        bounds?.height ?: 0f,
+                                                        layout.avatar.dp
                                                     )
                                                 }
                                                 .pointerInput(person.id) {
@@ -618,7 +640,8 @@ fun Radar(
                                                                 bounds?.left ?: 0f,
                                                                 bounds?.top ?: 0f,
                                                                 bounds?.width ?: 0f,
-                                                                bounds?.height ?: 0f
+                                                                bounds?.height ?: 0f,
+                                                                layout.avatar.dp
                                                             )
                                                         },
                                                         onTap = {
@@ -632,6 +655,8 @@ fun Radar(
                                             RadarPersonContent(
                                                 person = person,
                                                 band = band,
+                                                avatarSize = layout.avatar.dp,
+                                                labelSize = if (layout.wide) 14.sp else 12.sp,
                                                 hovered = hovered,
                                                 selected = person.id == selectedId,
                                                 dimmed = selectedId != null && person.id != selectedId,
@@ -692,6 +717,8 @@ fun Radar(
 private fun RadarPersonContent(
     person: RadarPerson,
     band: RadarInterval,
+    avatarSize: Dp,
+    labelSize: TextUnit,
     hovered: Boolean,
     selected: Boolean,
     dimmed: Boolean,
@@ -716,7 +743,7 @@ private fun RadarPersonContent(
     ) {
         Box(
             modifier = Modifier
-                .size(RADAR_AVATAR_SIZE)
+                .size(avatarSize)
                 .drawBehind {
                     if (selection > 0.01f) {
                         drawSelectionRing(progress = selection, leaveBadgeRoom = person.status != DueStatus.OK)
@@ -728,7 +755,7 @@ private fun RadarPersonContent(
                 colorHex = band.colorHex,
                 config = person.avatar,
                 photoUrl = person.photoUrl,
-                size = RADAR_AVATAR_SIZE
+                size = avatarSize
             )
             if (person.status != DueStatus.OK) {
                 RadarBadge(
@@ -748,8 +775,8 @@ private fun RadarPersonContent(
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                fontSize = labelSize,
+                lineHeight = labelSize * 4f / 3f,
                 color = Ink
             ),
             maxLines = 1,
@@ -809,7 +836,7 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(RADAR_AVATAR_SIZE)
+                                .size(layout.avatar.dp)
                                 .pixelFill(PxClipShape, Color(0xFFE4E4E4))
                         )
                         Box(
