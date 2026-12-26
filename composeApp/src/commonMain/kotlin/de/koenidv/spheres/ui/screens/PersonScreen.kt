@@ -1,5 +1,11 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.addLabel
+import de.koenidv.spheres.domain.emptyTextFor
+import de.koenidv.spheres.domain.listCardKey
+import de.koenidv.spheres.domain.CARD_DETAILS
+import de.koenidv.spheres.domain.CARD_ABOUT
+import de.koenidv.spheres.domain.CARD_BIRTHDAY
 import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
@@ -117,10 +123,6 @@ import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.domain.isPastDay
 import de.koenidv.spheres.domain.itemsOn
 import de.koenidv.spheres.ui.components.iconNamed
-import de.koenidv.spheres.ui.sheets.CARD_ABOUT
-import de.koenidv.spheres.ui.sheets.CARD_DATES
-import de.koenidv.spheres.ui.sheets.CARD_DETAILS
-import de.koenidv.spheres.ui.sheets.listCardKey
 import de.koenidv.spheres.ui.sheets.personCards
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.contactScore
@@ -514,15 +516,20 @@ fun PersonScreen(
                     }
                 }
 
-                // Every card that isn't hidden is here, also without anything on it. Left out before the loop:
-                // returning from key() early crashes as soon as a card gets hidden
-                for (card in personCards(custom).filter { it.key !in custom.hiddenCards }) key(card.key) {
+                val (detailDates, ownDates) = dates.partition { it.inDetails }
+                val empty = emptyCards(person, custom, lists, detailDates)
+                // No returning from key() here, that crashes as soon as a card comes or goes
+                for (card in personCards(custom)) key(card.key) {
+                    val visible = card.key !in empty || card.key !in custom.quietCards
                     when (card.key) {
-                        CARD_DATES -> DatesCard(person, dates, canAdd = state.isUnlimited)
-                        CARD_ABOUT -> AboutCard(person)
-                        CARD_DETAILS -> DetailsCard(person, custom.detailSuggestions)
+                        CARD_BIRTHDAY -> {
+                            if (visible) BirthdayCard(person)
+                            for (date in ownDates.sortedBy { nextBirthday(it.asBirthday()).inDays }) key(date.id) { DateCard(person, date) }
+                        }
+                        CARD_ABOUT -> if (visible) AboutCard(person)
+                        CARD_DETAILS -> if (visible) DetailsCard(person, detailDates)
                         else -> lists.firstOrNull { listCardKey(it.first.id) == card.key }?.let { (list, items) ->
-                            if (list.id == GIFTS_LIST) GiftsCard(person, list) else OwnListCard(person, list, items)
+                            if (visible) { if (list.id == GIFTS_LIST) GiftsCard(person, list) else OwnListCard(person, list, items) }
                         }
                     }
                 }
@@ -538,7 +545,7 @@ fun PersonScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             body()
-                            AddCity(person)
+                            AddMore(person, custom, lists, dates, canAddDate = state.isUnlimited)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             TimelineCard(entries = entries)
@@ -551,7 +558,7 @@ fun PersonScreen(
                     ) {
                         body()
                         TimelineCard(entries = entries)
-                        AddCity(person)
+                        AddMore(person, custom, lists, dates, canAddDate = state.isUnlimited)
                     }
                 }
             }
@@ -949,10 +956,11 @@ private class CheckItem(
 
 /** Tapping a box ticks something off, tapping its text changes it. */
 @Composable
-private fun ChecklistCard(title: String, icon: IconName, color: Color, items: List<CheckItem>, addLabel: String, onAdd: () -> Unit) {
+private fun ChecklistCard(title: String, icon: IconName, color: Color, items: List<CheckItem>, emptyText: String, addLabel: String, onAdd: () -> Unit) {
     Card(color = color) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CardLabel(title = title, icon = icon, color = color)
+            if (items.isEmpty()) EmptyText(emptyText)
             for (item in items) key(item.id) {
                 Row(
                     modifier = Modifier.contextMenu(item.menu),
@@ -1028,6 +1036,7 @@ private fun GiftsCard(person: Person, list: CustomList) {
                 onOpen = { SpheresStore.openSheet(SheetState.GiftEdit(person.id, g.id)) }
             )
         },
+        emptyText = emptyTextFor(list, firstName(person.name)),
         addLabel = "Add an idea",
         onAdd = { SpheresStore.openSheet(SheetState.GiftEdit(person.id)) }
     )
@@ -1052,80 +1061,119 @@ private fun OwnListCard(person: Person, list: CustomList, items: List<ListItem>)
                 late = item.dueAt != null && isPastDay(item.dueAt)
             )
         },
+        emptyText = emptyTextFor(list, firstName(person.name)),
         addLabel = "Add something",
         onAdd = { SpheresStore.openSheet(SheetState.ItemEdit(person.id, list.id)) }
     )
 }
 
-/** The birthday and every other day that matters, the next one first. Without other days it's all about the birthday. */
 @Composable
-private fun DatesCard(person: Person, dates: List<ImportantDate>, canAdd: Boolean) {
-    val onBirthday = rememberBirthdayPicker(person)
-    val birthday = person.birthday
-    if (dates.isEmpty() && !canAdd) {
-        Card(color = Amber, onClick = onBirthday.takeIf { birthday != null }) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                CardLabel(title = "Birthday", icon = IconName.CAKE, color = Amber)
-                if (birthday != null) CardText(birthdayText(birthday)) else AddRow("Add a birthday", Amber, onBirthday)
-            }
-        }
-        return
-    }
-    Card(color = Amber) {
+private fun BirthdayCard(person: Person) {
+    Card(color = Amber, onClick = rememberBirthdayPicker(person)) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            CardLabel(title = "Dates", icon = IconName.CALENDAR, color = Amber)
-            val rows = listOfNotNull(person.birthday?.let { null to it }) + dates.map { it to it.asBirthday() }
-            for ((date, day) in rows.sortedBy { nextBirthday(it.second).inDays }) key(date?.id ?: "birthday") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (date != null) Modifier.contextMenu(MenuSubject.OfDate(date.id)) else Modifier)
-                        .hoverHighlight()
-                        .clickable { if (date != null) SpheresStore.openSheet(SheetState.DateEdit(person.id, date.id)) else onBirthday() }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PixelIcon(name = if (date == null) IconName.CAKE else IconName.HEART, size = 20.dp, tint = strongOnTint(Amber))
-                    Column(modifier = Modifier.weight(1f)) {
-                        CardText(date?.label ?: "Birthday")
-                        Text(
-                            text = if (date == null) birthdayText(day) else dateText(day),
-                            style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Ink.copy(alpha = 0.6f))
-                        )
-                    }
-                }
-            }
-            if (birthday == null) AddRow("Add a birthday", Amber, onBirthday)
-            if (canAdd) AddRow("Add a date", Amber) { SpheresStore.openSheet(SheetState.DateEdit(person.id)) }
+            CardLabel(title = "Birthday", icon = IconName.CAKE, color = Amber)
+            val birthday = person.birthday
+            if (birthday != null) CardText(birthdayText(birthday))
+            else EmptyText("When is ${firstName(person.name)}'s big day? Tap to add it.")
         }
     }
 }
 
-/** The city has no card of its own, so it's asked for here. */
+/** Another day that comes around every year. */
 @Composable
-private fun AddCity(person: Person) {
-    if (person.locationLabel() != null) return
-    Question("What else do you know?") {
-        SmallAction(IconName.PLUS, "City") { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) }
+private fun DateCard(person: Person, date: ImportantDate) {
+    Card(
+        color = Amber,
+        modifier = Modifier.contextMenu(MenuSubject.OfDate(date.id)),
+        onClick = { SpheresStore.openSheet(SheetState.DateEdit(person.id, date.id)) }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CardLabel(title = date.label, icon = IconName.CALENDAR, color = Amber)
+            CardText(dateText(date.asBirthday()))
+        }
     }
 }
+
+/** What a card says while there's nothing on it. */
+@Composable
+private fun EmptyText(text: String) = CardText(text, color = Ink.copy(alpha = 0.7f))
+
+/** The keys of the cards without anything on them. */
+private fun emptyCards(
+    person: Person,
+    custom: Customization,
+    lists: List<Pair<CustomList, List<ListItem>>>,
+    detailDates: List<ImportantDate>
+): Set<String> = buildSet {
+    if (person.birthday == null) add(CARD_BIRTHDAY)
+    if (person.note.isBlank()) add(CARD_ABOUT)
+    if (person.facts.isEmpty() && detailDates.isEmpty()) add(CARD_DETAILS)
+    for ((list, items) in lists) if (if (list.id == GIFTS_LIST) person.gifts.isEmpty() else items.isEmpty()) add(listCardKey(list.id))
+}
+
+/** What isn't known about someone yet, one tap away. Empty cards that are on the page anyway don't need a chip. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddMore(
+    person: Person,
+    custom: Customization,
+    lists: List<Pair<CustomList, List<ListItem>>>,
+    dates: List<ImportantDate>,
+    canAddDate: Boolean
+) {
+    val pickBirthday = rememberBirthdayPicker(person)
+    var expanded by remember(person.id) { mutableStateOf(false) }
+    class More(val label: String, val icon: IconName = IconName.PLUS, val onClick: () -> Unit)
+
+    val chips = emptyCards(person, custom, lists, dates.filter { it.inDetails }).filter { it in custom.quietCards }
+    val all = buildList {
+        if (CARD_BIRTHDAY in chips) add(More("Birthday", onClick = pickBirthday))
+        if (person.locationLabel() == null) add(More("City") { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) })
+        if (CARD_ABOUT in chips) add(More("About ${firstName(person.name)}") { SpheresStore.openSheet(SheetState.AboutEdit(person.id)) })
+        for ((list, _) in lists) {
+            if (listCardKey(list.id) !in chips) continue
+            add(More(list.addLabel, iconNamed(list.icon)) {
+                SpheresStore.openSheet(if (list.id == GIFTS_LIST) SheetState.GiftEdit(person.id) else SheetState.ItemEdit(person.id, list.id))
+            })
+        }
+        for (label in custom.detailSuggestions) {
+            if (person.facts.any { it.label.trim().equals(label, ignoreCase = true) }) continue
+            add(More(label) { SpheresStore.openSheet(SheetState.FactEdit(person.id, label = label)) })
+        }
+        add(More("Detail") { SpheresStore.openSheet(SheetState.FactEdit(person.id)) })
+        if (canAddDate) add(More("Date") { SpheresStore.openSheet(SheetState.DateEdit(person.id)) })
+    }
+    // One more is as big as the button that would show it
+    val few = if (expanded || all.size <= MORE_PREVIEW + 1) all else all.take(MORE_PREVIEW)
+    Question("What else do you know?") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (more in few) SmallAction(more.icon, more.label, onClick = more.onClick)
+            if (few.size < all.size) SmallAction(IconName.MORE, "${all.size - few.size} more") { expanded = true }
+        }
+    }
+}
+
+private const val MORE_PREVIEW = 6
 
 @Composable
 private fun AboutCard(person: Person) {
-    val edit = { SpheresStore.openSheet(SheetState.AboutEdit(person.id)) }
-    val empty = person.note.isBlank()
-    Card(color = MonthlyPurple, onClick = edit.takeIf { !empty }) {
+    Card(color = MonthlyPurple, onClick = { SpheresStore.openSheet(SheetState.AboutEdit(person.id)) }) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CardLabel(title = "About ${firstName(person.name)}", icon = IconName.HEART, color = MonthlyPurple)
-            if (empty) AddRow("Add something to remember", MonthlyPurple, edit) else CardText(person.note)
+            if (person.note.isNotBlank()) CardText(person.note)
+            else EmptyText("What is ${firstName(person.name)} like? Tap to write down what you want to remember.")
         }
     }
 }
 
 @Composable
-private fun DetailsCard(person: Person, askFor: List<String>) {
-    Card(color = QuarterlyBlue) {
+private fun DetailsCard(person: Person, dates: List<ImportantDate>) {
+    val empty = person.facts.isEmpty() && dates.isEmpty()
+    val add = { SpheresStore.openSheet(SheetState.FactEdit(person.id)) }
+    Card(color = QuarterlyBlue, onClick = add.takeIf { empty }) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CardLabel(title = "Details", icon = IconName.USER, color = QuarterlyBlue)
             for (f in person.facts) {
@@ -1163,25 +1211,25 @@ private fun DetailsCard(person: Person, askFor: List<String>) {
                     )
                 }
             }
-            for (label in askFor) {
-                if (person.facts.any { it.label.trim().equals(label, ignoreCase = true) }) continue
+            for (date in dates) key(date.id) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .contextMenu(MenuSubject.OfDate(date.id))
                         .hoverHighlight()
-                        .clickable { SpheresStore.openSheet(SheetState.FactEdit(person.id, label = label)) }
+                        .clickable { SpheresStore.openSheet(SheetState.DateEdit(person.id, date.id)) }
                         .padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = label,
+                        text = date.label,
                         style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 24.sp, color = Muted),
                         modifier = Modifier.weight(0.36f)
                     )
-                    CardText("Add…", color = Ink.copy(alpha = 0.4f), modifier = Modifier.weight(0.64f))
+                    CardText(dateText(date.asBirthday()), modifier = Modifier.weight(0.64f))
                 }
             }
-            AddRow("Add a detail", QuarterlyBlue) { SpheresStore.openSheet(SheetState.FactEdit(person.id)) }
+            if (empty) EmptyText("Partner, pets, coffee order… Tap to add the little things.")
         }
     }
 }

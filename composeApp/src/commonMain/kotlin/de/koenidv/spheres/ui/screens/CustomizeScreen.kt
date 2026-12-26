@@ -128,13 +128,11 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
 
                 Group("Person page", IconName.USER, MonthlyPurple, "What you see when you open someone.") {
                     val cards = personCards(custom)
-                    val hidden = cards.count { it.key in custom.hiddenCards }
                     LookRow(
                         icon = IconName.HANDLE,
                         color = MonthlyPurple,
                         title = "Cards and their order",
-                        subtitle = cards.filter { it.key !in custom.hiddenCards }.joinToString(", ") { it.label } +
-                            if (hidden > 0) " · $hidden hidden" else ""
+                        subtitle = cards.joinToString(", ") { it.label }
                     ) { SpheresStore.openSheet(SheetState.PersonPage) }
                     LookRow(
                         icon = IconName.EDIT,
@@ -176,7 +174,7 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                     }
                 }
 
-                Group("Interactions", IconName.CHAT, HalfYearlyGreen, "The ways you're in touch. Anything else is logged as Other.") {
+                Group("Interactions", IconName.CHAT, HalfYearlyGreen, "The ways you're in touch.") {
                     for (t in custom.interactionTypes.filter { it.id != OTHER_TYPE.id }) {
                         val count = state.entries.count { it.type?.id == t.id }
                         LookRow(

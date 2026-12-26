@@ -93,5 +93,6 @@ Deploying and store uploads wait for your go.
 - Gift ideas is a list like any other, on by default. The gifts themselves stay on `Person`, so 1.4 keeps working.
 - The built-in rhythms and interaction types can be renamed, restyled and deleted too. Deleted ones come back as a chip.
 - Deleting a list, rhythm or interaction type asks first, because it changes something for everyone. Undo is still offered.
-- Every card that isn't hidden is on the page, also while it's empty, with a line to add something. Only the city is still a chip. Own details show up as empty lines on the Details card.
-- "Other" is fixed: it can't be changed or deleted, and it's what an interaction is logged as when nothing else is picked.
+- A card that's switched on is always on the page, with a friendly text while it's empty. Switched off, it's a chip at the bottom until there's something on it. Gift ideas is on by default; Birthday, About and Details are off, which is how the app was before.
+- The birthday has its own card. Other dates get a card of their own too, or go with the details. List items can have a day.
+- An interaction is "Other" when nothing is picked. It's never offered, and can't be changed or deleted.

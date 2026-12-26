@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.components.SegmentedOption
+import de.koenidv.spheres.ui.components.Segmented
 import de.koenidv.spheres.ui.components.DeleteButton
 import de.koenidv.spheres.ui.components.SheetForm
 import androidx.compose.foundation.layout.Arrangement
@@ -214,8 +216,9 @@ fun DateSheet(sheet: SheetState.DateEdit) {
     val dayBefore = remember { date?.let { birthdayToEpochMillis(it.asBirthday()) } }
     var label by remember { mutableStateOf(date?.label.orEmpty()) }
     var day by remember { mutableStateOf(dayBefore) }
+    var inDetails by remember { mutableStateOf(date?.inDetails ?: false) }
     QuickForm(
-        changed = label != date?.label.orEmpty() || day != dayBefore,
+        changed = label != date?.label.orEmpty() || day != dayBefore || inDetails != (date?.inDetails ?: false),
         canSave = label.isNotBlank() && day != null,
         onSave = {
             // Without a year, only a newly picked day brings one
@@ -228,6 +231,7 @@ fun DateSheet(sheet: SheetState.DateEdit) {
                     month = picked.month,
                     day = picked.day,
                     year = picked.year,
+                    inDetails = inDetails,
                     createdAt = date?.createdAt ?: currentTimeMillis()
                 )
             )
@@ -257,6 +261,11 @@ fun DateSheet(sheet: SheetState.DateEdit) {
             Text(
                 text = "We'll remind you every year. The year it started tells how long it's been.",
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
+            )
+            Segmented(
+                options = listOf(SegmentedOption(false, "On its own"), SegmentedOption(true, "In the details")),
+                value = inDetails,
+                onChange = { inDetails = it }
             )
         }
     }

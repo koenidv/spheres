@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.OTHER_TYPE
 import de.koenidv.spheres.ui.theme.readable
 import de.koenidv.spheres.domain.allInteractionTypes
 import de.koenidv.spheres.domain.isBuiltInType
@@ -142,7 +143,8 @@ fun LogSheet(
     var quality by remember { mutableStateOf(existing?.quality) }
     var noteType by remember { mutableStateOf("note") }
 
-    val types = allInteractionTypes
+    // "Other" is what it is without picking anything, so there's no need to offer it
+    val types = allInteractionTypes.filter { it != OTHER_TYPE }
     val kindOptions = remember(types) { types.map { TileOption(it.id, it.label, iconNamed(it.icon), parseHexColor(it.color)) } }
     val pickedKind = typeId?.takeIf { id -> kind == InteractionKind.OTHER && types.any { it.id == id } } ?: kind.value
 

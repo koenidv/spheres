@@ -34,6 +34,12 @@ data class InteractionType(
     val color: String,
 )
 
+/** Cards on a person's page. Lists have the key [listCardKey]. */
+const val CARD_BIRTHDAY = "birthday"
+const val CARD_ABOUT = "about"
+const val CARD_DETAILS = "details"
+fun listCardKey(listId: String) = "list:$listId"
+
 /** How someone made the app theirs. The defaults are what those who never did see. */
 @Serializable
 data class Customization(
@@ -49,7 +55,8 @@ data class Customization(
     val detailSuggestions: List<String> = emptyList(),
     /** Cards on a person's page by their key, from top to bottom. Those that aren't in here come after. */
     val cardOrder: List<String> = emptyList(),
-    val hiddenCards: List<String> = emptyList(),
+    /** Cards that are only a chip as long as there's nothing on them. The others are always there. */
+    val quietCards: List<String> = listOf(CARD_BIRTHDAY, CARD_ABOUT, CARD_DETAILS),
     /** Whether people without a rhythm are on the radar. */
     val showUntracked: Boolean = false,
 ) {
@@ -98,7 +105,7 @@ val INTERACTION_TYPES: List<InteractionType> = listOf(
     InteractionType(EntryKind.MESSAGE.value, "Chat", "message", "#3fbf9f"),
 )
 
-/** What anything is logged as if nothing else was picked. Always there, and always the same. */
+/** What anything is logged as if nothing was picked. It can't be picked itself, or changed. */
 val OTHER_TYPE = InteractionType(EntryKind.OTHER.value, "Other", "sparkle", "#9d7ce7")
 
 fun isBuiltInType(id: String): Boolean = id == OTHER_TYPE.id || INTERACTION_TYPES.any { it.id == id }
@@ -118,19 +125,22 @@ val Entry.type: InteractionType?
 
 fun ImportantDate.asBirthday() = Birthday(month, day, year)
 
-/** A list that's ready to use. [example] is what could be on it. */
-class ListTemplate(val list: CustomList, val example: String)
+/** A list that's ready to use. [example] is what could be on it, [empty] what it says for someone without anything on it. */
+class ListTemplate(val list: CustomList, val example: String, val empty: (String) -> String)
 
 val LIST_TEMPLATES = listOf(
-    ListTemplate(GIFT_IDEAS, "Coffee subscription"),
-    ListTemplate(CustomList("promises", "Promises", "checklist", "#9d7ce7"), "Help with the move in May"),
-    ListTemplate(CustomList("lent", "Lent out", "box", "#f0a83c"), "The good drill"),
-    ListTemplate(CustomList("experiences", "Shared experiences", "camera", "#3fbf9f"), "That night train to Vienna"),
-    ListTemplate(CustomList("travel", "Travel plans", "plane", "#5b9cf0"), "Lisbon in autumn"),
+    ListTemplate(GIFT_IDEAS, "Coffee subscription") { "Heard $it wish for something? Keep it here for the next birthday." },
+    ListTemplate(CustomList("promises", "Promises", "checklist", "#9d7ce7"), "Help with the move in May") { "Did you promise $it something? Keep it here so it doesn't slip your mind." },
+    ListTemplate(CustomList("lent", "Lent out", "box", "#f0a83c"), "The good drill") { "Did $it borrow something? Keep it here so it finds its way back." },
+    ListTemplate(CustomList("experiences", "Shared experiences", "camera", "#3fbf9f"), "That night train to Vienna") { "What will you and $it still talk about in ten years?" },
+    ListTemplate(CustomList("travel", "Travel plans", "plane", "#5b9cf0"), "Lisbon in autumn") { "Where do you and $it want to go? Keep it here for the next long weekend." },
 )
 
 fun exampleFor(listId: String): String =
     LIST_TEMPLATES.firstOrNull { it.list.id == listId }?.example ?: "What should go on the list?"
+
+fun emptyTextFor(list: CustomList, name: String): String =
+    LIST_TEMPLATES.firstOrNull { it.list.id == list.id }?.empty?.invoke(name) ?: "Nothing here for $name yet."
 
 /** In the order they were added, so nothing jumps around when it's ticked off. */
 fun itemsOn(listId: String, personId: String, items: List<ListItem>): List<ListItem> =

@@ -186,6 +186,8 @@ data class ImportantDate(
     val month: Int,
     val day: Int,
     val year: Int? = null,
+    /** With the details, instead of on a card of its own. */
+    val inDetails: Boolean = false,
     val createdAt: Long,
 )
 

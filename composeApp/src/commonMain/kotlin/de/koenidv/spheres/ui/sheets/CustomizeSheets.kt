@@ -1,5 +1,9 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.domain.listCardKey
+import de.koenidv.spheres.domain.CARD_DETAILS
+import de.koenidv.spheres.domain.CARD_ABOUT
+import de.koenidv.spheres.domain.CARD_BIRTHDAY
 import de.koenidv.spheres.ui.theme.readable
 import de.koenidv.spheres.domain.type
 import de.koenidv.spheres.domain.GIFTS_LIST
@@ -105,23 +109,19 @@ import de.koenidv.spheres.ui.theme.tintColor
 
 // ---- What's on a person's page ----
 
-internal const val CARD_DATES = "dates"
-internal const val CARD_ABOUT = "about"
-internal const val CARD_DETAILS = "details"
-internal fun listCardKey(listId: String) = "list:$listId"
 
 internal class PersonCard(val key: String, val label: String, val icon: IconName, val color: Color)
 
-/** Every card a person's page can have, hidden ones too, in the order the user wants them. */
+/** Every card a person's page can have, in the order the user wants them. */
 internal fun personCards(c: Customization): List<PersonCard> {
-    val all = listOf(PersonCard(CARD_DATES, "Dates", IconName.CAKE, Amber)) + c.lists.map { PersonCard(listCardKey(it.id), it.name, iconNamed(it.icon), parseHexColor(it.color)) } + listOf(
+    val all = listOf(PersonCard(CARD_BIRTHDAY, "Birthday", IconName.CAKE, Amber)) + c.lists.map { PersonCard(listCardKey(it.id), it.name, iconNamed(it.icon), parseHexColor(it.color)) } + listOf(
         PersonCard(CARD_ABOUT, "About", IconName.HEART, MonthlyPurple),
         PersonCard(CARD_DETAILS, "Details", IconName.USER, QuarterlyBlue),
     )
     return all.sortedBy { card -> c.cardOrder.indexOf(card.key).let { if (it < 0) Int.MAX_VALUE else it } }
 }
 
-/** Cards to drag into place and to hide. Every change counts right away. */
+/** Cards to drag into place and to switch on or off. Every change counts right away. */
 @Composable
 fun PersonPageSheet() {
     val state by SpheresStore.state.collectAsState()
@@ -146,7 +146,7 @@ fun PersonPageSheet() {
 
     SheetForm {
         Text(
-            text = "Drag to rearrange. Hidden cards keep what's on them.",
+            text = "Drag to rearrange. Cards you switch off wait at the bottom of the page until there's something on them.",
             style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
         )
         Box(modifier = Modifier.fillMaxWidth().height(step * order.size)) {
@@ -155,7 +155,7 @@ fun PersonPageSheet() {
                 key(cardKey) {
                     val held = dragged == cardKey
                     val y by animateDpAsState(step * index, if (held) snap() else spring(stiffness = 700f, dampingRatio = 0.85f))
-                    val hidden = cardKey in custom.hiddenCards
+                    val hidden = cardKey in custom.quietCards
                     Row(
                         modifier = Modifier
                             .zIndex(if (held) 1f else 0f)
@@ -225,7 +225,7 @@ fun PersonPageSheet() {
                         )
                         PixelSwitch(on = !hidden, label = "Show ${card.label}", onChange = { show ->
                             haptic(if (show) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
-                            SpheresStore.customize { it.copy(hiddenCards = if (show) it.hiddenCards - cardKey else it.hiddenCards - cardKey + cardKey) }
+                            SpheresStore.customize { it.copy(quietCards = if (show) it.quietCards - cardKey else it.quietCards - cardKey + cardKey) }
                         })
                     }
                 }
@@ -260,7 +260,7 @@ fun DetailSuggestionsSheet() {
 
     SheetForm {
         Text(
-            text = "Pick what matters to you. Everyone's page gets a spot for it.",
+            text = "Pick what matters to you. It's at the bottom of everyone's page until you fill it in.",
             style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
