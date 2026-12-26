@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.theme.readable
+import de.koenidv.spheres.domain.allInteractionTypes
 import de.koenidv.spheres.domain.isBuiltInType
 import de.koenidv.spheres.domain.addLabel
 import de.koenidv.spheres.domain.GIFTS_LIST
@@ -125,7 +127,7 @@ fun LogSheet(
     val isGroup = selectedPeople.size > 1
     val isNote = sheet.mode == LogMode.NOTE
 
-    var kind by remember { mutableStateOf(InteractionKind.entries.firstOrNull { it.toEntryKind() == existing?.kind } ?: InteractionKind.CHECKIN) }
+    var kind by remember { mutableStateOf(InteractionKind.entries.firstOrNull { it.toEntryKind() == existing?.kind } ?: InteractionKind.OTHER) }
     // Kept as it was, even if the type was deleted since, until another tile is picked
     var typeId by remember { mutableStateOf(existing?.typeId) }
     var whenChoice by remember { mutableStateOf(
@@ -140,7 +142,7 @@ fun LogSheet(
     var quality by remember { mutableStateOf(existing?.quality) }
     var noteType by remember { mutableStateOf("note") }
 
-    val types = state.customization.interactionTypes
+    val types = allInteractionTypes
     val kindOptions = remember(types) { types.map { TileOption(it.id, it.label, iconNamed(it.icon), parseHexColor(it.color)) } }
     val pickedKind = typeId?.takeIf { id -> kind == InteractionKind.OTHER && types.any { it.id == id } } ?: kind.value
 
@@ -221,9 +223,7 @@ fun LogSheet(
                 SpheresStore.showToast(
                     when {
                         isNote -> "Got it, noted for $name"
-                        isGroup && kind == InteractionKind.CHECKIN -> "Checked in with ${selectedPeople.size} people"
                         isGroup -> "Interaction with ${selectedPeople.size} people saved!"
-                        kind == InteractionKind.CHECKIN -> "Checked in with $name"
                         else -> "Interaction with $name saved!"
                     }
                 )
@@ -278,7 +278,7 @@ fun LogSheet(
                     lineHeight = 30.sp,
                     color = Ink,
                     textAlign = TextAlign.Center
-                )
+                ).readable(titleText)
             )
             Text(
                 text = subtitle,
@@ -307,7 +307,7 @@ fun LogSheet(
                 selected = pickedKind,
                 onSelect = { picked ->
                     if (picked == pickedKind) {
-                        kind = InteractionKind.CHECKIN
+                        kind = InteractionKind.OTHER
                         typeId = null
                     } else if (isBuiltInType(picked)) {
                         kind = InteractionKind.fromValue(picked)

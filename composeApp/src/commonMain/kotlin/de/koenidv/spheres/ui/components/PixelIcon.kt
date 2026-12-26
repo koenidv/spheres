@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 enum class IconName {
+    PLUS_THIN,
     RADAR,
     BELL,
     PARTY,
@@ -301,6 +302,20 @@ private val GRIDS: Map<IconName, List<String>> = mapOf(
         "......#.....",
         ".....#......",
         "......#....."
+    ),
+    IconName.PLUS_THIN to listOf(
+        "............",
+        "............",
+        "......#.....",
+        "......#.....",
+        "......#.....",
+        "......#.....",
+        "..#########.",
+        "......#.....",
+        "......#.....",
+        "......#.....",
+        "......#.....",
+        "............"
     ),
     IconName.PLUS to listOf(
         "............",

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.OTHER_TYPE
 import de.koenidv.spheres.domain.INTERACTION_TYPES
 import de.koenidv.spheres.domain.type
 import de.koenidv.spheres.domain.allRhythms
@@ -162,9 +163,7 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                             1 -> "1 person"
                             else -> "$count people"
                         }
-                        // The built-in names say how often it is, others may not
-                        val clear = r.label == rhythmText(r.days) || INTERVALS.any { it.days == r.days && it.label == r.label }
-                        LookRow(IconName.CLOCK, parseHexColor(r.color), r.label, if (clear) people else "${rhythmText(r.days)} · $people") {
+                        LookRow(IconName.CLOCK, parseHexColor(r.color), r.label, if (r.label == rhythmText(r.days)) people else "${rhythmText(r.days)} · $people") {
                             SpheresStore.openSheet(SheetState.RhythmEdit(r.days))
                         }
                     }
@@ -177,8 +176,8 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                     }
                 }
 
-                Group("Interactions", IconName.CHAT, HalfYearlyGreen, "The ways you're in touch.") {
-                    for (t in custom.interactionTypes) {
+                Group("Interactions", IconName.CHAT, HalfYearlyGreen, "The ways you're in touch. Anything else is logged as Other.") {
+                    for (t in custom.interactionTypes.filter { it.id != OTHER_TYPE.id }) {
                         val count = state.entries.count { it.type?.id == t.id }
                         LookRow(
                             icon = iconNamed(t.icon),

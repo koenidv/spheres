@@ -121,8 +121,8 @@ private fun LocalDate.toNoonMillis(tz: TimeZone): Long =
  * cell is what made paging and selecting stutter.
  */
 @Immutable
-private class PickerStyles(pixel: FontFamily, sans: FontFamily) {
-    val title = TextStyle(fontFamily = pixel, fontSize = 20.sp, lineHeight = 24.sp, color = Ink)
+private class PickerStyles(sans: FontFamily) {
+    val title = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, color = Ink)
     val day = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 16.sp)
     val year = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
     val weekday = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 12.sp)
@@ -196,9 +196,8 @@ fun DatePickerHost() {
     ) {
         if (active != null) {
             key(active.id) {
-                val pixel = PixelFontFamily()
                 val sans = SansFontFamily()
-                val styles = remember(pixel, sans) { PickerStyles(pixel, sans) }
+                val styles = remember(sans) { PickerStyles(sans) }
                 CompositionLocalProvider(LocalPickerStyles provides styles) {
                     DatePickerContent(
                         initialDateMillis = active.initialDateMillis,

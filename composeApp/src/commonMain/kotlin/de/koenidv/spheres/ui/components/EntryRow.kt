@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.domain.OTHER_TYPE
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,7 +72,7 @@ private val KIND_COLOR = mapOf(
 
 /** What to call this. "Other" only makes sense next to the rest, so it's an "Interaction" here. */
 internal fun entryLabel(entry: Entry): String =
-    entry.type?.takeIf { it.id != EntryKind.OTHER.value || it.label != "Other" }?.label ?: KIND_LABEL[entry.kind] ?: "Interaction"
+    entry.type?.takeIf { it != OTHER_TYPE }?.label ?: KIND_LABEL[entry.kind] ?: "Interaction"
 
 /** Says that this wasn't logged by hand. */
 @Composable

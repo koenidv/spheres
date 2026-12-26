@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.ui.theme.readable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.layout.layout
@@ -386,7 +387,7 @@ fun PixelAlert(title: String, onDismiss: () -> Unit, maxWidth: Dp = 400.dp, cont
         ) {
             Text(
                 text = title,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 20.sp, lineHeight = 26.sp, color = Ink),
+                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 20.sp, lineHeight = 26.sp, color = Ink).readable(title),
                 modifier = Modifier.semantics { heading() }
             )
             content()

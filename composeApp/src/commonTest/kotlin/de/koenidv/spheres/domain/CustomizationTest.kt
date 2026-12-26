@@ -21,7 +21,9 @@ class CustomizationTest {
         assertEquals(10 to RhythmUnit.DAY, rhythmUnits(10))
         assertEquals(1 to RhythmUnit.YEAR, rhythmUnits(365))
 
-        assertEquals("Every week", rhythmText(7))
+        assertEquals("Daily", rhythmText(1))
+        assertEquals("Weekly", rhythmText(7))
+        assertEquals("Quarterly", rhythmText(90))
         assertEquals("Every 3 weeks", rhythmText(21))
         assertEquals("Every 2 months", rhythmText(60))
         assertEquals("Every 10 days", rhythmText(10))

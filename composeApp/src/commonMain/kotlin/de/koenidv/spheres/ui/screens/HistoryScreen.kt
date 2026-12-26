@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.domain.allInteractionTypes
+import de.koenidv.spheres.domain.OTHER_TYPE
 import de.koenidv.spheres.ui.components.ListGap
 import de.koenidv.spheres.ui.components.SectionTitle
 import de.koenidv.spheres.ui.components.bleed
@@ -70,10 +72,10 @@ fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
         state.entries.filter { it.personId in people }.sortedByDescending { it.at }
     }
     // Only offers what there is something of
-    val types = state.customization.interactionTypes
+    val types = allInteractionTypes
     val filters = remember(all, types) {
         // "Other" says nothing on its own
-        val own = types.filter { it.id != EntryKind.OTHER.value || it.label != "Other" }.map { t ->
+        val own = types.filter { it != OTHER_TYPE }.map { t ->
             val several = if (t.id == EntryKind.CALL.value && t.label == "Call" || t.id == EntryKind.MESSAGE.value && t.label == "Chat") "${t.label}s" else t.label
             HistoryFilter("type:${t.id}", several) { it.type?.id == t.id }
         }

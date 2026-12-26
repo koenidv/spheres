@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.ui.theme.readable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -388,7 +389,7 @@ fun PixelSheet(
                                     fontSize = 20.sp,
                                     lineHeight = 24.sp,
                                     color = Ink
-                                ),
+                                ).readable(title),
                                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                             )
                         }
@@ -496,7 +497,7 @@ private fun PixelDialog(
                                 fontSize = 20.sp,
                                 lineHeight = 24.sp,
                                 color = Ink
-                            ),
+                            ).readable(title.orEmpty()),
                             modifier = Modifier.weight(1f)
                         )
                         PixelIconButton(icon = IconName.CLOSE, onClick = onClose)

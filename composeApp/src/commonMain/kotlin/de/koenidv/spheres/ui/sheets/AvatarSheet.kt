@@ -154,7 +154,8 @@ internal fun SmallAction(icon: IconName, label: String, modifier: Modifier = Mod
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
-        PixelIcon(name = icon, size = 16.dp, tint = Ink)
+        // The usual plus is made for big buttons
+        PixelIcon(name = if (icon == IconName.PLUS) IconName.PLUS_THIN else icon, size = 16.dp, tint = Ink)
         TileLabel(label, Ink)
     }
 }

@@ -76,10 +76,12 @@ fun useRhythms(own: List<CustomRhythm>, hidden: List<Int> = emptyList()) {
         .sortedBy { it.days }
 }
 
-/** "Every 3 weeks", in the largest unit that fits. A month has 30 days here, like the built-in rhythms. */
+/** "Weekly" where there's a word for it, otherwise "Every 3 weeks" in the largest unit that fits. A month has 30 days here. */
 fun rhythmText(days: Int): String {
+    if (days == 1) return "Daily"
+    INTERVALS.firstOrNull { it.days == days }?.let { return it.label }
     val (count, unit) = rhythmUnits(days)
-    return if (count == 1) "Every ${unit.one}" else "Every $count ${unit.one}s"
+    return "Every $count ${unit.one}s"
 }
 
 enum class RhythmUnit(val days: Int, val one: String) { DAY(1, "day"), WEEK(7, "week"), MONTH(30, "month"), YEAR(365, "year") }
@@ -94,17 +96,19 @@ val INTERACTION_TYPES: List<InteractionType> = listOf(
     InteractionType(EntryKind.MEET.value, "Met up", "coffee", "#eb78b0"),
     InteractionType(EntryKind.CALL.value, "Call", "phone", "#5b9cf0"),
     InteractionType(EntryKind.MESSAGE.value, "Chat", "message", "#3fbf9f"),
-    InteractionType(EntryKind.OTHER.value, "Other", "sparkle", "#9d7ce7"),
 )
 
-fun isBuiltInType(id: String): Boolean = INTERACTION_TYPES.any { it.id == id }
+/** What anything is logged as if nothing else was picked. Always there, and always the same. */
+val OTHER_TYPE = InteractionType(EntryKind.OTHER.value, "Other", "sparkle", "#9d7ce7")
 
-/** The interaction types that are in use. Compose notices when they change. */
-var allInteractionTypes: List<InteractionType> by mutableStateOf(INTERACTION_TYPES)
+fun isBuiltInType(id: String): Boolean = id == OTHER_TYPE.id || INTERACTION_TYPES.any { it.id == id }
+
+/** The interaction types that are in use, [OTHER_TYPE] last. Compose notices when they change. */
+var allInteractionTypes: List<InteractionType> by mutableStateOf(INTERACTION_TYPES + OTHER_TYPE)
     private set
 
 fun useInteractionTypes(types: List<InteractionType>) {
-    allInteractionTypes = types
+    allInteractionTypes = types.filter { it.id != OTHER_TYPE.id } + OTHER_TYPE
 }
 
 /** What this was logged with. If that own type was deleted since, it counts as "Other". Null for notes, check-ins and deleted types. */

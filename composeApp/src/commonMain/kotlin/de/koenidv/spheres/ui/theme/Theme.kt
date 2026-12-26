@@ -212,3 +212,8 @@ fun SpheresTheme(content: @Composable () -> Unit) {
 
 /** [color] strong enough for text and icons on a light tint of itself. */
 fun strongOnTint(color: Color): Color = labelColors(color).let { if (it.text == Color.White) it.fill else mixColors(it.fill, Ink, 0.62f) }
+
+/** Numbers are hard to read in the pixel font, so [text] with any in it is set in the plain one. */
+@Composable
+fun TextStyle.readable(text: String): TextStyle =
+    if (text.any { it.isDigit() }) copy(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold) else this

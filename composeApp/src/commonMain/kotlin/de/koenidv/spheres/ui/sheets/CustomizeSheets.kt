@@ -1,9 +1,9 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.ui.theme.readable
 import de.koenidv.spheres.domain.type
 import de.koenidv.spheres.domain.GIFTS_LIST
 import de.koenidv.spheres.ui.components.DeleteDialog
-import de.koenidv.spheres.domain.INTERVALS
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -259,7 +260,7 @@ fun DetailSuggestionsSheet() {
 
     SheetForm {
         Text(
-            text = "Pick what matters to you. It shows up under \"What else do you know?\" on everyone's page.",
+            text = "Pick what matters to you. Everyone's page gets a spot for it.",
             style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -297,7 +298,7 @@ private fun LookPreview(icon: IconName, color: Color, title: String, text: Strin
                 text = title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink)
+                style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Ink).readable(title)
             )
             Text(
                 text = text,
@@ -348,7 +349,7 @@ private fun SaveAndDelete(saveLabel: String, canSave: Boolean, onSave: () -> Uni
         onDelete()
     })
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton(text = saveLabel, size = ButtonSize.LG, fullWidth = true, enabled = canSave, onClick = {
+        PixelButton(text = saveLabel, size = ButtonSize.LG, fullWidth = true, enabled = canSave, modifier = Modifier.alpha(if (canSave) 1f else 0.35f), onClick = {
             haptic(Haptic.SUCCESS)
             SpheresStore.closeSheet()
             onSave()
@@ -431,7 +432,7 @@ fun InteractionTypeSheet(sheet: SheetState.InteractionTypeEdit) {
                     else -> "The $count interactions you logged with it stay."
                 }
             },
-            onDelete = existing?.takeIf { before.interactionTypes.size > 1 }?.let { type ->
+            onDelete = existing?.let { type ->
                 {
                     // What was logged with it stays, as a plain interaction
                     val index = before.interactionTypes.indexOf(type)
@@ -462,8 +463,6 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
     fun change(newCount: Int, newUnit: RhythmUnit = unit) {
         unit = newUnit
         count = newCount.coerceIn(1, minOf(99, MOST_DAYS / newUnit.days))
-        // "Weekly" makes no sense for anything else
-        if (INTERVALS.any { it.label == name }) name = ""
     }
     val taken = remember(days) { allRhythms.firstOrNull { it.days == days && it.days != existing?.days } }
 
@@ -482,7 +481,7 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
                     })
                     Text(
                         text = "$count",
-                        style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 40.sp, lineHeight = 48.sp, color = Ink, textAlign = TextAlign.Center),
+                        style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 36.sp, lineHeight = 48.sp, color = Ink, textAlign = TextAlign.Center),
                         modifier = Modifier.widthIn(min = 72.dp)
                     )
                     PixelIconButton(icon = IconName.PLUS, onClick = {
