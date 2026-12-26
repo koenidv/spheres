@@ -138,14 +138,17 @@ data class RadarLayout(
     val wide: Boolean get() = avatar >= WIDE_AVATAR
 }
 
-/** [textScale] is the system text size, names and labels need more room with a larger one. */
-fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f): RadarLayout {
+/**
+ * [textScale] is the system text size, names and labels need more room with a larger one.
+ * [curveWidth] is the width the rings are curved for, if this is only a part of it.
+ */
+fun layoutRadar(width: Float, counts: List<Int>, textScale: Float = 1f, curveWidth: Float = width): RadarLayout {
     val extra = LABEL_LINE * (textScale - 1f).coerceAtLeast(0f)
     val wide = width >= WIDE_FROM
     val cellH = (if (wide) WIDE_CELL_H else CELL_H) + extra
     val rowOffset = ROW_OFFSET + extra
     val cx = floor(width / 2f)
-    val radius = max(1.7f * width, (width * width / 4f + MAX_DROP * MAX_DROP) / (2f * MAX_DROP))
+    val radius = max(1.7f * curveWidth, (curveWidth * curveWidth / 4f + MAX_DROP * MAX_DROP) / (2f * MAX_DROP))
     val widePerRow = if (width >= VERY_WIDE_FROM) VERY_WIDE_PER_ROW else WIDE_PER_ROW
     val cellW = if (wide) floor((width - GUTTER * 2f) / widePerRow).coerceIn(84f, 112f)
     else min(84f, max(64f, floor((width - GUTTER * 2f) / 5f)))
@@ -474,8 +477,9 @@ fun Radar(
         val widthDp = maxWidth.value
         val layoutWidthDp = targetWidthDp?.takeIf { it > 0f } ?: widthDp
         val textScale = LocalDensity.current.fontScale
-        val layout = remember(layoutWidthDp, shownBands, textScale) {
-            if (layoutWidthDp > 0f) layoutRadar(layoutWidthDp, shownBands.map { it.second.size }, textScale) else null
+        val curveWidthDp = max(layoutWidthDp, LocalRadarFullWidth.current?.value ?: 0f)
+        val layout = remember(layoutWidthDp, curveWidthDp, shownBands, textScale) {
+            if (layoutWidthDp > 0f) layoutRadar(layoutWidthDp, shownBands.map { it.second.size }, textScale, curveWidthDp) else null
         }
 
         if (layout != null && targetWidthDp != null) {
@@ -799,8 +803,9 @@ fun RadarSkeleton(modifier: Modifier = Modifier) {
         val widthDp = maxWidth.value
         val viewportHeightDp = maxHeight.value
         val textScale = LocalDensity.current.fontScale
-        val layout = remember(widthDp, textScale) {
-            if (widthDp > 0f) layoutRadar(widthDp, listOf(2, 4, 3), textScale) else null
+        val curveWidthDp = max(widthDp, LocalRadarFullWidth.current?.value ?: 0f)
+        val layout = remember(widthDp, curveWidthDp, textScale) {
+            if (widthDp > 0f) layoutRadar(widthDp, listOf(2, 4, 3), textScale, curveWidthDp) else null
         }
 
         if (layout != null) {

@@ -42,5 +42,8 @@ val LocalSelectedPersonId = compositionLocalOf<String?> { null }
 // Width the radar should lay out for once the detail pane has finished opening or closing
 val LocalRadarTargetWidth = compositionLocalOf<Dp?> { null }
 
+// The radar's width without a pane beside it. Its rings keep that curve when a pane opens
+val LocalRadarFullWidth = compositionLocalOf<Dp?> { null }
+
 // Sphere or event open next to the spheres list, for highlighting in it
 val LocalSelectedRoute = compositionLocalOf<String?> { null }

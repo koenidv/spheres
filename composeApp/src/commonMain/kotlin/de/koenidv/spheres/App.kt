@@ -98,6 +98,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.koenidv.spheres.ui.components.EmptyState
 import de.koenidv.spheres.ui.components.IconName
 import de.koenidv.spheres.ui.components.LocalDetailPaneDepth
+import de.koenidv.spheres.ui.components.LocalRadarFullWidth
 import de.koenidv.spheres.ui.components.LocalRadarTargetWidth
 import de.koenidv.spheres.ui.components.LocalSelectedPersonId
 import de.koenidv.spheres.ui.components.LocalSelectedRoute
@@ -1196,7 +1197,10 @@ private fun SlidePaneLayout(
 
     Row(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-            CompositionLocalProvider(LocalRadarTargetWidth provides (totalWidth - if (open) fullPane else 0.dp)) {
+            CompositionLocalProvider(
+                LocalRadarTargetWidth provides (totalWidth - if (open) fullPane else 0.dp),
+                LocalRadarFullWidth provides totalWidth
+            ) {
                 primaryContent()
             }
         }
