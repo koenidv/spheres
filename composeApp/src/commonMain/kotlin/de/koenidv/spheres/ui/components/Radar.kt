@@ -46,6 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
@@ -247,6 +251,16 @@ internal fun DrawScope.drawBand(runs: List<ArcRun>, top: Float, bottom: Float, f
         drawRect(line, Offset(x0, round(top + run.y * density) - stroke / 2f), Size(round(run.x1 * density) - x0, stroke))
     }
 }
+
+/** The ring at a place in the [layout], in dp. Null above the first one. */
+fun ringAt(layout: RadarLayout, x: Float, y: Float): Int? {
+    val dip = arcOffset(layout.radius, layout.cx, x)
+    return layout.bands.indexOfLast { y >= it.arcTop + dip }.takeIf { it >= 0 }
+}
+
+/** Stronger while someone is about to be dropped there. */
+internal fun bandFill(band: RadarInterval, drag: PersonDrag): Color =
+    tintColor(parseHexColor(band.colorHex), if (drag.target == band.days) 45 else if (band.days == 0) 11 else 20)
 
 /** A dashed pixel frame that starts and ends each side with a dash, leaving out [corner] at the corners. */
 private fun DrawScope.drawDashedFrame(color: Color, stroke: Float, corner: Float = 0f) {
@@ -498,12 +512,14 @@ internal fun AddPersonCell(color: Color, width: Dp, height: Dp, avatar: Dp, onCl
 
 /** Adds someone to a rhythm that has no ring yet. */
 @Composable
-internal fun AddRhythmChip(interval: RadarInterval, onClick: () -> Unit) {
+internal fun AddRhythmChip(interval: RadarInterval, drag: PersonDrag, onClick: () -> Unit) {
     val color = parseHexColor(interval.colorHex)
+    DisposableEffect(drag, interval.days) { onDispose { drag.chips.remove(interval.days) } }
     Row(
         modifier = Modifier
             .heightIn(min = 40.dp)
-            .pixelClickable(PxClipShape, tintColor(color, 12)) { onClick() }
+            .onGloballyPositioned { drag.chips[interval.days] = it }
+            .pixelClickable(PxClipShape, tintColor(color, if (drag.target == interval.days) 45 else 12)) { onClick() }
             .drawBehind { drawDashedFrame(color, 2.dp.toPx(), corner = 4.dp.toPx()) }
             .padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -530,6 +546,7 @@ fun Radar(
     people: List<RadarPerson>,
     onPersonClick: (String) -> Unit,
     onAddClick: (intervalDays: Int) -> Unit,
+    drag: PersonDrag,
     modifier: Modifier = Modifier,
     minHeightDp: Float = 0f,
     intervals: List<RadarInterval> = DEFAULT_RADAR_INTERVALS,
@@ -619,13 +636,20 @@ fun Radar(
                 }
 
                 val runs = remember(arcLayout) { arcRuns(arcLayout) }
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                val area = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                SideEffect {
+                    drag.ringAt = { at ->
+                        area[0]?.takeIf { it.isAttached }?.windowToLocal(at)?.let { ringAt(arcLayout, it.x / density, it.y / density) }
+                            ?.let { shownBands.getOrNull(it)?.first?.days }
+                    }
+                }
+                Canvas(modifier = Modifier.fillMaxSize().onGloballyPositioned { area[0] = it }) {
                     val dip = (runs.maxOfOrNull { it.y } ?: 0f).dp.toPx()
                     shownBands.forEachIndexed { si, (band, _) ->
                         val color = parseHexColor(band.colorHex)
                         // The next band covers everything below its own arc
                         val bottom = if (si < shownBands.lastIndex) arcTopPx(si + 1) + dip else size.height + FILL_EXTRA.dp.toPx()
-                        drawBand(runs, arcTopPx(si).toFloat(), bottom, tintColor(color, if (band.days == 0) 11 else 20), color)
+                        drawBand(runs, arcTopPx(si).toFloat(), bottom, bandFill(band, drag), color)
                     }
                 }
 
@@ -648,8 +672,10 @@ fun Radar(
                             }
 
                             bl.cells.forEach { c ->
-                                if (c.y + layout.cellH < visTopDp || c.y > visBottomDp) return@forEach
                                 val person = if (c.ghost) null else personList.getOrNull(c.index)
+                                // Whoever is dragged has to stay, or the drag would end
+                                val held = person != null && drag.personId == person.id
+                                if (!held && (c.y + layout.cellH < visTopDp || c.y > visBottomDp)) return@forEach
 
                                 key(person?.id ?: "ghost-${band.days}-${c.index}") {
                                     if (person == null) {
@@ -671,7 +697,8 @@ fun Radar(
                                                 .size(layout.cellW.dp, layout.cellH.dp)
                                                 .hoverable(hoverSource)
                                                 .pointerHoverIcon(PointerIcon.Hand)
-                                                .contextMenu(MenuSubject.OfPerson(person.id), avatarSize = layout.avatar.dp)
+                                                .contextMenu(MenuSubject.OfPerson(person.id), avatarSize = layout.avatar.dp, source = DragSource(drag, person.id, band.days))
+                                                .leavesTrace(drag, person.id)
                                                 .pointerInput(person.id) { detectTapGestures { onPersonClick(person.id) } }
                                                 .padding(top = 2.dp),
                                             contentAlignment = Alignment.TopCenter
@@ -681,7 +708,7 @@ fun Radar(
                                                 band = band,
                                                 avatarSize = layout.avatar.dp,
                                                 labelSize = if (layout.wide) 14.sp else 12.sp,
-                                                hovered = hovered,
+                                                hovered = hovered && drag.personId == null,
                                                 selected = person.id == selectedId,
                                                 dimmed = selectedId != null && person.id != selectedId,
                                                 bounce = bounce
@@ -704,7 +731,7 @@ fun Radar(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            hiddenIntervals.forEach { interval -> AddRhythmChip(interval) { onAddClick(interval.days) } }
+                            hiddenIntervals.forEach { interval -> AddRhythmChip(interval, drag) { onAddClick(interval.days) } }
                         }
                     }
                 }

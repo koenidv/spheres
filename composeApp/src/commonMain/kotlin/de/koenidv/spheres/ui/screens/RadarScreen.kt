@@ -15,6 +15,18 @@ import de.koenidv.spheres.ui.components.RingArea
 import de.koenidv.spheres.ui.components.RingRadar
 import de.koenidv.spheres.ui.components.showsRings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
+import de.koenidv.spheres.ui.components.DraggedPerson
+import de.koenidv.spheres.ui.components.LocalBottomChromeInset
+import de.koenidv.spheres.ui.components.ScrollWhileDragging
+import de.koenidv.spheres.ui.components.edgePull
+import de.koenidv.spheres.ui.components.rememberPersonDrag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -149,6 +161,11 @@ fun RadarScreen(
     val addTo: (Int) -> Unit = { intervalDays ->
         SpheresStore.openSheet(SheetState.AddPerson(intervalDays = intervalDays.takeIf { it > 0 }, sphereId = filterSphere?.id))
     }
+    val drag = rememberPersonDrag { id, days -> SpheresStore.moveToRhythm(id, days.takeIf { it > 0 }) }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(drag.target) {
+        if (drag.dragging && drag.target != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    }
     val animated = state.sheet == null && LocalContextMenu.current.target == null
 
     BoxWithConstraints(
@@ -183,6 +200,7 @@ fun RadarScreen(
                     onAddClick = addTo,
                     onMeClick = { SpheresStore.openSheet(SheetState.MyFace) },
                     onScrollable = { scrollable = it },
+                    drag = drag,
                     animated = animated
                 )
             }
@@ -210,6 +228,7 @@ fun RadarScreen(
                 tint = Ink.copy(alpha = 0.4f),
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
             )
+            DraggedPerson(drag, radarPeople, intervals)
             return@BoxWithConstraints
         }
         val minRadarHeightDp = (maxHeight.value - 160f).coerceAtLeast(360f)
@@ -268,6 +287,7 @@ fun RadarScreen(
                 onPersonClick = { id -> onNavigate("/people/$id") },
                 intervals = intervals,
                 onAddClick = addTo,
+                drag = drag,
                 minHeightDp = minRadarHeightDp,
                 scrollOffsetDp = { scrollState.value / density },
                 viewportHeightDp = viewportHeightDp,
@@ -276,5 +296,14 @@ fun RadarScreen(
             )
         }
         StatusBarFade(scrolled = { scrollState.value })
+
+        val bottomBar = LocalBottomChromeInset.current
+        var viewport by remember { mutableStateOf(Rect.Zero) }
+        Spacer(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInWindow() })
+        ScrollWhileDragging(drag) { pointer, seconds ->
+            val pull = edgePull(pointer.y, viewport.top, viewport.bottom - bottomBar.toPx(), 88.dp.toPx())
+            if (pull != 0f) scrollState.scrollBy(pull * 700.dp.toPx() * seconds)
+        }
+        DraggedPerson(drag, radarPeople, intervals)
     }
 }

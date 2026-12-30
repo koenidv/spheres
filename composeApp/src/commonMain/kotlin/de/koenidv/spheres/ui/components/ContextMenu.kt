@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -113,14 +114,20 @@ val LocalContextMenu = compositionLocalOf { ContextMenuState() }
 private class MenuAction(val icon: IconName, val label: String, val danger: Boolean = false, val run: () -> Unit)
 private class MenuContent(val title: String, val actions: List<MenuAction>, val person: Person? = null)
 
-/** Opens the menu of [subject] with a right click or by holding. Goes before what makes it clickable. */
+/**
+ * Opens the menu of [subject] with a right click or by holding. Goes before what makes it clickable.
+ *
+ * With [source] it can be dragged as well: right away with a mouse, or by moving on after holding, which closes the menu again.
+ */
 @Composable
-fun Modifier.contextMenu(subject: MenuSubject, avatarSize: Dp? = null): Modifier {
+fun Modifier.contextMenu(subject: MenuSubject, avatarSize: Dp? = null, source: DragSource? = null): Modifier {
     val menu = LocalContextMenu.current
     val haptics = LocalHapticFeedback.current
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val current by rememberUpdatedState(subject)
     val currentAvatar by rememberUpdatedState(avatarSize)
+    val currentSource by rememberUpdatedState(source)
+    val density = LocalDensity.current
 
     fun open(pointer: Offset?) {
         val c = coords[0]?.takeIf { it.isAttached } ?: return
@@ -129,7 +136,10 @@ fun Modifier.contextMenu(subject: MenuSubject, avatarSize: Dp? = null): Modifier
     }
 
     return this
-        .onGloballyPositioned { coords[0] = it }
+        .onGloballyPositioned {
+            coords[0] = it
+            source?.drag?.placed(source.personId, it, with(density) { (2.dp + (avatarSize ?: 0.dp) / 2).toPx() })
+        }
         .semantics {
             onLongClick(label = "Show options") {
                 open(null)
@@ -145,34 +155,82 @@ fun Modifier.contextMenu(subject: MenuSubject, avatarSize: Dp? = null): Modifier
                     if (event.buttons.isSecondaryPressed) {
                         down.consume()
                         open(down.position)
-                    } else if (event.changes.size == 1 && isHeld(down)) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        open(null)
-                        // Letting go isn't a click any more
-                        do {
-                            val rest = awaitPointerEvent(PointerEventPass.Initial)
-                            rest.changes.forEach { it.consume() }
-                        } while (rest.changes.any { it.pressed })
+                    } else if (event.changes.size == 1) {
+                        val from = currentSource
+                        val byMouse = from != null && down.type == PointerType.Mouse
+                        if (byMouse) from.drag.mouseOnPerson = true
+                        val press = try {
+                            awaitPress(down)
+                        } finally {
+                            from?.drag?.mouseOnPerson = false
+                        }
+                        if (press == PressResult.HELD) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            open(null)
+                        } else if (press != PressResult.MOVED || !byMouse) {
+                            continue
+                        }
+                        // From here on, letting go isn't a click any more
+                        fun start(at: Offset) {
+                            val cell = coords[0]?.takeIf { it.isAttached } ?: return
+                            menu.target = null
+                            from?.drag?.start(from.personId, from.days, currentAvatar ?: RADAR_AVATAR_SIZE, cell.localToWindow(at))
+                        }
+                        var dragging = false
+                        if (press == PressResult.MOVED) {
+                            start(down.position)
+                            dragging = true
+                        }
+                        try {
+                            do {
+                                val rest = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = rest.changes.firstOrNull { it.id == down.id }
+                                // It arrives already consumed if the system took it away
+                                val cancelled = change == null || change.isConsumed
+                                rest.changes.forEach { it.consume() }
+                                if (from == null || cancelled) continue
+                                if (!dragging && change.pressed && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                    start(down.position)
+                                    dragging = true
+                                }
+                                if (dragging) {
+                                    coords[0]?.takeIf { it.isAttached }?.let { from.drag.move(it.localToWindow(change.position)) }
+                                    if (!change.pressed) from.drag.end(drop = true)
+                                }
+                            } while (rest.changes.any { it.pressed })
+                        } finally {
+                            // Does nothing if they were dropped
+                            if (dragging) from?.drag?.end(drop = false)
+                        }
                     }
                 }
             }
         }
 }
 
-/** Whether [down] stays where it is, until that's a long press. Not while scrolling or swiping. */
-private suspend fun AwaitPointerEventScope.isHeld(down: PointerInputChange): Boolean {
-    val letGo = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+private enum class PressResult { HELD, MOVED, OVER }
+
+/** Waits until [down] is a long press, moved, or over. It's also over once something scrolls or is swiped. */
+private suspend fun AwaitPointerEventScope.awaitPress(down: PointerInputChange): PressResult {
+    val slop = if (down.type == PointerType.Mouse) MOUSE_SLOP.toPx() else viewConfiguration.touchSlop
+    return withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        var result = PressResult.OVER
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Final)
             val change = event.changes.firstOrNull { it.id == down.id }
             val taken = event.type == PointerEventType.Move && event.changes.any { it.isConsumed }
             if (change == null || !change.pressed || event.changes.size > 1 || taken) break
-            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+            if ((change.position - down.position).getDistance() > slop) {
+                result = PressResult.MOVED
+                break
+            }
         }
-        true
-    }
-    return letGo == null
+        result
+    } ?: PressResult.HELD
 }
+
+/** How far a mouse may move while clicking. */
+private val MOUSE_SLOP = 5.dp
 
 /**
  * What a tap on the thing already does isn't repeated here. Without [roomy], people keep to the short list

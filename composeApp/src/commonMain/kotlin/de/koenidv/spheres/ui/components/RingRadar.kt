@@ -7,7 +7,10 @@ import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +44,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -53,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.ui.theme.parseHexColor
-import de.koenidv.spheres.ui.theme.tintColor
 import kotlinx.coroutines.launch
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -83,6 +89,7 @@ fun RingRadar(
     onAddClick: (intervalDays: Int) -> Unit,
     onMeClick: () -> Unit,
     onScrollable: (Boolean) -> Unit,
+    drag: PersonDrag,
     modifier: Modifier = Modifier,
     animated: Boolean = true,
 ) {
@@ -170,16 +177,44 @@ fun RingRadar(
                 }
             }
 
+            val area = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            SideEffect {
+                drag.ringAt = { at ->
+                    area[0]?.takeIf { it.isAttached }?.let { box ->
+                        val local = box.windowToLocal(at) / density.density
+                        val fromMiddle = local - Offset(box.size.width / density.density / 2f, middleY.value) - pan.value
+                        ringAt(layout, fromMiddle.x, fromMiddle.y)?.let { bands.getOrNull(it)?.first?.days }
+                    }
+                }
+            }
+            if (scrollable) ScrollWhileDragging(drag) { pointer, seconds ->
+                val at = (area[0]?.takeIf { it.isAttached } ?: return@ScrollWhileDragging).windowToLocal(pointer) / density.density
+                val pull = Offset(edgePull(at.x, 0f, width, 64f), edgePull(at.y, top, height, 64f))
+                if (pull != Offset.Zero) pan.snapTo((pan.value - pull * 600f * seconds).inside())
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onGloballyPositioned { area[0] = it }
                     .then(
                         if (!scrollable) Modifier else Modifier
                             .trackpadGestures(onPan = { move(it) }, onZoom = { _, _ -> })
                             .pointerInput(Unit) {
-                                detectDragGestures { change, by ->
-                                    change.consume()
-                                    move(by)
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    // A mouse moves the person it's on, fingers have to hold them first
+                                    if (drag.mouseOnPerson) return@awaitEachGesture
+                                    var over = Offset.Zero
+                                    val first = awaitTouchSlopOrCancellation(down.id) { change, by ->
+                                        change.consume()
+                                        over = by
+                                    } ?: return@awaitEachGesture
+                                    move(over)
+                                    drag(first.id) {
+                                        move(it.positionChange())
+                                        it.consume()
+                                    }
                                 }
                             }
                     )
@@ -191,7 +226,7 @@ fun RingRadar(
                     )
                     val edge = layout.bands.lastOrNull()?.outer
                     if (edge == null && bands.isNotEmpty()) {
-                        drawRect(ringFill(bands.last().first))
+                        drawRect(bandFill(bands.last().first, drag))
                     } else {
                         // Nobody is out there, but it goes on
                         val corner = hypot(layout.width, layout.height) / 2f
@@ -201,7 +236,7 @@ fun RingRadar(
                     }
                     for (i in bands.indices.reversed()) {
                         if (layout.bands[i].outer == null) continue
-                        drawPixelCircle(middle, radii[i].value, ringFill(bands[i].first), parseHexColor(bands[i].first.colorHex))
+                        drawPixelCircle(middle, radii[i].value, bandFill(bands[i].first, drag), parseHexColor(bands[i].first.colorHex))
                     }
                 }
 
@@ -232,7 +267,8 @@ fun RingRadar(
                                         .size(layout.cellW.dp, layout.cellH.dp)
                                         .hoverable(hoverSource)
                                         .handCursor()
-                                        .contextMenu(MenuSubject.OfPerson(person.id), avatarSize = layout.avatar.dp)
+                                        .contextMenu(MenuSubject.OfPerson(person.id), avatarSize = layout.avatar.dp, source = DragSource(drag, person.id, band.days))
+                                        .leavesTrace(drag, person.id)
                                         .pointerInput(person.id) { detectTapGestures { onPersonClick(person.id) } }
                                         .padding(top = 2.dp),
                                     contentAlignment = Alignment.TopCenter
@@ -242,7 +278,7 @@ fun RingRadar(
                                         band = band,
                                         avatarSize = layout.avatar.dp,
                                         labelSize = 14.sp,
-                                        hovered = hovered,
+                                        hovered = hovered && drag.personId == null,
                                         selected = person.id == selectedId,
                                         dimmed = selectedId != null && person.id != selectedId,
                                         bounce = bounce
@@ -281,7 +317,7 @@ fun RingRadar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                hidden.forEach { interval -> AddRhythmChip(interval) { onAddClick(interval.days) } }
+                hidden.forEach { interval -> AddRhythmChip(interval, drag) { onAddClick(interval.days) } }
             }
         }
     }
@@ -313,8 +349,6 @@ fun RingSkeleton(modifier: Modifier = Modifier) {
 }
 
 private val SkeletonFills = listOf(Color(0xFFEFEFEF), Color(0xFFF3F3F3), Color(0xFFF8F8F8))
-
-private fun ringFill(band: RadarInterval): Color = tintColor(parseHexColor(band.colorHex), if (band.days == 0) 11 else 20)
 
 /** A circle of big pixels around [middle] (in px) with a thin line around it. Only rectangles, which are quick to fill. */
 private fun DrawScope.drawPixelCircle(middle: Offset, radius: Float, fill: Color, line: Color) {

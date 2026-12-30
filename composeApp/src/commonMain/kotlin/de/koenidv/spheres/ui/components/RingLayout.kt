@@ -75,6 +75,13 @@ fun layoutRings(
     }
 }
 
+/** The ring at a place, measured from the middle. Null for the middle itself and outside of the last ring. */
+fun ringAt(layout: RingLayout, x: Float, y: Float): Int? {
+    val r = hypot(x, y)
+    if (r < RING_ME / 2f) return null
+    return layout.bands.indexOfFirst { it.outer == null || r <= it.outer }.takeIf { it >= 0 }
+}
+
 private class RingPlanner(
     private val width: Float,
     private val height: Float,

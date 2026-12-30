@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.Mutex
 import de.koenidv.spheres.domain.Profile
 import de.koenidv.spheres.domain.isDefaultBlock
 import de.koenidv.spheres.domain.inUse
+import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.asShown
 import de.koenidv.spheres.domain.contentId
 import de.koenidv.spheres.domain.Block
@@ -1896,6 +1897,17 @@ object SpheresStore {
 
     fun keepInTouch(personId: String, intervalDays: Int) {
         updatePerson(personId) { it.copy(intervalDays = intervalDays, dismissedAt = null) }
+    }
+
+    /** Null for no rhythm. */
+    fun moveToRhythm(personId: String, intervalDays: Int?) {
+        val before = state.value.people.firstOrNull { it.id == personId } ?: return
+        if (before.intervalDays == intervalDays) return
+        updatePerson(personId) { it.copy(intervalDays = intervalDays, dismissedAt = if (intervalDays != null) null else it.dismissedAt) }
+        val first = firstName(before.name)
+        showToast(if (intervalDays == null) "$first has no rhythm now" else "$first: ${intervalInfo(intervalDays).label}") {
+            updatePerson(personId) { it.copy(intervalDays = before.intervalDays, dismissedAt = before.dismissedAt) }
+        }
     }
 
     fun setFollowUp(personId: String, days: Int?) {
