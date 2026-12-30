@@ -107,6 +107,16 @@ data class ContextMenuTarget(
 @Stable
 class ContextMenuState {
     var target by mutableStateOf<ContextMenuTarget?>(null)
+
+    /** The last drag that began where a menu could have opened. */
+    internal var drag: PersonDrag? = null
+
+    /** Puts whoever is dragged back. False if nobody is. */
+    fun cancelDrag(): Boolean {
+        val current = drag?.takeIf { it.dragging } ?: return false
+        current.end(drop = false)
+        return true
+    }
 }
 
 val LocalContextMenu = compositionLocalOf { ContextMenuState() }
@@ -174,6 +184,7 @@ fun Modifier.contextMenu(subject: MenuSubject, avatarSize: Dp? = null, source: D
                         fun start(at: Offset) {
                             val cell = coords[0]?.takeIf { it.isAttached } ?: return
                             menu.target = null
+                            menu.drag = from?.drag
                             from?.drag?.start(from.personId, from.days, currentAvatar ?: RADAR_AVATAR_SIZE, cell.localToWindow(at))
                         }
                         var dragging = false

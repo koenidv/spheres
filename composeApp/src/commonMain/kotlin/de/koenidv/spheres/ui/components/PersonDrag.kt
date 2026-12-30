@@ -101,6 +101,8 @@ class PersonDrag(private val scope: CoroutineScope, private val onDrop: (personI
     }
 
     fun move(to: Offset) {
+        // The button can still be down after Esc
+        if (!dragging) return
         pointer = to
         center = to + grip
         update()

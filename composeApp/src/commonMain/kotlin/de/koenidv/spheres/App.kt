@@ -713,6 +713,7 @@ private fun ShellContent(windowClass: WindowClass) {
         if (e.type != KeyEventType.KeyDown) return@key false
         if (e.key == Key.Escape) {
             return@key when {
+                contextMenu.cancelDrag() -> true
                 contextMenu.target != null -> { contextMenu.target = null; true }
                 state.sheet != null -> { SpheresStore.backSheet(); true }
                 !rootFocused -> {
