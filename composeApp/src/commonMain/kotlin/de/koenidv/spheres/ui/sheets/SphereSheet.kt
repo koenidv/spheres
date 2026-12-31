@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.components.DeleteButton
@@ -45,12 +46,12 @@ fun SphereSheet(
             haptic(Haptic.SUCCESS)
             if (existing != null) {
                 SpheresStore.updateSphere(id = existing.id, name = n, color = color, note = note.trim())
-                SpheresStore.showToast("Saved")
+                SpheresStore.showToast(strings.saved)
                 SpheresStore.closeSheet()
             } else {
                 SpheresStore.addSphere(name = n, color = color, note = note.trim())
                 SpheresStore.closeSheet()
-                SpheresStore.showToast("Added $n")
+                SpheresStore.showToast(strings.addedName(n))
             }
         }
     }
@@ -59,13 +60,13 @@ fun SphereSheet(
         PixelTextInput(
             value = name,
             onValueChange = { name = it },
-            placeholder = "Sphere name",
+            placeholder = strings.sphereName,
             modifier = Modifier.autoFocus(enabled = existing == null)
         )
 
         ColorField(value = color, onChange = { color = it })
 
-        Field(label = "Note (optional)") {
+        Field(label = strings.noteOptional) {
             PixelTextArea(
                 value = note,
                 onValueChange = { note = it }
@@ -74,7 +75,7 @@ fun SphereSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelButton(
-                text = if (existing != null) "Save" else "Add sphere",
+                text = if (existing != null) strings.save else strings.addSphere,
                 size = ButtonSize.LG,
                 fullWidth = true,
                 enabled = name.isNotBlank(),
@@ -82,7 +83,7 @@ fun SphereSheet(
             )
             if (existing != null) {
                 // The page of the sphere leaves by itself
-                DeleteButton("Delete sphere", onClick = {
+                DeleteButton(strings.deleteSphere, onClick = {
                     SpheresStore.closeSheet()
                     SpheresStore.deleteSphere(existing.id)
                 })

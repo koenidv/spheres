@@ -1,10 +1,16 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.useLanguage
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class FunFactsTest {
+    @BeforeTest
+    fun inEnglish() = useLanguage(Strings())
+
     private val now = 1_700_049_600_000L // Wednesday, 15 November 2023, midday
 
     private fun person(id: String, name: String, birthday: Birthday? = null, lat: Double? = null, lng: Double? = null) =

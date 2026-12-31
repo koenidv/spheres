@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import de.koenidv.spheres.data.SpheresStore
+import de.koenidv.spheres.i18n.refreshLanguage
 import de.koenidv.spheres.platform.AndroidPlatformContext
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.delay
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
         }
         AndroidPlatformContext.init(this)
         handleAuthIntent(intent)
+        // The activity starts over when the language changes, but everything else keeps running
+        if (refreshLanguage()) SpheresStore.languageChanged()
 
         setContent {
             App()

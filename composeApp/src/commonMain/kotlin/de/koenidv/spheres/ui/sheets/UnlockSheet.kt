@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.openExternalUrl
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.ui.components.withPrice
@@ -89,7 +90,7 @@ fun UnlockSheet(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SpherePill(
-                label = "FOUND IT",
+                label = strings.foundIt,
                 color = tintColor(Amber, 35)
             )
 
@@ -117,7 +118,7 @@ fun UnlockSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Unlimited is in another account",
+                            text = strings.otherAccount,
                             style = TextStyle(
                                 fontFamily = PixelFontFamily(),
                                 fontWeight = FontWeight.SemiBold,
@@ -127,7 +128,7 @@ fun UnlockSheet(
                             )
                         )
                         Text(
-                            text = "You bought Unlimited with a different Spheres account. Switch to that one, or move Unlimited here. Your other account goes back to the free version then.",
+                            text = strings.otherAccountText,
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
                                 fontSize = 14.sp,
@@ -142,7 +143,7 @@ fun UnlockSheet(
             Spacer(modifier = Modifier.height(20.dp))
 
             PixelButton(
-                text = if (isPurchasing) "Moving…" else "Move to this account",
+                text = if (isPurchasing) strings.moving else strings.moveHere,
                 icon = IconName.SPARKLE,
                 variant = ButtonVariant.PRIMARY,
                 size = ButtonSize.LG,
@@ -154,7 +155,7 @@ fun UnlockSheet(
             Spacer(modifier = Modifier.height(8.dp))
 
             PixelButton(
-                text = "Switch account",
+                text = strings.switchAccount,
                 icon = IconName.LOGOUT,
                 variant = ButtonVariant.SECONDARY,
                 size = ButtonSize.MD,
@@ -165,7 +166,7 @@ fun UnlockSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            PixelTextButton("Cancel", enabled = !isPurchasing, onClick = { SpheresStore.dismissTransferPrompt() })
+            PixelTextButton(strings.cancel, enabled = !isPurchasing, onClick = { SpheresStore.dismissTransferPrompt() })
         }
         return
     }
@@ -173,42 +174,42 @@ fun UnlockSheet(
     val badgeInfo = remember(sheet.reason, people.size, spheres.size) {
         when (sheet.reason) {
             PaywallReason.ConnectionsLimit ->
-                Pair("${people.size} / $FREE_CONNECTIONS_LIMIT PEOPLE", WeeklyPink)
+                Pair(strings.badgePeople(people.size, FREE_CONNECTIONS_LIMIT), WeeklyPink)
             PaywallReason.SpheresLimit ->
-                Pair("${spheres.size} / $FREE_SPHERES_LIMIT SPHERES", MonthlyPurple)
+                Pair(strings.badgeSpheres(spheres.size, FREE_SPHERES_LIMIT), MonthlyPurple)
             is PaywallReason.EventGraceEnded ->
-                Pair("WHAT A PARTY", Amber)
+                Pair(strings.badgeParty, Amber)
             PaywallReason.Assistant ->
-                Pair("AI ASSISTANT", MonthlyPurple)
+                Pair(strings.badgeAssistant, MonthlyPurple)
             PaywallReason.Customize ->
-                Pair("MAKE IT YOURS", WeeklyPink)
+                Pair(strings.badgeCustomize, WeeklyPink)
             PaywallReason.Settings ->
-                Pair("SPHERES UNLIMITED", parseHexColor("#3fbf9f"))
+                Pair(strings.badgeUnlimited, parseHexColor("#3fbf9f"))
         }
     }
 
     val headline = when (sheet.reason) {
-        PaywallReason.ConnectionsLimit -> "Your circle is growing"
-        PaywallReason.SpheresLimit -> "More worlds to gather"
-        is PaywallReason.EventGraceEnded -> "Keep the momentum going"
-        PaywallReason.Assistant -> "Let your assistant help"
-        PaywallReason.Customize -> "Spheres, your way"
-        PaywallReason.Settings -> "Keep everyone close"
+        PaywallReason.ConnectionsLimit -> strings.paywallPeople
+        PaywallReason.SpheresLimit -> strings.paywallSpheres
+        is PaywallReason.EventGraceEnded -> strings.paywallParty
+        PaywallReason.Assistant -> strings.paywallAssistant
+        PaywallReason.Customize -> strings.paywallCustomize
+        PaywallReason.Settings -> strings.paywallSettings
     }
 
     val bodyText = when (val reason = sheet.reason) {
         PaywallReason.ConnectionsLimit ->
-            "You're keeping ${people.size} people close. Make room for everyone who matters!"
+            strings.paywallPeopleText(people.size)
         PaywallReason.SpheresLimit ->
-            "Your $FREE_SPHERES_LIMIT free spheres are full. Make room for every part of your life!"
+            strings.paywallSpheresText(FREE_SPHERES_LIMIT)
         is PaywallReason.EventGraceEnded ->
-            "The party bonus for ${reason.eventName ?: "this event"} is over. Get Unlimited and keep adding everyone you meet."
+            strings.paywallPartyText(reason.eventName)
         PaywallReason.Assistant ->
-            "Connect Claude, OpenClaw and others. They look things up and log interactions for you."
+            strings.paywallAssistantText
         PaywallReason.Customize ->
-            "Keep track of promises, lent books or travel plans, and stay in touch in your own rhythm."
+            strings.paywallCustomizeText
         PaywallReason.Settings ->
-            "One tiny purchase, room for all the people in your life."
+            strings.paywallSettingsText
     }
 
     Column(
@@ -270,32 +271,32 @@ fun UnlockSheet(
                 PerkRow(
                     icon = IconName.USERS,
                     tint = WeeklyPink,
-                    title = "Room for everyone",
-                    subtitle = "Every friend, cousin and climbing buddy fits in"
+                    title = strings.perkPeople,
+                    subtitle = strings.perkPeopleText
                 )
                 PerkRow(
                     icon = IconName.RADAR,
                     tint = MonthlyPurple,
-                    title = "All your spheres and events",
-                    subtitle = "As many groups and parties as life brings"
+                    title = strings.perkSpheres,
+                    subtitle = strings.perkSpheresText
                 )
                 PerkRow(
                     icon = IconName.SLIDERS,
                     tint = QuarterlyBlue,
-                    title = "Make it yours",
-                    subtitle = "Your own lists, dates, rhythms and interactions"
+                    title = strings.makeItYours,
+                    subtitle = strings.perkCustomizeText
                 )
                 PerkRow(
                     icon = IconName.CHAT,
                     tint = Amber,
-                    title = "Connect your AI assistant",
-                    subtitle = "Claude, OpenClaw and others can help out"
+                    title = strings.perkAssistant,
+                    subtitle = strings.perkAssistantText
                 )
                 PerkRow(
                     icon = IconName.HEART,
                     tint = parseHexColor("#3fbf9f"),
-                    title = "Yours forever",
-                    subtitle = if (isWebPlatform) "Pay once, use it on all your devices" else "Pay $price once, use it on all your devices"
+                    title = strings.perkForever,
+                    subtitle = strings.perkForeverText(price.takeIf { !isWebPlatform })
                 )
             }
         }
@@ -308,7 +309,7 @@ fun UnlockSheet(
         }
 
         PixelButton(
-            text = if (isPurchasing) "Processing…" else withPrice("Unlock forever", price),
+            text = if (isPurchasing) strings.processing else withPrice(strings.unlockForever, price),
             icon = IconName.SPARKLE,
             variant = ButtonVariant.PRIMARY,
             size = ButtonSize.LG,
@@ -324,14 +325,14 @@ fun UnlockSheet(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PixelTextButton("Restore purchase", enabled = !isPurchasing, onClick = { SpheresStore.restorePurchases() })
-            PixelTextButton("Not now", enabled = !isPurchasing, onClick = { SpheresStore.closeSheet() })
+            PixelTextButton(strings.restorePurchase, enabled = !isPurchasing, onClick = { SpheresStore.restorePurchases() })
+            PixelTextButton(strings.notNow, enabled = !isPurchasing, onClick = { SpheresStore.closeSheet() })
         }
 
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Pay $price once. No subscription.",
+            text = strings.payOnce(price),
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontSize = 12.sp,
@@ -349,7 +350,7 @@ private const val APP_STORE_URL = "https://apps.apple.com/app/id6835942564"
 @Composable
 private fun GetItInTheApp(checking: Boolean) {
     Text(
-        text = "You can get Unlimited in the Spheres app on your phone. Sign in there with this account, and it's on here too.",
+        text = strings.getItOnPhone,
         style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center),
         modifier = Modifier.padding(horizontal = 8.dp)
     )
@@ -372,8 +373,8 @@ private fun GetItInTheApp(checking: Boolean) {
     }
     Spacer(modifier = Modifier.height(8.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        PixelTextButton(if (checking) "Checking…" else "I already have it", enabled = !checking, onClick = { SpheresStore.restorePurchases() })
-        PixelTextButton("Not now", enabled = !checking, onClick = { SpheresStore.closeSheet() })
+        PixelTextButton(if (checking) strings.checking else strings.alreadyHaveIt, enabled = !checking, onClick = { SpheresStore.restorePurchases() })
+        PixelTextButton(strings.notNow, enabled = !checking, onClick = { SpheresStore.closeSheet() })
     }
 }
 

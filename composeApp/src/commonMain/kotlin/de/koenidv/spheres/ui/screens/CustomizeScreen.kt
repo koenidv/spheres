@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.ripples
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
@@ -132,14 +133,14 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                 .navigationBarsPadding()
                 .padding(bottom = LocalBottomChromeInset.current + 16.dp)
         ) {
-            BackHeader("Customize", onBack = { onNavigate("..") })
+            BackHeader(strings.customize, onBack = { onNavigate("..") })
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (!state.isUnlimited) LockedPanel(state.unlimitedPrice)
 
-                Group("Person page", IconName.USER, MonthlyPurple, "What you see when you open someone. Drag to rearrange.") {
+                Group(strings.personPage, IconName.USER, MonthlyPurple, strings.personPageText) {
                     BlockRows(custom.blocks.filter { it.kind != null }, pageScroll)
                     Actions {
                         for (t in BLOCK_TEMPLATES) {
@@ -151,29 +152,25 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                                 }
                             }
                         }
-                        SmallAction(IconName.PLUS, "Your own") { SpheresStore.openSheet(SheetState.BlockEdit()) }
+                        SmallAction(IconName.PLUS, strings.yourOwn) { SpheresStore.openSheet(SheetState.BlockEdit()) }
                     }
                 }
 
-                Group("Radar and rhythms", IconName.RADAR, QuarterlyBlue, "How often you want to be in touch.") {
+                Group(strings.radarAndRhythms, IconName.RADAR, QuarterlyBlue, strings.radarAndRhythmsText) {
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         LookIcon(IconName.USERS, QuarterlyBlue)
-                        TwoLines("People without a rhythm", "In a quiet outer ring", Modifier.weight(1f))
-                        PixelSwitch(on = custom.showUntracked, label = "Show people without a rhythm", onChange = { on ->
+                        TwoLines(strings.withoutRhythm, strings.withoutRhythmText, Modifier.weight(1f))
+                        PixelSwitch(on = custom.showUntracked, label = strings.showWithoutRhythm, onChange = { on ->
                             if (SpheresStore.customize { it.copy(showUntracked = on) }) haptic(if (on) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
                         })
                     }
                     for (r in allRhythms) {
                         val count = state.people.count { it.intervalDays == r.days }
-                        val people = when (count) {
-                            0 -> "Nobody yet"
-                            1 -> "1 person"
-                            else -> "$count people"
-                        }
+                        val people = if (count == 0) strings.nobodyYet else strings.people(count)
                         LookRow(IconName.CLOCK, parseHexColor(r.color), r.label, if (r.label == rhythmText(r.days)) people else "${rhythmText(r.days)} · $people") {
                             SpheresStore.openSheet(SheetState.RhythmEdit(r.days))
                         }
@@ -183,22 +180,18 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                             if (allRhythms.any { it.days == i.days }) continue
                             SmallAction(IconName.CLOCK, i.label, tint = strongOnTint(parseHexColor(i.color))) { SpheresStore.saveRhythm(null, CustomRhythm(i.days, i.label, i.color)) }
                         }
-                        SmallAction(IconName.PLUS, "Your own rhythm") { SpheresStore.openSheet(SheetState.RhythmEdit()) }
+                        SmallAction(IconName.PLUS, strings.yourOwnRhythm) { SpheresStore.openSheet(SheetState.RhythmEdit()) }
                     }
                 }
 
-                Group("Interactions", IconName.CHAT, HalfYearlyGreen, "The ways you're in touch.") {
+                Group(strings.interactions, IconName.CHAT, HalfYearlyGreen, strings.interactionsText) {
                     for (t in custom.interactionTypes.filter { it.id != OTHER_TYPE.id }) {
                         val count = state.entries.count { it.type?.id == t.id }
                         LookRow(
                             icon = iconNamed(t.icon),
                             color = parseHexColor(t.color),
                             title = t.label,
-                            subtitle = when (count) {
-                                0 -> "Not logged yet"
-                                1 -> "Logged once"
-                                else -> "Logged $count times"
-                            }
+                            subtitle = strings.timesLogged(count)
                         ) { SpheresStore.openSheet(SheetState.InteractionTypeEdit(t.id)) }
                     }
                     Actions {
@@ -207,11 +200,11 @@ fun CustomizeScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier)
                             SmallAction(iconNamed(t.icon), t.label, tint = strongOnTint(parseHexColor(t.color))) {
                                 if (SpheresStore.customize { c -> c.copy(interactionTypes = c.interactionTypes + t) }) {
                                     haptic(Haptic.SUCCESS)
-                                    SpheresStore.showToast("You can log ${t.label} now")
+                                    SpheresStore.showToast(strings.canLogNow(t.label))
                                 }
                             }
                         }
-                        SmallAction(IconName.PLUS, "Your own type") { SpheresStore.openSheet(SheetState.InteractionTypeEdit()) }
+                        SmallAction(IconName.PLUS, strings.yourOwnType) { SpheresStore.openSheet(SheetState.InteractionTypeEdit()) }
                     }
                 }
             }
@@ -355,10 +348,10 @@ private fun BlockRows(blocks: List<Block>, scroll: ScrollState) {
                     modifier = Modifier
                         .size(width = 34.dp, height = step)
                         .semantics {
-                            contentDescription = "Move ${block.name}"
+                            contentDescription = strings.moveNamed(block.name)
                             customActions = listOf(
-                                CustomAccessibilityAction("Move up") { moveTo(block.id, order.indexOf(block.id) - 1).also { if (it) save() } },
-                                CustomAccessibilityAction("Move down") { moveTo(block.id, order.indexOf(block.id) + 1).also { if (it) save() } }
+                                CustomAccessibilityAction(strings.moveUp) { moveTo(block.id, order.indexOf(block.id) - 1).also { if (it) save() } },
+                                CustomAccessibilityAction(strings.moveDown) { moveTo(block.id, order.indexOf(block.id) + 1).also { if (it) save() } }
                             )
                         },
                     contentAlignment = Alignment.CenterStart
@@ -368,7 +361,7 @@ private fun BlockRows(blocks: List<Block>, scroll: ScrollState) {
                     block.name,
                     listOfNotNull(
                         block.kind?.label?.takeIf { it != block.name },
-                        if (block.always) "Always there" else "Once it's filled in"
+                        if (block.always) strings.alwaysThere else strings.onceFilledIn
                     ).joinToString(" · "),
                     Modifier.weight(1f).padding(start = 12.dp)
                 )
@@ -384,16 +377,16 @@ private fun LockedPanel(price: String) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Make it yours",
+                    text = strings.makeItYours,
                     style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 24.sp, lineHeight = 30.sp, color = Ink)
                 )
                 Text(
-                    text = "Have a look around! Changing things here comes with Unlimited.",
+                    text = strings.lookAround,
                     style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Ink.copy(alpha = 0.72f))
                 )
             }
             PixelButton(
-                text = withPrice("Get Unlimited", price),
+                text = withPrice(strings.getUnlimited, price),
                 icon = IconName.SPARKLE,
                 size = ButtonSize.MD,
                 fullWidth = true,

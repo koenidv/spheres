@@ -3,6 +3,7 @@ package de.koenidv.spheres.platform
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.input.pointer.PointerEvent
+import de.koenidv.spheres.i18n.strings
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ import platform.CoreLocation.kCLAuthorizationStatusDenied
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLAuthorizationStatusRestricted
 import platform.CoreLocation.kCLLocationAccuracyHundredMeters
+import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
@@ -166,6 +168,9 @@ actual fun haptic(kind: Haptic) {
         Haptic.SUCCESS -> resultFeedback.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
     }
 }
+
+// What iOS picked from the languages in Info.plist, so that the app and the system's own dialogs agree
+actual fun systemLanguages(): List<String> = NSBundle.mainBundle.preferredLocalizations.map { it.toString() }
 
 actual fun currentTimeMillis(): Long {
     return (NSDate().timeIntervalSince1970 * 1000.0).toLong()
@@ -403,12 +408,12 @@ actual object PlatformNotifications {
         center.delegate = delegate
         val checkInAction = UNNotificationAction.actionWithIdentifier(
             identifier = ACTION_CHECKIN,
-            title = "Check in",
+            title = strings.checkIn,
             options = UNNotificationActionOptionNone
         )
         val snoozeAction = UNNotificationAction.actionWithIdentifier(
             identifier = ACTION_SNOOZE,
-            title = "Wait 3 days",
+            title = strings.waitThreeDays,
             options = UNNotificationActionOptionNone
         )
         val category = UNNotificationCategory.categoryWithIdentifier(
@@ -651,7 +656,7 @@ private fun extractPickedContact(contact: CNContact): PickedContact {
     val given = contact.givenName
     val family = contact.familyName
     val fullName = listOf(given, family).filter { it.isNotBlank() }.joinToString(" ")
-    val name = fullName.ifBlank { "Contact" }
+    val name = fullName.ifBlank { strings.contact }
 
     val postal = (contact.postalAddresses.firstOrNull() as? CNLabeledValue)?.value as? CNPostalAddress
         ?: (contact.postalAddresses.firstOrNull() as? CNPostalAddress)
@@ -951,7 +956,7 @@ actual object PlatformBilling {
                     SKPaymentTransactionState.SKPaymentTransactionStateFailed -> {
                         val err = tx.error
                         val cancelled = err?.code == SKErrorCode.SKErrorPaymentCancelled.value
-                        val message = err?.localizedDescription ?: "The purchase didn't go through. Try again?"
+                        val message = err?.localizedDescription ?: strings.purchaseFailed
                         queue.finishTransaction(tx)
                         if (txProductId == pendingPurchaseProductId) {
                             dispatch_async(dispatch_get_main_queue()) {
@@ -1132,18 +1137,18 @@ actual object PlatformBilling {
             val rootVc = getRootViewController()
             if (rootVc == null) {
                 if (cont.isActive) {
-                    cont.resume(PurchaseOutcome.Error("Couldn't open the purchase. Try again?"))
+                    cont.resume(PurchaseOutcome.Error(strings.couldntOpenPurchase))
                 }
                 return@dispatch_async
             }
             val alert = UIAlertController.alertControllerWithTitle(
-                title = "Spheres Unlimited",
-                message = "One-Time Purchase · $priceLabel\n\nRoom for everyone, forever, on all your devices.",
+                title = strings.unlimitedName,
+                message = strings.oneTimePurchase(priceLabel),
                 preferredStyle = UIAlertControllerStyleAlert
             )
             alert.addAction(
                 UIAlertAction.actionWithTitle(
-                    title = "Purchase · $priceLabel",
+                    title = strings.buyFor(priceLabel),
                     style = UIAlertActionStyleDefault
                 ) { _ ->
                     if (cont.isActive) {
@@ -1154,7 +1159,7 @@ actual object PlatformBilling {
             )
             alert.addAction(
                 UIAlertAction.actionWithTitle(
-                    title = "Cancel",
+                    title = strings.cancel,
                     style = UIAlertActionStyleCancel
                 ) { _ ->
                     if (cont.isActive) {

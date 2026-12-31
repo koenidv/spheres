@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.LocalContextMenu
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
@@ -133,9 +134,9 @@ fun RadarScreen(
     }
 
     val subtitle = if (tracked.isEmpty()) {
-        "It's quiet here! Tap a + to add someone you want to stay close to."
+        strings.quietHere
     } else {
-        val countText = "You're staying in touch with ${tracked.size} ${if (tracked.size == 1) "person" else "people"}!"
+        val countText = strings.stayingInTouch(tracked.size)
         if (fact != null) {
             "$countText\n$fact"
         } else {
@@ -147,7 +148,7 @@ fun RadarScreen(
     val scrollState = rememberScrollState()
 
     val sphereChips: @Composable () -> Unit = {
-        Chip(label = "All", selected = filterSphereId == null, onClick = { filterSphereId = null })
+        Chip(label = strings.all, selected = filterSphereId == null, onClick = { filterSphereId = null })
         for (s in spheres) {
             Chip(
                 label = s.name,
@@ -192,7 +193,7 @@ fun RadarScreen(
                 RingRadar(
                     people = radarPeople,
                     intervals = intervals,
-                    myName = state.user?.name ?: "You",
+                    myName = state.user?.name ?: strings.you,
                     myAvatar = state.profile.avatar,
                     header = header,
                     headerHeight = headerBottom + 8f,
@@ -207,7 +208,7 @@ fun RadarScreen(
             val behindHeader by animateColorAsState(if (scrollable) Color.White else Color.White.copy(alpha = 0f))
             Column(modifier = Modifier.fillMaxWidth().drawBehind { drawRect(behindHeader) }) {
                 ScreenHeader(
-                    title = "My People",
+                    title = strings.myPeople,
                     subtitle = subtitle,
                     onSubtitleClick = if (tracked.isNotEmpty() && facts.size > 1) ({ factIndex++ }) else null,
                     modifier = Modifier.padding(end = 56.dp).widthIn(max = 480.dp).onSizeChanged { titleSize = it }.statusBarsPadding()
@@ -240,7 +241,7 @@ fun RadarScreen(
                 .statusBarsPadding()
         ) {
             ScreenHeader(
-                title = "My People",
+                title = strings.myPeople,
                 subtitle = subtitle,
                 onSubtitleClick = if (tracked.isNotEmpty() && facts.size > 1) ({ factIndex++ }) else null,
                 right = {

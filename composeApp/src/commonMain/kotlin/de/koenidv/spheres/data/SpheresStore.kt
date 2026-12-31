@@ -1,5 +1,7 @@
 package de.koenidv.spheres.data
 
+import de.koenidv.spheres.domain.inCurrentLanguage
+import de.koenidv.spheres.i18n.strings
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import de.koenidv.spheres.domain.Profile
@@ -251,8 +253,8 @@ object SpheresStore {
         scope.launch { state.map { it.customization.interactionTypes }.distinctUntilChanged().collect(::useInteractionTypes) }
         backend.onLimitReached = { collection ->
             showToast(
-                if (collection == "people" || collection == "spheres") "Your free version is full, so this wasn't saved"
-                else "This comes with Unlimited, so it wasn't saved"
+                if (collection == "people" || collection == "spheres") strings.notSavedFull
+                else strings.notSavedUnlimited
             )
         }
         if (BuildFlags.PAYWALL_ENABLED) {
@@ -363,8 +365,8 @@ object SpheresStore {
 
     private fun cachedExtras(uid: String) = Extras(
         items = cached(uid, "items", emptyList()),
-        dates = cached(uid, "dates", emptyList()),
-        customization = cached(uid, "customize", Customization()),
+        dates = cached(uid, "dates", emptyList<ImportantDate>()).map { it.inCurrentLanguage() },
+        customization = cached(uid, "customize", Customization()).inCurrentLanguage(),
         profile = cached(uid, "profile", Profile()),
     )
 
@@ -383,10 +385,22 @@ object SpheresStore {
         val profile = async { backend.fetchProfile(uid, token) }
         Extras(
             items = items.await() ?: state.value.items,
-            dates = dates.await() ?: state.value.dates,
-            customization = customization.await() ?: state.value.customization,
+            dates = dates.await()?.map { it.inCurrentLanguage() } ?: state.value.dates,
+            customization = customization.await()?.inCurrentLanguage() ?: state.value.customization,
             profile = profile.await() ?: state.value.profile,
         )
+    }
+
+    /** The language can change while the app is running. What it named itself goes along. */
+    fun languageChanged() {
+        _state.update { s ->
+            s.copy(
+                people = normalizePeople(s.people),
+                dates = s.dates.map { it.inCurrentLanguage() },
+                customization = s.customization.inCurrentLanguage()
+            )
+        }
+        if (state.value.dataReady) planReminders()
     }
 
     private fun planReminders() = state.value.let { syncReminderSchedule(it.customization.asShown(it.people), it.entries, it.customization.inUse(it.dates), it.items) }
@@ -575,7 +589,7 @@ object SpheresStore {
     fun createAssistantToken() = launchAssistantChange { uid, idToken ->
         val token = backend.createAssistantToken(idToken, systemTimeZone().id)
         if (token == null) {
-            showToast("That didn't work. Try again?")
+            showToast(strings.didntWork)
             return@launchAssistantChange
         }
         val access = backend.fetchAssistantAccess(idToken) ?: AssistantAccess(connected = true)
@@ -590,9 +604,9 @@ object SpheresStore {
         if (backend.revokeAssistantToken(idToken)) {
             PlatformStorage.putString(assistantTokenKey(uid), null)
             showAssistantAccess(uid, AssistantAccess(), null)
-            showToast("Your assistant is disconnected")
+            showToast(strings.assistantDisconnected)
         } else {
-            showToast("Couldn't disconnect. Try again?")
+            showToast(strings.couldntDisconnect)
         }
     }
 
@@ -665,8 +679,7 @@ object SpheresStore {
     private fun sortEvents(list: List<SocialEvent>): List<SocialEvent> =
         list.sortedWith(compareByDescending<SocialEvent> { it.date }.thenByDescending { it.createdAt })
 
-    private fun normalizePeople(list: List<Person>): List<Person> =
-        list.map { it.copy(sphereIds = it.sphereIds, eventIds = it.eventIds) }
+    private fun normalizePeople(list: List<Person>): List<Person> = list.map { it.inCurrentLanguage() }
 
     suspend fun signIn(idToken: String? = null) {
         val user = if (!idToken.isNullOrBlank()) {
@@ -692,7 +705,7 @@ object SpheresStore {
 
     suspend fun deleteAccount() {
         val uid = state.value.user?.uid ?: return
-        val token = refreshSessionToken() ?: throw Exception("Please sign in again")
+        val token = refreshSessionToken() ?: throw Exception(strings.signInAgain)
         if (backend.signInProvider(token) == "apple.com") {
             // Apple requires revoking its tokens, which needs a fresh authorization code
             val apple = signInWithAppleNative()
@@ -933,11 +946,11 @@ object SpheresStore {
                             purchaseToken = pending.purchaseToken
                         )
                         _state.update { it.copy(isPurchasing = false, sheet = pending.returnTo, pendingTransfer = null) }
-                        showToast("Unlimited now lives in this account!")
+                        showToast(strings.unlimitedMoved)
                     }
                     BillingClaimResult.OwnedByOther -> {
                         _state.update { it.copy(isPurchasing = false) }
-                        showToast("Couldn't move your purchase right now")
+                        showToast(strings.couldntMoveNow)
                     }
                     is BillingClaimResult.Error -> {
                         _state.update { it.copy(isPurchasing = false) }
@@ -946,7 +959,7 @@ object SpheresStore {
                 }
             } catch (e: Throwable) {
                 _state.update { it.copy(isPurchasing = false) }
-                showToast("Couldn't move your purchase. Try again?")
+                showToast(strings.couldntMove)
             }
         }
     }
@@ -960,7 +973,7 @@ object SpheresStore {
         if (state.value.isUnlimited) {
             val returnTo = (state.value.sheet as? SheetState.Paywall)?.returnTo
             _state.update { it.copy(sheet = returnTo) }
-            showToast("You already have Unlimited!")
+            showToast(strings.alreadyUnlimited)
             return
         }
         _state.update { it.copy(isPurchasing = true, pendingTransfer = null) }
@@ -972,7 +985,7 @@ object SpheresStore {
                             platform = outcome.platform,
                             productId = outcome.productId,
                             purchaseToken = outcome.purchaseToken,
-                            successMessage = "You have Unlimited now. Thank you!",
+                            successMessage = strings.thankYou,
                         )
                     }
                     is PurchaseOutcome.Cancelled -> {
@@ -985,7 +998,7 @@ object SpheresStore {
                 }
             } catch (e: Throwable) {
                 _state.update { it.copy(isPurchasing = false) }
-                showToast("The purchase didn't go through. Try again?")
+                showToast(strings.purchaseFailed)
             }
         }
     }
@@ -1001,7 +1014,7 @@ object SpheresStore {
                             platform = storeRestore.platform,
                             productId = UNLIMITED_PRODUCT_ID,
                             purchaseToken = storeRestore.purchaseToken,
-                            successMessage = "Welcome back! Unlimited is on again.",
+                            successMessage = strings.welcomeBack,
                         )
                     }
                     RestoreOutcome.NotFound -> {
@@ -1014,16 +1027,16 @@ object SpheresStore {
                             )
                             val returnTo = (state.value.sheet as? SheetState.Paywall)?.returnTo
                             _state.update { it.copy(isPurchasing = false, sheet = returnTo) }
-                            showToast("Welcome back! Unlimited is on again.")
+                            showToast(strings.welcomeBack)
                         } else {
                             _state.update { it.copy(isPurchasing = false) }
-                            showToast(if (isWebPlatform) "This account doesn't have Unlimited" else "No earlier purchase found")
+                            showToast(if (isWebPlatform) strings.accountHasNoUnlimited else strings.noPurchaseFound)
                         }
                     }
                 }
             } catch (_: Throwable) {
                 _state.update { it.copy(isPurchasing = false) }
-                showToast("Couldn't look up your purchase. Try again?")
+                showToast(strings.couldntLookUp)
             }
         }
     }
@@ -1088,7 +1101,7 @@ object SpheresStore {
         val memberIds = state.value.people.filter { id in it.sphereIds }.map { it.id }
         val eventIds = state.value.events.filter { id in it.sphereIds }.map { it.id }
         val removal = removeSphere(id)
-        showToast("${sphere.name} deleted") {
+        showToast(strings.deletedNamed(sphere.name)) {
             changeSpheres { list -> sortSpheres(list.filter { it.id != id } + sphere) }
             scope.launch {
                 removal.join()
@@ -1191,7 +1204,7 @@ object SpheresStore {
         val removal = scope.launch {
             state.value.user?.let { backend.deleteEvent(it.uid, id, it.idToken) }
         }
-        showToast("${event.name} deleted") {
+        showToast(strings.deletedNamed(event.name)) {
             changeEvents { list -> sortEvents(list.filter { it.id != id } + event) }
             scope.launch {
                 removal.join()
@@ -1282,7 +1295,7 @@ object SpheresStore {
                             s.copy(people = list)
                         }
                     } else {
-                        showToast(upload.exceptionOrNull()?.message ?: "Couldn't upload photo")
+                        showToast(upload.exceptionOrNull()?.message ?: strings.couldntUpload)
                     }
                 }
                 backend.savePerson(user.uid, toSave, user.idToken)
@@ -1337,7 +1350,7 @@ object SpheresStore {
     fun deletePerson(id: String) {
         val person = state.value.people.firstOrNull { it.id == id } ?: return
         val removed = removePeople(listOf(person))
-        showToast("${person.name} deleted") { putBack(removed) }
+        showToast(strings.deletedNamed(person.name)) { putBack(removed) }
     }
 
     /** Deleted people and what went with them. [removal] is what still has to reach the server. */
@@ -1463,7 +1476,7 @@ object SpheresStore {
         val index = state.value.people.firstOrNull { it.id == personId }?.gifts?.indexOfFirst { it.id == gift.id } ?: return
         if (index < 0) return
         removeFromPerson(
-            personId, "Gift idea deleted",
+            personId, strings.giftIdeaDeleted,
             remove = { p -> p.copy(gifts = p.gifts.filter { it.id != gift.id }) },
             putBack = { p -> p.copy(gifts = p.gifts.take(index) + gift + p.gifts.drop(index)) }
         )
@@ -1473,7 +1486,7 @@ object SpheresStore {
         val index = state.value.people.firstOrNull { it.id == personId }?.facts?.indexOfFirst { it.id == fact.id } ?: return
         if (index < 0) return
         removeFromPerson(
-            personId, "Detail deleted",
+            personId, strings.detailDeleted,
             remove = { p -> p.copy(facts = p.facts.filter { it.id != fact.id }) },
             putBack = { p -> p.copy(facts = p.facts.take(index) + fact + p.facts.drop(index)) }
         )
@@ -1502,7 +1515,7 @@ object SpheresStore {
 
     fun deleteItem(item: ListItem) {
         val removal = removeItems(listOf(item))
-        showToast("Deleted") { putBackItems(listOf(item), removal) }
+        showToast(strings.deleted) { putBackItems(listOf(item), removal) }
     }
 
     private fun removeItems(items: List<ListItem>): Job {
@@ -1539,7 +1552,7 @@ object SpheresStore {
 
     fun deleteDate(date: ImportantDate) {
         val removal = removeDates(listOf(date))
-        showToast("${date.label} deleted") { putBackDates(listOf(date), removal) }
+        showToast(strings.deletedNamed(date.label)) { putBackDates(listOf(date), removal) }
     }
 
     private fun removeDates(dates: List<ImportantDate>): Job {
@@ -1611,7 +1624,7 @@ object SpheresStore {
             state.value.people.filter { it.intervalDays == before.days }
                 .forEach { p -> updatePerson(p.id) { it.copy(intervalDays = next.days) } }
         }
-        showToast(if (before != null) "Saved" else "${next.label} is ready to use")
+        showToast(if (before != null) strings.saved else strings.rhythmReady(next.label))
     }
 
     /** Whoever has this rhythm keeps it, without a ring of its own. */
@@ -1623,7 +1636,7 @@ object SpheresStore {
                 hiddenRhythms = if (INTERVALS.any { it.days == rhythm.days }) (c.hiddenRhythms + rhythm.days).distinct() else c.hiddenRhythms
             )
         }
-        if (saved) showToast("${rhythm.label} deleted") {
+        if (saved) showToast(strings.deletedNamed(rhythm.label)) {
             customize { c ->
                 c.copy(
                     rhythms = c.rhythms.filter { it.days != rhythm.days } + before.rhythms.filter { it.days == rhythm.days },
@@ -1646,7 +1659,7 @@ object SpheresStore {
         val dates = if (kept) emptyList() else state.value.dates.filter { it.blockId == block.id }
         val itemRemoval = removeItems(items)
         val dateRemoval = removeDates(dates)
-        showToast(if (kept) "${block.name} removed" else "${block.name} deleted") {
+        showToast(if (kept) strings.blockRemoved(block.name) else strings.deletedNamed(block.name)) {
             customize { c -> c.copy(blocks = c.blocks.filter { it.id != block.id }.let { it.take(index) + block + it.drop(index) }) }
             putBackItems(items, itemRemoval)
             putBackDates(dates, dateRemoval)
@@ -1656,7 +1669,7 @@ object SpheresStore {
     fun deleteLocation(personId: String) {
         val before = state.value.people.firstOrNull { it.id == personId } ?: return
         removeFromPerson(
-            personId, "Location deleted",
+            personId, strings.locationDeleted,
             remove = { it.copy(city = null, address = null, country = null, lat = null, lng = null) },
             putBack = {
                 it.copy(city = before.city, address = before.address, country = before.country, lat = before.lat, lng = before.lng)
@@ -1702,7 +1715,7 @@ object SpheresStore {
             }
         }
         val uploadedUrl = upload.downloadUrl
-            ?: return Result.failure(Exception("Couldn't upload photo"))
+            ?: return Result.failure(Exception(strings.couldntUpload))
         AvatarPhotoCache.seed(uploadedUrl, photoBytes)
         return Result.success(uploadedUrl)
     }
@@ -1719,11 +1732,11 @@ object SpheresStore {
         edit: (Person) -> Person,
     ): Result<Unit> = scope.async {
         val person = state.value.people.firstOrNull { it.id == personId }
-            ?: return@async Result.failure(Exception("Person not found"))
+            ?: return@async Result.failure(Exception(strings.personNotFound))
         val previousPhotoUrl = person.photoUrl
 
         val finalPhotoUrl = if (newPhotoBytes != null) {
-            val user = state.value.user ?: return@async Result.failure(Exception("Sign in to sync photos"))
+            val user = state.value.user ?: return@async Result.failure(Exception(strings.signInAgain))
             uploadAvatarPhotoWithRetry(user, personId, newPhotoBytes).getOrElse {
                 return@async Result.failure(it)
             }
@@ -1833,7 +1846,7 @@ object SpheresStore {
     fun deleteEntry(id: String) {
         val entry = state.value.entries.firstOrNull { it.id == id } ?: return
         val removal = removeEntry(id)
-        showToast(if (entry.kind.isNote) "Note deleted" else "Interaction deleted") {
+        showToast(if (entry.kind.isNote) strings.noteDeleted else strings.interactionDeleted) {
             changePeopleAndEntries(entries = { list -> list.filter { it.id != id } + entry })
             scope.launch {
                 removal.join()
@@ -1859,8 +1872,8 @@ object SpheresStore {
         if (prevSnooze != null) {
             updatePerson(personId) { it.copy(snoozedUntil = null) }
         }
-        val first = firstName(person?.name ?: "them")
-        showToast("Checked in with $first") {
+        val first = firstName(person?.name ?: strings.someone)
+        showToast(strings.checkedInWith(first)) {
             removeEntry(entryId)
             updatePerson(personId) { it.copy(snoozedUntil = prevSnooze, followUpAt = prevFollowUp) }
         }
@@ -1880,8 +1893,8 @@ object SpheresStore {
             val followUp = it.followUpAt?.let { at -> if (at <= now) at9(until) else at }
             it.copy(snoozedUntil = until, followUpAt = followUp)
         }
-        val first = firstName(person?.name ?: "them")
-        showToast("$first can wait ${if (days == 1) "a day" else "$days days"}") {
+        val first = firstName(person?.name ?: strings.someone)
+        showToast(strings.canWait(first, days)) {
             updatePerson(personId) { it.copy(snoozedUntil = prev, followUpAt = prevFollowUp) }
         }
     }
@@ -1889,8 +1902,8 @@ object SpheresStore {
     fun dismissSuggestion(personId: String) {
         val person = state.value.people.firstOrNull { it.id == personId }
         updatePerson(personId) { it.copy(dismissedAt = currentTimeMillis()) }
-        val first = firstName(person?.name ?: "them")
-        showToast("Okay, not $first") {
+        val first = firstName(person?.name ?: strings.someone)
+        showToast(strings.okayNot(first)) {
             updatePerson(personId) { it.copy(dismissedAt = null) }
         }
     }
@@ -1905,7 +1918,7 @@ object SpheresStore {
         if (before.intervalDays == intervalDays) return
         updatePerson(personId) { it.copy(intervalDays = intervalDays, dismissedAt = if (intervalDays != null) null else it.dismissedAt) }
         val first = firstName(before.name)
-        showToast(if (intervalDays == null) "$first has no rhythm now" else "$first: ${intervalInfo(intervalDays).label}") {
+        showToast(if (intervalDays == null) strings.hasNoRhythm(first) else "$first: ${intervalInfo(intervalDays).label}") {
             updatePerson(personId) { it.copy(intervalDays = before.intervalDays, dismissedAt = before.dismissedAt) }
         }
     }
@@ -1919,12 +1932,7 @@ object SpheresStore {
         }
         val targetTime = at9(currentTimeMillis() + days * DAY)
         updatePerson(personId) { it.copy(followUpAt = targetTime) }
-        val text = when (days) {
-            7 -> "1 week"
-            1 -> "1 day"
-            else -> "$days days"
-        }
-        showToast("We'll nudge you in $text") {
+        showToast(strings.nudgeIn(days)) {
             updatePerson(personId) { it.copy(followUpAt = prev) }
         }
     }
@@ -2002,11 +2010,11 @@ object SpheresStore {
             locationJob?.cancel()
             locationJob = null
             _state.update { it.copy(showUserLocation = false, userLocation = null, isLocatingUser = false) }
-            if (!enabled && !silent) showToast("You're off the map")
+            if (!enabled && !silent) showToast(strings.offTheMap)
             return
         }
         _state.update { it.copy(showUserLocation = true) }
-        if (!silent) showToast("You're on the map!")
+        if (!silent) showToast(strings.youOnTheMap)
         if (refreshImmediately) refreshUserLocation()
     }
 
@@ -2048,16 +2056,11 @@ object SpheresStore {
                     (currentTimeMillis() - DAY).toString()
                 )
             }
-            val logged = syncPhoneCalls()
-            if (logged > 0) {
-                showToast("Calls count now! Added $logged call${if (logged == 1) "" else "s"}")
-            } else {
-                showToast("Calls count now!")
-            }
+            showToast(strings.callsCount(added = syncPhoneCalls()))
         } else if (!enabled) {
             // Drop any call details detected on this device.
             PlatformStorage.putString("phone_integration_detected_calls", null)
-            showToast("Calls no longer count")
+            showToast(strings.callsNoLongerCount)
         }
     }
 
@@ -2112,7 +2115,7 @@ object SpheresStore {
                 logEntry(
                     personId = person.id,
                     kind = EntryKind.CALL,
-                    text = "$durationMinutes min call",
+                    text = strings.callText(durationMinutes),
                     at = call.startedAt,
                     source = EntryOrigin.CALL_DETECTION.source,
                 )
@@ -2128,7 +2131,7 @@ object SpheresStore {
                 addUnlinkedCallPrompt(
                     UnlinkedCallPrompt(
                         contactId = call.contactId,
-                        contactName = call.contactName ?: "Contact",
+                        contactName = call.contactName ?: strings.contact,
                         durationMinutes = (call.durationSeconds / 60L).coerceAtLeast(30L),
                         callStartedAt = call.startedAt,
                     )

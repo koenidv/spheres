@@ -27,12 +27,14 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.LocaleList
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.ContactsPickerSessionContract
 import android.provider.Settings
+import de.koenidv.spheres.i18n.strings
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -217,6 +219,13 @@ actual fun haptic(kind: Haptic) {
                 else HapticFeedbackConstants.VIRTUAL_KEY
         }
     )
+}
+
+actual fun systemLanguages(): List<String> = try {
+    LocaleList.getDefault().let { list -> (0 until list.size()).map { list[it].toLanguageTag() } }
+} catch (_: RuntimeException) {
+    // Android's own classes are missing in tests on the computer
+    listOf(java.util.Locale.getDefault().toLanguageTag())
 }
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
@@ -440,7 +449,6 @@ actual object PlatformLocation {
 
 actual object PlatformNotifications {
     private const val CHANNEL_ID = "spheres_reminders"
-    private const val CHANNEL_NAME = "Reminders"
 
     actual fun isSupported(): Boolean = true
 
@@ -474,16 +482,15 @@ actual object PlatformNotifications {
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_DEFAULT
-                ).apply {
-                    description = "People to talk to and birthdays"
-                }
-                manager.createNotificationChannel(channel)
+            // For a channel that's already there, this only updates its texts, in case the language changed
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                strings.reminders,
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = strings.channelText
             }
+            manager.createNotificationChannel(channel)
         }
     }
 
@@ -605,7 +612,7 @@ actual object PlatformNotifications {
                     notificationId = notificationId,
                     personId = item.personId,
                     action = NotificationActionType.CHECKIN,
-                    title = "Check in",
+                    title = strings.checkIn,
                     requestCode = (item.id + ":checkin").hashCode()
                 )
             )
@@ -615,7 +622,7 @@ actual object PlatformNotifications {
                     notificationId = notificationId,
                     personId = item.personId,
                     action = NotificationActionType.SNOOZE,
-                    title = "Wait 3 days",
+                    title = strings.waitThreeDays,
                     requestCode = (item.id + ":snooze").hashCode()
                 )
             )
@@ -853,7 +860,7 @@ actual fun shareJsonFile(filename: String, jsonContent: String) {
             putExtra(Intent.EXTRA_SUBJECT, filename)
             putExtra(Intent.EXTRA_TEXT, jsonContent)
         }
-        val chooser = Intent.createChooser(intent, "Share $filename").apply {
+        val chooser = Intent.createChooser(intent, strings.shareNamed(filename)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -923,7 +930,7 @@ actual suspend fun signInWithGoogleNative(serverClientId: String): String? {
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw Exception(e.message ?: "Couldn't sign you in with Google. Try again?")
+        throw Exception(e.message ?: strings.signInGoogleFailed)
     }
 }
 
@@ -1195,7 +1202,7 @@ private fun MultiContactPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Import contacts",
+                    text = strings.importContacts,
                     style = TextStyle(
                         fontFamily = PixelFontFamily(),
                         fontSize = 18.sp,
@@ -1205,11 +1212,11 @@ private fun MultiContactPickerDialog(
                 PixelTextInput(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "Search contacts"
+                    placeholder = strings.searchContacts
                 )
                 if (filtered.isEmpty()) {
                     Text(
-                        text = if (contacts.isEmpty()) "No contacts found" else "No matching contacts",
+                        text = if (contacts.isEmpty()) strings.noContacts else strings.noMatchingContacts,
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 14.sp,
@@ -1268,14 +1275,14 @@ private fun MultiContactPickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PixelButton(
-                        text = "Cancel",
+                        text = strings.cancel,
                         variant = ButtonVariant.SECONDARY,
                         size = ButtonSize.MD,
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
                     )
                     PixelButton(
-                        text = if (selectedIds.isEmpty()) "Import" else "Import (${selectedIds.size})",
+                        text = if (selectedIds.isEmpty()) strings.importLabel else strings.importCount(selectedIds.size),
                         variant = ButtonVariant.PRIMARY,
                         size = ButtonSize.MD,
                         enabled = selectedIds.isNotEmpty(),
@@ -1603,7 +1610,7 @@ actual object PlatformBilling {
     actual suspend fun purchaseUnlimited(productId: String): PurchaseOutcome {
         pendingPurchaseProductId = productId
         val activity = AndroidPlatformContext.currentActivity
-            ?: return PurchaseOutcome.Error("Couldn't open the purchase. Try again?")
+            ?: return PurchaseOutcome.Error(strings.couldntOpenPurchase)
 
         val client = ensureClient()
         val connected = client != null && ensureConnected(client)
@@ -1647,7 +1654,7 @@ actual object PlatformBilling {
                             } else if (launchResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
                                 c.resume(PurchaseOutcome.Cancelled)
                             } else {
-                                c.resume(PurchaseOutcome.Error(launchResult.debugMessage.ifBlank { "Can't reach Google Play right now" }))
+                                c.resume(PurchaseOutcome.Error(launchResult.debugMessage.ifBlank { strings.playUnreachable }))
                             }
                         }
                     }
@@ -1827,7 +1834,7 @@ actual object PlatformBilling {
                     pendingPurchaseContinuation = null
                     if (cont != null && cont.isActive) {
                         if (isPending) {
-                            cont.resume(PurchaseOutcome.Error("Almost there! Google Play is still checking your purchase."))
+                            cont.resume(PurchaseOutcome.Error(strings.playChecking))
                         } else {
                             cont.resume(PurchaseOutcome.Cancelled)
                         }
@@ -1852,7 +1859,7 @@ actual object PlatformBilling {
                 if (cont != null && cont.isActive) {
                     cont.resume(
                         PurchaseOutcome.Error(
-                            result.debugMessage.ifBlank { "The purchase didn't go through. Try again?" }
+                            result.debugMessage.ifBlank { strings.purchaseFailed }
                         )
                     )
                 }
@@ -1867,17 +1874,17 @@ actual object PlatformBilling {
     ): PurchaseOutcome = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val dialog = AlertDialog.Builder(activity)
-                .setTitle("Spheres Unlimited")
+                .setTitle(strings.unlimitedName)
                 .setMessage(
-                    "One-time purchase · $priceLabel\n\nRoom for everyone, forever, on all your devices."
+                    strings.oneTimePurchase(priceLabel)
                 )
-                .setPositiveButton("Buy · $priceLabel") { _, _ ->
+                .setPositiveButton(strings.buyFor(priceLabel)) { _, _ ->
                     if (cont.isActive) {
                         entitlementCallback?.invoke(true, "debug_fallback", null)
                         cont.resume(PurchaseOutcome.Success(productId, platform = "debug_fallback"))
                     }
                 }
-                .setNegativeButton("Cancel") { _, _ ->
+                .setNegativeButton(strings.cancel) { _, _ ->
                     if (cont.isActive) {
                         cont.resume(PurchaseOutcome.Cancelled)
                     }

@@ -1,12 +1,18 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.useLanguage
 import kotlinx.serialization.json.Json
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CustomizationTest {
+    @BeforeTest
+    fun inEnglish() = useLanguage(Strings())
+
 
     private val json = Json { ignoreUnknownKeys = true }
 

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.PixelTextButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -86,14 +87,14 @@ fun RemindersSheet() {
         Scene(accent, height = 200.dp + textRoom) {
             PersonAvatar(person = person, colorHex = intervalInfo(person.intervalDays).color, size = 92.dp)
             NotificationPreview(
-                title = next?.title ?: "Time to catch up with ${firstName(person.name)}",
-                body = next?.body ?: "A quick message or call will make their day.",
+                title = next?.title ?: strings.timeToCatchUp(firstName(person.name)),
+                body = next?.body ?: strings.catchUpText,
                 accent = accent,
                 modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).widthIn(max = 400.dp)
             )
         }
         Text(
-            text = "Never lose touch",
+            text = strings.neverLoseTouch,
             style = TextStyle(
                 fontFamily = PixelFontFamily(),
                 fontSize = 24.sp,
@@ -104,7 +105,7 @@ fun RemindersSheet() {
             modifier = Modifier.padding(top = 14.dp).semantics { heading() }
         )
         Text(
-            text = "We'll nudge you when it's time to catch up or someone has their birthday.",
+            text = strings.reminderPitch,
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontSize = 15.sp,
@@ -116,7 +117,7 @@ fun RemindersSheet() {
         )
         Spacer(Modifier.height(20.dp))
         PixelButton(
-            text = "Remind me",
+            text = strings.remindMe,
             icon = IconName.BELL,
             size = ButtonSize.LG,
             fullWidth = true,
@@ -133,18 +134,18 @@ fun RemindersSheet() {
                     }
                     SpheresStore.showToast(
                         when {
-                            !granted -> "No reminders then. You can allow them in your phone's settings."
-                            next == null -> "Reminders are on!"
-                            else -> "Reminders are on! The first one comes ${formatDay(next.at)}."
+                            !granted -> strings.noRemindersThen
+                            next == null -> strings.remindersOn
+                            else -> strings.firstReminder(formatDay(next.at))
                         }
                     )
                 }
             }
         )
         Spacer(Modifier.height(8.dp))
-        PixelTextButton("Not now", enabled = !asking, onClick = {
+        PixelTextButton(strings.notNow, enabled = !asking, onClick = {
             SpheresStore.closeSheet()
-            SpheresStore.showToast("You can turn on reminders in the settings")
+            SpheresStore.showToast(strings.remindersLater)
         })
     }
 }

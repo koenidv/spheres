@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.MenuSubject
@@ -74,6 +75,7 @@ import de.koenidv.spheres.domain.evaluateEventLimitStatus
 import de.koenidv.spheres.domain.eventGraceRemainingMs
 import de.koenidv.spheres.domain.formatDay
 import de.koenidv.spheres.domain.formatGraceRemaining
+import de.koenidv.spheres.domain.graceTime
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.parseQuickAdd
 import de.koenidv.spheres.domain.wasEventCreatedBeforeLimit
@@ -110,10 +112,10 @@ import kotlin.math.round
 
 private data class RemindSpec(val days: Int, val label: String)
 
-private val REMIND = listOf(
-    RemindSpec(1, "1 day"),
-    RemindSpec(3, "3 days"),
-    RemindSpec(7, "1 week")
+private val REMIND get() = listOf(
+    RemindSpec(1, strings.oneDay),
+    RemindSpec(3, strings.threeDays),
+    RemindSpec(7, strings.oneWeek)
 )
 
 private fun daysUntil(ts: Long, now: Long = currentTimeMillis()): Int {
@@ -149,11 +151,11 @@ fun EventScreen(
         ) {
             EmptyState(
                 icon = IconName.PARTY,
-                title = "Event not found",
-                text = "It may have been deleted.",
+                title = strings.eventNotFound,
+                text = strings.mayBeDeleted,
                 action = {
                     PixelButton(
-                        text = "Back to spheres",
+                        text = strings.backToSpheres,
                         variant = ButtonVariant.PRIMARY,
                         onClick = { onNavigate("/spheres") }
                     )
@@ -380,9 +382,9 @@ fun EventScreen(
                             if (quickAddInput.isEmpty()) {
                                 Text(
                                     text = if (isHardLimit) {
-                                        "Get Unlimited to add more people"
+                                        strings.unlimitedToAddMore
                                     } else {
-                                        "Name, note… e.g. Anna, works at Spotify"
+                                        strings.quickAddHint
                                     },
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
@@ -464,9 +466,9 @@ fun EventScreen(
                     } else {
                         Text(
                             text = if (isHardLimit) {
-                                "All $FREE_CONNECTIONS_LIMIT free spots are taken."
+                                strings.allSpotsTaken(FREE_CONNECTIONS_LIMIT)
                             } else {
-                                "Tip: add a note after a comma."
+                                strings.quickAddTip
                             },
                             style = TextStyle(
                                 fontFamily = SansFontFamily(),
@@ -478,7 +480,7 @@ fun EventScreen(
                     }
 
                     Text(
-                        text = "${members.size} ${if (members.size == 1) "person" else "people"} met",
+                        text = strings.peopleMet(members.size),
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 14.sp,
@@ -512,7 +514,7 @@ fun EventScreen(
                                 ) {
                                     PixelIcon(name = IconName.CLOCK, size = 16.dp, tint = Ink)
                                     Text(
-                                        text = "KEEP GOING! · $remainingLabel",
+                                        text = strings.keepGoing(remainingLabel),
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontWeight = FontWeight.SemiBold,
@@ -530,7 +532,7 @@ fun EventScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = withPrice("Unlock", state.unlimitedPrice),
+                                            text = withPrice(strings.unlock, state.unlimitedPrice),
                                             style = TextStyle(
                                                 fontFamily = SansFontFamily(),
                                                 fontWeight = FontWeight.SemiBold,
@@ -541,7 +543,7 @@ fun EventScreen(
                                     }
                                 }
                                 Text(
-                                    text = "Your $FREE_CONNECTIONS_LIMIT free spots are full, but it's party time! Keep adding people for ${remainingLabel.removeSuffix(" left")}.",
+                                    text = strings.partyTime(FREE_CONNECTIONS_LIMIT, graceTime(graceRemainingMs)),
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 13.sp,
@@ -576,9 +578,9 @@ fun EventScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (createdBeforeLimit) {
-                                            "The party bonus is over"
+                                            strings.partyBonusOver
                                         } else {
-                                            "Your circle is full (${people.size}/$FREE_CONNECTIONS_LIMIT)"
+                                            strings.circleFull(people.size, FREE_CONNECTIONS_LIMIT)
                                         },
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
@@ -588,7 +590,7 @@ fun EventScreen(
                                         )
                                     )
                                     Text(
-                                        text = "Get Unlimited${state.unlimitedPrice.ifBlank { null }?.let { " once ($it)" }.orEmpty()} and add everyone you meet.",
+                                        text = strings.unlimitedAddEveryone(state.unlimitedPrice.ifBlank { null }),
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontSize = 13.sp,
@@ -606,7 +608,7 @@ fun EventScreen(
                                 ) {
                                     PixelIcon(name = IconName.SPARKLE, size = 14.dp, tint = Color.White)
                                     Text(
-                                        text = "Unlock",
+                                        text = strings.unlock,
                                         style = TextStyle(
                                             fontFamily = SansFontFamily(),
                                             fontWeight = FontWeight.SemiBold,
@@ -624,8 +626,8 @@ fun EventScreen(
             if (members.isEmpty()) {
                 EmptyState(
                     icon = IconName.PARTY,
-                    title = "Nobody yet",
-                    text = "Type a name above to add the first person. You can sort them out later."
+                    title = strings.nobodyYet,
+                    text = strings.firstNameHint
                 )
             } else {
                 Column(
@@ -753,12 +755,12 @@ private fun EventRow(
                     PixelTextInput(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        placeholder = "Name"
+                        placeholder = strings.nameLabel
                     )
                     PixelTextInput(
                         value = noteInput,
                         onValueChange = { noteInput = it },
-                        placeholder = "Note"
+                        placeholder = strings.note
                     )
                 }
             }
@@ -789,9 +791,9 @@ private fun RemindControl(person: Person, accent: Color) {
     } else null
     val days = at?.let { daysUntil(it) }
     val label = when {
-        at == null -> "Remind me"
-        days != null && days <= 0 -> "Today"
-        days == 1 -> "Tomorrow"
+        at == null -> strings.remindMe
+        days != null && days <= 0 -> strings.today
+        days == 1 -> strings.tomorrow
         else -> formatDay(at)
     }
 

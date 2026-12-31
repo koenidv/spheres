@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.Chip
 import de.koenidv.spheres.ui.components.PersonRow
 import de.koenidv.spheres.ui.components.PixelTextButton
@@ -78,11 +80,13 @@ import de.koenidv.spheres.ui.theme.tintColor
 
 private const val FILTER_NONE = "__none__"
 
-private enum class FilterKind(val title: String) {
-    SPHERE("Sphere"),
-    EVENT("Event"),
-    INTERVAL("Interval"),
-    SCORE("Score"),
+private enum class FilterKind(private val text: Strings.() -> String) {
+    SPHERE({ sphere }),
+    EVENT({ event }),
+    INTERVAL({ interval }),
+    SCORE({ score });
+
+    val title: String get() = strings.text()
 }
 
 private data class FilterSelection(
@@ -150,39 +154,39 @@ fun PeopleScreen(
     PublishPersonOrder(remember(filteredPeople) { filteredPeople.map { it.id } })
 
     val sphereLabel = when (sphereFilter) {
-        null -> "Sphere"
-        FILTER_NONE -> "No sphere"
-        else -> spheres.firstOrNull { it.id == sphereFilter }?.name ?: "Sphere"
+        null -> strings.sphere
+        FILTER_NONE -> strings.noSphere
+        else -> spheres.firstOrNull { it.id == sphereFilter }?.name ?: strings.sphere
     }
     val sphereColor = sphereFilter?.takeIf { it != FILTER_NONE }?.let { id ->
         spheres.firstOrNull { it.id == id }?.color?.let { parseHexColor(it) }
     }
 
     val eventLabel = when (eventFilter) {
-        null -> "Event"
-        FILTER_NONE -> "No event"
-        else -> events.firstOrNull { it.id == eventFilter }?.name ?: "Event"
+        null -> strings.event
+        FILTER_NONE -> strings.noEvent
+        else -> events.firstOrNull { it.id == eventFilter }?.name ?: strings.event
     }
     val eventColor = eventFilter?.takeIf { it != FILTER_NONE }?.let { id ->
         events.firstOrNull { it.id == id }?.color?.let { parseHexColor(it) }
     }
 
     val intervalLabel = when (intervalFilter) {
-        null -> "Rhythm"
-        -1 -> "No rhythm"
-        else -> allRhythms.firstOrNull { it.days == intervalFilter }?.label ?: "Rhythm"
+        null -> strings.rhythm
+        -1 -> strings.noRhythm
+        else -> allRhythms.firstOrNull { it.days == intervalFilter }?.label ?: strings.rhythm
     }
     val intervalColor = intervalFilter?.takeIf { it != -1 }?.let { days ->
         allRhythms.firstOrNull { it.days == days }?.color?.let { parseHexColor(it) }
     }
 
     val scoreLabel = when (scoreFilter) {
-        null -> "Score"
-        FILTER_NONE -> "No score"
-        "high" -> "Strong"
-        "medium" -> "Fading"
-        "low" -> "Low"
-        else -> "Score"
+        null -> strings.score
+        FILTER_NONE -> strings.noScore
+        "high" -> strings.scoreStrong
+        "medium" -> strings.scoreFading
+        "low" -> strings.scoreLow
+        else -> strings.score
     }
     val scoreColor = when (scoreFilter) {
         "high" -> healthColor(80)
@@ -218,7 +222,7 @@ fun PeopleScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val peopleAtLimit = !state.isUnlimited && people.size >= FREE_CONNECTIONS_LIMIT
                     BackHeader(
-                        title = "Everyone",
+                        title = strings.everyone,
                         onBack = { onNavigate("..") },
                         // The list has margins of its own
                         modifier = Modifier.bleed(16.dp),
@@ -232,7 +236,7 @@ fun PeopleScreen(
                         },
                         right = {
                             PixelButton(
-                                text = "New",
+                                text = strings.new,
                                 icon = if (peopleAtLimit) IconName.SPARKLE else IconName.PLUS,
                                 variant = ButtonVariant.SECONDARY,
                                 size = ButtonSize.SM,
@@ -244,7 +248,7 @@ fun PeopleScreen(
                     PixelTextInput(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = "Search everyone",
+                        placeholder = strings.searchEveryone,
                         modifier = Modifier.autoFocus(enabled = focusSearch, delayMs = 100L)
                     )
 
@@ -294,7 +298,7 @@ fun PeopleScreen(
                             }
                         )
                         if (hasActiveFilters) {
-                            PixelTextButton("Clear", onClick = {
+                            PixelTextButton(strings.clear, onClick = {
                                 sphereFilter = null
                                 eventFilter = null
                                 intervalFilter = null
@@ -311,11 +315,11 @@ fun PeopleScreen(
                 item {
                     EmptyState(
                         icon = IconName.USERS,
-                        title = if (people.isEmpty()) "No people yet" else "No matches",
+                        title = if (people.isEmpty()) strings.noPeopleYet else strings.noMatches,
                         text = if (people.isEmpty()) {
-                            "Add the first person you want to stay close to."
+                            strings.addFirstPerson
                         } else {
-                            "Try another name or filter."
+                            strings.tryAnotherFilter
                         }
                     )
                 }
@@ -332,23 +336,18 @@ fun PeopleScreen(
                         val parts = mutableListOf<String>()
                         val d = dueInfo(p, personEntries, now)
                         if (p.intervalDays != null && d != null) {
-                            val status = when (d.status) {
-                                DueStatus.OVERDUE -> if (d.daysLeft < 0) "${-d.daysLeft}d overdue" else "Due today"
-                                DueStatus.SOON -> "Due in ${d.daysLeft}d"
-                                DueStatus.OK -> "${d.daysLeft}d left"
-                            }
-                            parts.add("$status · ${info.label}")
+                            parts.add("${strings.dueShort(d.daysLeft, d.status)} · ${info.label}")
                         } else {
-                            parts.add("No rhythm yet")
+                            parts.add(strings.noRhythmYet)
                         }
                         if (sphereNames.isNotEmpty()) {
                             parts.add(sphereNames.joinToString(", "))
                         }
                         if (p.eventIds.isNotEmpty()) {
-                            parts.add("${p.eventIds.size} ${if (p.eventIds.size == 1) "event" else "events"}")
+                            parts.add(strings.eventsCount(p.eventIds.size))
                         }
                         if (!hasAnySphere(p, events) && p.eventIds.isEmpty() && p.intervalDays == null) {
-                            "Brand new here"
+                            strings.brandNew
                         } else {
                             parts.joinToString(" · ")
                         }
@@ -362,20 +361,20 @@ fun PeopleScreen(
 
         val options = when (activeMenu?.kind) {
             FilterKind.SPHERE -> listOf(
-                PopupMenuOption(null, "All spheres", selected = sphereFilter == null),
-                PopupMenuOption(FILTER_NONE, "No sphere", selected = sphereFilter == FILTER_NONE),
+                PopupMenuOption(null, strings.allSpheres, selected = sphereFilter == null),
+                PopupMenuOption(FILTER_NONE, strings.noSphere, selected = sphereFilter == FILTER_NONE),
             ) + spheres.map { s ->
                 PopupMenuOption(s.id, s.name, color = parseHexColor(s.color), selected = sphereFilter == s.id)
             }
             FilterKind.EVENT -> listOf(
-                PopupMenuOption(null, "All events", selected = eventFilter == null),
-                PopupMenuOption(FILTER_NONE, "No event", selected = eventFilter == FILTER_NONE),
+                PopupMenuOption(null, strings.allEvents, selected = eventFilter == null),
+                PopupMenuOption(FILTER_NONE, strings.noEvent, selected = eventFilter == FILTER_NONE),
             ) + events.map { e ->
                 PopupMenuOption(e.id, e.name, color = parseHexColor(e.color), selected = eventFilter == e.id)
             }
             FilterKind.INTERVAL -> listOf(
-                PopupMenuOption(null, "Any rhythm", selected = intervalFilter == null),
-                PopupMenuOption("-1", "No rhythm", selected = intervalFilter == -1),
+                PopupMenuOption(null, strings.anyRhythm, selected = intervalFilter == null),
+                PopupMenuOption("-1", strings.noRhythm, selected = intervalFilter == -1),
             ) + allRhythms.map { spec ->
                 PopupMenuOption(
                     spec.days.toString(),
@@ -385,11 +384,11 @@ fun PeopleScreen(
                 )
             }
             FilterKind.SCORE -> listOf(
-                PopupMenuOption(null, "Any score", selected = scoreFilter == null),
-                PopupMenuOption("high", "Strong", color = healthColor(80), selected = scoreFilter == "high"),
-                PopupMenuOption("medium", "Fading", color = healthColor(45), selected = scoreFilter == "medium"),
-                PopupMenuOption("low", "Low", color = healthColor(10), selected = scoreFilter == "low"),
-                PopupMenuOption(FILTER_NONE, "No score", selected = scoreFilter == FILTER_NONE),
+                PopupMenuOption(null, strings.anyScore, selected = scoreFilter == null),
+                PopupMenuOption("high", strings.scoreStrong, color = healthColor(80), selected = scoreFilter == "high"),
+                PopupMenuOption("medium", strings.scoreFading, color = healthColor(45), selected = scoreFilter == "medium"),
+                PopupMenuOption("low", strings.scoreLow, color = healthColor(10), selected = scoreFilter == "low"),
+                PopupMenuOption(FILTER_NONE, strings.noScore, selected = scoreFilter == FILTER_NONE),
             )
             null -> emptyList()
         }

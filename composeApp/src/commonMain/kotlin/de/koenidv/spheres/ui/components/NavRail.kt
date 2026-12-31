@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.Sphere
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.CardBg
 import de.koenidv.spheres.ui.theme.FieldBg
 import de.koenidv.spheres.ui.theme.SansFontFamily
@@ -71,7 +72,7 @@ fun NavRail(
         ) {
             RailItem(
                 icon = IconName.SEARCH,
-                label = "Search",
+                label = strings.search,
                 selected = searchSelected,
                 onClick = onSearchClick,
                 modifier = Modifier.fillMaxWidth()
@@ -117,7 +118,7 @@ fun NavRail(
 
             RailItem(
                 icon = IconName.SETTINGS,
-                label = "Settings",
+                label = strings.settings,
                 selected = settingsSelected,
                 onClick = onSettingsClick,
                 modifier = Modifier.fillMaxWidth()
@@ -205,7 +206,7 @@ fun NavSidebar(
             ) {
                 PixelIcon(name = IconName.SEARCH, size = 20.dp, tint = Muted)
                 Text(
-                    text = "Search",
+                    text = strings.search,
                     style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Muted),
                     modifier = Modifier.weight(1f)
                 )
@@ -235,7 +236,7 @@ fun NavSidebar(
                 ) {
                     PixelIcon(name = IconName.PLUS, size = 20.dp, tint = Color.White)
                     Text(
-                        text = "New",
+                        text = strings.new,
                         style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Color.White)
                     )
                 }
@@ -266,7 +267,7 @@ fun NavSidebar(
             ) {
                 if (spheres.isNotEmpty()) {
                     Text(
-                        text = "Spheres",
+                        text = strings.spheres,
                         style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Muted),
                         modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp)
                     )
@@ -298,7 +299,7 @@ fun NavSidebar(
             SidebarRow(selected = settingsSelected, onClick = onSettingsClick) { color ->
                 PixelIcon(name = IconName.SETTINGS, size = 24.dp, tint = color)
                 Text(
-                    text = "Settings",
+                    text = strings.settings,
                     style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = color)
                 )
             }

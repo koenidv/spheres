@@ -88,22 +88,22 @@ fun iconForDetail(label: String): IconName? {
 
 // The first match counts, so what's more specific is further up
 private val DETAIL_ICONS = listOf(
-    listOf("allerg", "intoleran") to IconName.FLOWER,
-    listOf("coffee", "drink", "tea") to IconName.COFFEE,
-    listOf("food", "dish", "restaurant", "snack", "diet", "cuisine") to IconName.FOOD,
-    listOf("pet", "dog", "cat") to IconName.PAW,
-    listOf("kid", "child", "son", "daughter") to IconName.BALLOON,
-    listOf("partner", "wife", "husband", "wedding", "girlfriend", "boyfriend", "spouse") to IconName.HEART,
-    listOf("work", "job", "company", "career") to IconName.BRIEFCASE,
-    listOf("hometown", "home", "address", "live") to IconName.HOME,
-    listOf("trip", "travel", "holiday", "vacation") to IconName.PLANE,
-    listOf("met") to IconName.SPARKLE,
-    listOf("phone", "mobile", "number") to IconName.PHONE,
+    listOf("allerg", "intoleran", "unverträglich") to IconName.FLOWER,
+    listOf("coffee", "drink", "tea", "kaffee", "getränk", "tee") to IconName.COFFEE,
+    listOf("food", "essen", "lieblingsessen", "gericht", "dish", "restaurant", "snack", "diet", "cuisine") to IconName.FOOD,
+    listOf("pet", "dog", "cat", "haustier", "hund", "katze") to IconName.PAW,
+    listOf("kid", "kind", "sohn", "tochter", "child", "son", "daughter") to IconName.BALLOON,
+    listOf("partner", "frau", "mann", "hochzeit", "freundin", "freund", "wife", "husband", "wedding", "girlfriend", "boyfriend", "spouse") to IconName.HEART,
+    listOf("work", "arbeit", "beruf", "firma", "job", "company", "career") to IconName.BRIEFCASE,
+    listOf("hometown", "heimat", "adresse", "wohn", "home", "address", "live") to IconName.HOME,
+    listOf("trip", "reise", "traumreise", "urlaub", "travel", "holiday", "vacation") to IconName.PLANE,
+    listOf("met", "kennengelernt", "kennenlern") to IconName.SPARKLE,
+    listOf("phone", "telefon", "handy", "nummer", "mobile", "number") to IconName.PHONE,
     listOf("mail", "email") to IconName.LETTER,
-    listOf("music", "song", "band", "instrument") to IconName.MUSIC,
-    listOf("book", "read", "stud", "school", "universit") to IconName.BOOK,
+    listOf("music", "musik", "lied", "song", "band", "instrument") to IconName.MUSIC,
+    listOf("book", "buch", "bücher", "schule", "uni", "read", "stud", "school", "universit") to IconName.BOOK,
     listOf("sport", "team") to IconName.BALL,
-    listOf("hobb", "game", "interest") to IconName.GAME,
+    listOf("hobb", "game", "spiel", "interest") to IconName.GAME,
 )
 
 internal data class PixelRect(val x: Int, val y: Int, val w: Int)

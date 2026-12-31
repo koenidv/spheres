@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
 import de.koenidv.spheres.ui.components.RowChevron
@@ -123,8 +124,8 @@ fun SpheresScreen(
                 .padding(bottom = LocalBottomChromeInset.current)
         ) {
             ScreenHeader(
-                title = "Spheres",
-                subtitle = "Your groups, parties and people."
+                title = strings.spheres,
+                subtitle = strings.spheresSubtitle
             )
 
             Box(
@@ -149,7 +150,7 @@ fun SpheresScreen(
                             PixelIcon(name = IconName.PARTY, size = 24.dp, tint = Ink)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Start event",
+                                    text = strings.startEvent,
                                     style = TextStyle(
                                         fontFamily = PixelFontFamily(),
                                         fontSize = 20.sp,
@@ -158,7 +159,7 @@ fun SpheresScreen(
                                     )
                                 )
                                 Text(
-                                    text = "Jot down names as you meet people.",
+                                    text = strings.jotDownNames,
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 13.sp,
@@ -177,7 +178,7 @@ fun SpheresScreen(
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         ) {
                             Text(
-                                text = "Start event",
+                                text = strings.startEvent,
                                 style = TextStyle(
                                     fontFamily = PixelFontFamily(),
                                     fontSize = 26.sp,
@@ -187,7 +188,7 @@ fun SpheresScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "At a meetup? Jot down names as you meet people.",
+                                text = strings.atAMeetup,
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontSize = 14.sp,
@@ -204,7 +205,7 @@ fun SpheresScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Start",
+                                    text = strings.start,
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontWeight = FontWeight.Medium,
@@ -243,7 +244,7 @@ fun SpheresScreen(
                             ) {
                                 PixelIcon(name = IconName.PARTY, size = 20.dp, tint = Ink)
                                 Text(
-                                    text = "Continue ${e.name}",
+                                    text = strings.continueNamed(e.name),
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontWeight = FontWeight.Medium,
@@ -256,7 +257,7 @@ fun SpheresScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "$metCount met",
+                                    text = strings.met(metCount),
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 13.sp,
@@ -276,9 +277,9 @@ fun SpheresScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 val spheresAtLimit = !state.isUnlimited && spheres.size >= FREE_SPHERES_LIMIT
-                SectionTitle(if (state.isUnlimited) "Spheres" else "Spheres · ${spheres.size}/$FREE_SPHERES_LIMIT") {
+                SectionTitle(if (state.isUnlimited) strings.spheres else "${strings.spheres} · ${spheres.size}/$FREE_SPHERES_LIMIT") {
                     PixelButton(
-                        text = if (narrow) "New" else "New sphere",
+                        text = if (narrow) strings.new else strings.newSphere,
                         icon = if (spheresAtLimit) IconName.SPARKLE else IconName.PLUS,
                         variant = ButtonVariant.SECONDARY,
                         size = ButtonSize.SM,
@@ -287,7 +288,7 @@ fun SpheresScreen(
                 }
 
                 if (sortedSpheres.isEmpty()) {
-                    ListHint("Family, climbing crew, old school friends. Make a sphere for each!")
+                    ListHint(strings.spheresHint)
                 } else {
                     CardGrid(items = sortedSpheres, width = gridWidth) { sphere ->
                         val members = remember(people, events, sphere.id) {
@@ -313,7 +314,7 @@ fun SpheresScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Everyone (${people.size}${if (!state.isUnlimited) "/$FREE_CONNECTIONS_LIMIT" else ""})",
+                        text = strings.everyoneCount("${people.size}${if (!state.isUnlimited) "/$FREE_CONNECTIONS_LIMIT" else ""}"),
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 14.sp,
@@ -329,9 +330,9 @@ fun SpheresScreen(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             ) {
-                SectionTitle("Events")
+                SectionTitle(strings.events)
                 if (events.isEmpty()) {
-                    ListHint("No events yet. Your parties and meetups will show up here.")
+                    ListHint(strings.noEventsYet)
                 } else {
                     CardGrid(items = events, width = gridWidth) { event ->
                         val metCount = remember(people, event.id) {

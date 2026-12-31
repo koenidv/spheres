@@ -1,6 +1,7 @@
 package de.koenidv.spheres.data
 
 import de.koenidv.spheres.domain.Profile
+import de.koenidv.spheres.i18n.strings
 import kotlinx.coroutines.delay
 import io.ktor.http.HttpStatusCode
 import io.ktor.client.statement.HttpResponse
@@ -170,7 +171,7 @@ class FirestoreBackend(
 
         // Apple only shares the name on the first sign-in and Firebase doesn't store it, so persist it ourselves
         val fullName = credential.fullName?.takeIf { it.isNotBlank() } ?: return user
-        val hasDisplayName = user.name != (user.email ?: "You")
+        val hasDisplayName = user.name != (user.email ?: strings.you)
         if (hasDisplayName) return user
         updateDisplayName(user.idToken, fullName)
         return user.copy(name = fullName)
@@ -222,7 +223,7 @@ class FirestoreBackend(
 
             AppUser(
                 uid = localId,
-                name = displayName?.ifEmpty { null } ?: email?.ifEmpty { null } ?: "You",
+                name = displayName?.ifEmpty { null } ?: email?.ifEmpty { null } ?: strings.you,
                 email = email,
                 photoUrl = photoUrl,
                 idToken = newIdToken,
@@ -235,11 +236,11 @@ class FirestoreBackend(
             throw e
         } catch (e: Exception) {
             println("Spheres sign-in request failed: ${e::class.simpleName}: ${e.message}")
-            throw Exception("Couldn't sign you in. Check your internet and try again.")
+            throw Exception(strings.signInFailed)
         }
     }
 
-    private class SignInRejectedException(val code: String) : Exception("Sign-in didn't work. Please try again.")
+    private class SignInRejectedException(val code: String) : Exception(strings.signInRejected)
 
     /** Only the leading code: the rest of Firebase's message can quote the credential. */
     private fun firebaseErrorCode(body: String): String? = try {
@@ -284,7 +285,7 @@ class FirestoreBackend(
             header("Authorization", "Bearer $idToken")
         }
         if (!response.status.isSuccess()) {
-            throw Exception("Couldn't delete your account. Please try again.")
+            throw Exception(strings.deleteAccountRetry)
         }
     }
 
@@ -507,12 +508,12 @@ class FirestoreBackend(
                 response.status.isSuccess() -> BillingClaimResult.Claimed
                 else -> {
                     val err = (bodyJson?.get("error") as? JsonPrimitive)?.content
-                        ?: "Couldn't confirm your purchase. Please try again."
+                        ?: strings.couldntConfirm
                     BillingClaimResult.Error(err)
                 }
             }
         } catch (e: Exception) {
-            BillingClaimResult.Error(e.message ?: "Couldn't confirm your purchase. Check your internet and try again.")
+            BillingClaimResult.Error(e.message ?: strings.couldntConfirmOffline)
         }
     }
 

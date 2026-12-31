@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.domain.Fact
 import de.koenidv.spheres.domain.DetailField
@@ -182,26 +183,17 @@ import kotlin.math.sqrt
 private const val STEP = 4f
 private fun snap(n: Float): Float = round(n / STEP) * STEP
 
-private val MONTHS = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-)
-
-private val REMIND = listOf(
-    Triple(1, "1", "day"),
-    Triple(3, "3", "days"),
-    Triple(7, "1", "week")
+private val REMIND get() = listOf(
+    Triple(1, "1", strings.dayWord),
+    Triple(3, "3", strings.daysWord),
+    Triple(7, "1", strings.weekWord)
 )
 
 private fun followUpIn(ts: Long, now: Long = currentTimeMillis()): String {
     val tz = systemTimeZone()
     val todayStart = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
     val n = floor((ts - todayStart).toDouble() / DAY).toInt()
-    return when {
-        n <= 0 -> "today"
-        n == 1 -> "tomorrow"
-        else -> "in $n days"
-    }
+    return strings.dayOffset(n.coerceAtLeast(0))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -233,11 +225,11 @@ fun PersonScreen(
         ) {
             EmptyState(
                 icon = IconName.USER,
-                title = "Person not found",
-                text = "They may have been deleted.",
+                title = strings.personNotFound,
+                text = strings.personMayBeDeleted,
                 action = {
                     PixelButton(
-                        text = "Back to radar",
+                        text = strings.backToRadar,
                         variant = ButtonVariant.PRIMARY,
                         onClick = { onNavigate("/") }
                     )
@@ -279,14 +271,7 @@ fun PersonScreen(
     val overdue = due?.status == DueStatus.OVERDUE
     val barColor = if (overdue) Coral else accentColor
 
-    val dueText = if (due != null) {
-        val n = due.daysLeft
-        if (overdue) {
-            if (n >= 0) "due today" else "${-n} ${if (-n == 1) "day" else "days"} overdue"
-        } else {
-            if (n == 1) "due tomorrow" else "due in $n days"
-        }
-    } else ""
+    val dueText = due?.let { strings.dueText(it.daysLeft, overdue) }.orEmpty()
 
     Box(
         modifier = modifier
@@ -394,9 +379,9 @@ fun PersonScreen(
             val body: @Composable ColumnScope.() -> Unit = {
                 val lastInteractionTs = due?.last ?: entries.firstOrNull { !it.kind.isNote }?.at
                 val lastText = if (lastInteractionTs != null) {
-                    "Last interaction ${relativeDays(lastInteractionTs)}"
+                    strings.lastInteraction(relativeDays(lastInteractionTs))
                 } else {
-                    "No interaction yet"
+                    strings.noInteractionYet
                 }
                 Row(
                     modifier = Modifier
@@ -440,7 +425,7 @@ fun PersonScreen(
                 val canWait = due != null && due.status != DueStatus.OK
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(
-                        text = "Log interaction",
+                        text = strings.logInteraction,
                         icon = IconName.CHAT,
                         variant = ButtonVariant.PRIMARY,
                         size = ButtonSize.LG,
@@ -453,18 +438,18 @@ fun PersonScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ActionTile(IconName.NOTE, "Note", MonthlyPurple, Modifier.weight(1f)) {
+                        ActionTile(IconName.NOTE, strings.note, MonthlyPurple, Modifier.weight(1f)) {
                             SpheresStore.openSheet(SheetState.Log(person.id, LogMode.NOTE))
                         }
                         ActionTile(
                             icon = IconName.BELL,
-                            label = person.followUpAt?.let { followUpIn(it).replaceFirstChar { c -> c.uppercase() } } ?: "Remind me",
+                            label = person.followUpAt?.let { followUpIn(it).replaceFirstChar { c -> c.uppercase() } } ?: strings.remindMe,
                             color = QuarterlyBlue,
                             modifier = Modifier.weight(1f),
                             on = person.followUpAt != null
                         ) { pickReminder = !pickReminder }
                         if (canWait) {
-                            ActionTile(IconName.SNOOZE, "Wait 3 days", Amber, Modifier.weight(1f)) {
+                            ActionTile(IconName.SNOOZE, strings.waitThreeDays, Amber, Modifier.weight(1f)) {
                                 SpheresStore.snooze(person.id, 3)
                             }
                         }
@@ -497,7 +482,7 @@ fun PersonScreen(
                             ) {
                                 PixelIcon(name = IconName.RADAR, size = 22.dp, tint = Ink)
                                 Text(
-                                    text = "Keep in touch",
+                                    text = strings.keepInTouch,
                                     style = TextStyle(
                                         fontFamily = PixelFontFamily(),
                                         fontSize = 20.sp,
@@ -507,7 +492,7 @@ fun PersonScreen(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "${if (event != null) "You met ${firstName(person.name)} at ${event.name}. " else ""}How often do you want to hear from each other? ${firstName(person.name)} will show up on your radar.",
+                                text = strings.keepInTouchText(firstName(person.name), event?.name),
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
                                     fontSize = 15.sp,
@@ -760,7 +745,7 @@ private fun ReminderBubble(followUpAt: Long?, pointer: Float, onPick: (days: Int
         val tz = systemTimeZone()
         val today = Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(tz).date
         val days = Instant.fromEpochMilliseconds(picked).toLocalDateTime(tz).date.toEpochDays() - today.toEpochDays()
-        if (days >= 1) onPick(days.toInt()) else SpheresStore.showToast("Pick a day that's still to come")
+        if (days >= 1) onPick(days.toInt()) else SpheresStore.showToast(strings.pickFutureDay)
     }
     Column(
         modifier = Modifier
@@ -778,7 +763,7 @@ private fun ReminderBubble(followUpAt: Long?, pointer: Float, onPick: (days: Int
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "When should we nudge you?",
+            text = strings.whenToNudge,
             style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, color = Ink)
         )
         Row(
@@ -802,11 +787,11 @@ private fun ReminderBubble(followUpAt: Long?, pointer: Float, onPick: (days: Int
                 Box(Modifier.heightIn(min = 34.dp), contentAlignment = Alignment.Center) {
                     PixelIcon(name = IconName.CALENDAR, size = 24.dp, tint = strong.fill)
                 }
-                TileLabel("Pick", Ink)
+                TileLabel(strings.pick, Ink)
             }
         }
         if (followUpAt != null) {
-            PixelTextButton("Never mind, no reminder", color = strong.fill, onClick = { onPick(null) })
+            PixelTextButton(strings.noReminderAfterAll, color = strong.fill, onClick = { onPick(null) })
         }
     }
 }
@@ -876,7 +861,7 @@ private fun OptInIntervalChips(selectedDays: Int?, onChange: (Int?) -> Unit) {
             )
         }
         Chip(
-            label = "No rhythm",
+            label = strings.noRhythm,
             selected = selectedDays == null,
             onClick = { onChange(null) }
         )
@@ -886,15 +871,10 @@ private fun OptInIntervalChips(selectedDays: Int?, onChange: (Int?) -> Unit) {
 private fun birthdayText(birthday: Birthday): String {
     val next = nextBirthday(birthday)
     val recent = recentBirthday(birthday)
-    val whenText = when (next.inDays) {
-        0 -> "today"
-        1 -> "tomorrow"
-        else -> "in ${next.inDays} days"
-    }
     val sub = when {
-        recent != null -> " · ${if (recent.turned != null) "turned ${recent.turned} " else "was "}${if (recent.daysAgo == 1) "yesterday" else "${recent.daysAgo} days ago"}"
-        next.inDays <= 31 -> " · ${if (next.turns != null) "turns ${next.turns} " else ""}$whenText"
-        next.turns != null -> " · ${next.turns - 1} years old"
+        recent != null -> " · ${strings.birthdayWhen(-recent.daysAgo, recent.turned)}"
+        next.inDays <= 31 -> " · ${strings.birthdayWhen(next.inDays, next.turns)}"
+        next.turns != null -> " · ${strings.yearsOld(next.turns - 1)}"
         else -> ""
     }
     return "${formatBirthday(birthday.copy(year = null))}$sub"
@@ -903,13 +883,8 @@ private fun birthdayText(birthday: Birthday): String {
 /** "12 March · in 5 days · 10 years" */
 private fun dateText(day: Birthday): String {
     val next = nextBirthday(day)
-    val whenText = when (next.inDays) {
-        0 -> "today"
-        1 -> "tomorrow"
-        else -> relativeDays(next.date)
-    }
-    val years = next.turns?.takeIf { it > 0 }?.let { " · $it ${if (it == 1) "year" else "years"}" }.orEmpty()
-    return "${formatBirthday(day.copy(year = null))} · $whenText$years"
+    val years = next.turns?.takeIf { it > 0 }?.let { " · ${strings.years(it)}" }.orEmpty()
+    return "${formatBirthday(day.copy(year = null))} · ${relativeDays(next.date)}$years"
 }
 
 /** A box in the card's colour, filled once it's done. */
@@ -1034,7 +1009,7 @@ private fun GiftsCard(person: Person, list: Block) {
             )
         },
         emptyText = emptyTextFor(list, firstName(person.name)),
-        addLabel = "Add an idea",
+        addLabel = strings.addAnIdea,
         onAdd = { SpheresStore.openSheet(SheetState.GiftEdit(person.id)) }
     )
 }
@@ -1059,7 +1034,7 @@ private fun OwnListCard(person: Person, list: Block, items: List<ListItem>) {
             )
         },
         emptyText = emptyTextFor(list, firstName(person.name)),
-        addLabel = "Add something",
+        addLabel = strings.addSomething,
         onAdd = { SpheresStore.openSheet(SheetState.ItemEdit(person.id, list.id)) }
     )
 }
@@ -1152,22 +1127,22 @@ private fun AddMore(custom: Customization, content: PageContent, canAddDate: Boo
             })
         }
         if (person.locationLabel() == null) {
-            add(if (chips.firstOrNull()?.id == BIRTHDAY_BLOCK) 1 else 0, More("City", IconName.PIN, QuarterlyBlue) { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) })
+            add(if (chips.firstOrNull()?.id == BIRTHDAY_BLOCK) 1 else 0, More(strings.city, IconName.PIN, QuarterlyBlue) { SpheresStore.openSheet(SheetState.LocationEdit(person.id)) })
         }
     }
     val details = custom.blocks.firstOrNull { it.id == DETAILS_BLOCK }
     if (all.isEmpty() && details == null) return
     // One more is as big as the button that would show it
     val few = if (expanded || all.size <= MORE_PREVIEW + 1) all else all.take(MORE_PREVIEW)
-    Question("What else do you know?") {
+    Question(strings.whatElse) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             for (more in few) SmallAction(more.icon, more.label, tint = more.color?.let(::strongOnTint) ?: Ink, onClick = more.onClick)
-            if (few.size < all.size) SmallAction(IconName.MORE, "${all.size - few.size} more") { expanded = true }
+            if (few.size < all.size) SmallAction(IconName.MORE, strings.more(all.size - few.size)) { expanded = true }
             if (details != null && !details.always) DetailMenu(details.name, content, content.missingDetails(custom, canAddDate), canAddDate) { open ->
-                SmallAction(iconNamed(details.icon), if (details.name == "Details") "Detail" else details.name, tint = strongOnTint(parseHexColor(details.color)), onClick = open)
+                SmallAction(iconNamed(details.icon), if (details.name == strings.details) strings.detail else details.name, tint = strongOnTint(parseHexColor(details.color)), onClick = open)
             }
         }
     }
@@ -1182,12 +1157,12 @@ private fun DetailMenu(title: String, content: PageContent, missing: List<Detail
         open = false
         SpheresStore.openSheet(sheet)
     }
-    Box(modifier = Modifier.semantics { contentDescription = "Add to $title" }) {
+    Box(modifier = Modifier.semantics { contentDescription = strings.addTo(title) }) {
         button { if (missing.isEmpty() && !canAddDate) openSheet(SheetState.FactEdit(personId)) else open = true }
         PixelDropdown(open = open, onDismiss = { open = false }) {
             for (field in missing) PixelDropdownItem(field.label, icon = field.icon) { openSheet(field.sheet(personId)) }
-            if (canAddDate) PixelDropdownItem("Another day", icon = IconName.CALENDAR) { openSheet(SheetState.DateEdit(personId)) }
-            PixelDropdownItem("Something else", icon = IconName.PLUS_THIN) { openSheet(SheetState.FactEdit(personId)) }
+            if (canAddDate) PixelDropdownItem(strings.anotherDay, icon = IconName.CALENDAR) { openSheet(SheetState.DateEdit(personId)) }
+            PixelDropdownItem(strings.somethingElse, icon = IconName.PLUS_THIN) { openSheet(SheetState.FactEdit(personId)) }
         }
     }
 }
@@ -1219,8 +1194,8 @@ private fun DetailsCard(block: Block, content: PageContent) {
                 is Fact -> key(line.id) {
                     val value = line.value.trim()
                     val link = when (line.label.trim().lowercase()) {
-                        "phone" -> "tel:${value.filter { it.isDigit() || it == '+' }}"
-                        "email" -> "mailto:$value"
+                        "phone", "telefon", "handy" -> "tel:${value.filter { it.isDigit() || it == '+' }}"
+                        "email", "e-mail" -> "mailto:$value"
                         else -> null
                     }
                     DetailLine(line.label, MenuSubject.OfFact(person.id, line.id), onClick = { SpheresStore.openSheet(SheetState.FactEdit(person.id, line.id)) }) {
@@ -1238,12 +1213,12 @@ private fun DetailsCard(block: Block, content: PageContent) {
                 }
                 is DetailField -> key(line.label) {
                     DetailLine(line.label, menu = null, onClick = { SpheresStore.openSheet(line.sheet(person.id)) }) {
-                        CardText(if (line.date) "Add the day" else "Add", color = strongOnTint(color).copy(alpha = 0.75f))
+                        CardText(if (line.date) strings.addTheDay else strings.addValue, color = strongOnTint(color).copy(alpha = 0.75f))
                     }
                 }
             }
-            if (lines.isEmpty()) EmptyText("Partner, pets, coffee order… Keep the little things here.")
-            if (block.always) DetailMenu(block.name, content, missing = emptyList(), canAddDate = state.isUnlimited) { open -> AddRow("Add something else", color, open) }
+            if (lines.isEmpty()) EmptyText(strings.detailsEmpty)
+            if (block.always) DetailMenu(block.name, content, missing = emptyList(), canAddDate = state.isUnlimited) { open -> AddRow(strings.addSomethingElse, color, open) }
         }
     }
 }
@@ -1290,13 +1265,13 @@ private fun TimelineCard(entries: List<Entry>) {
     Card {
         Column(modifier = Modifier.fillMaxWidth()) {
             CardLabel(
-                title = "Timeline",
+                title = strings.timeline,
                 icon = IconName.CLOCK
             )
 
             if (entries.isEmpty()) {
                 Text(
-                    text = "Your story starts here. Interactions and notes will show up below.",
+                    text = strings.timelineEmpty,
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontSize = 15.sp,
@@ -1314,7 +1289,7 @@ private fun TimelineCard(entries: List<Entry>) {
                 if (!showAll && entries.size > TIMELINE_PREVIEW) {
                     Spacer(modifier = Modifier.height(10.dp))
                     PixelButton(
-                        text = "Show all ${entries.size}",
+                        text = strings.showAll(entries.size),
                         variant = ButtonVariant.SECONDARY,
                         size = ButtonSize.MD,
                         fullWidth = true,

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.koenidv.spheres.domain.AvatarConfig
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.parseHexColor
 import kotlinx.coroutines.launch
 import kotlin.math.floor
@@ -292,7 +293,7 @@ fun RingRadar(
                 Box(Modifier.at(RingSpot(0f, 0f))) {
                     Box(
                         modifier = Modifier
-                            .semantics { contentDescription = "Change what you look like" }
+                            .semantics { contentDescription = strings.changeYourLook }
                             .handCursor()
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

@@ -5,6 +5,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.hoverable
 import androidx.compose.ui.text.font.FontWeight
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.SansFontFamily
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -380,7 +381,7 @@ fun MapPin(
                             when {
                                 cities.size == 1 -> cities[0]
                                 single -> intervalInfo(people[0].intervalDays).label
-                                else -> "${people.size} people"
+                                else -> strings.people(people.size)
                             }
                         }
                     )

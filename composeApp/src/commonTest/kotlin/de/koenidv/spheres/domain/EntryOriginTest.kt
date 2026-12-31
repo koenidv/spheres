@@ -1,10 +1,16 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.useLanguage
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class EntryOriginTest {
+    @BeforeTest
+    fun inEnglish() = useLanguage(Strings())
+
     private fun entry(kind: EntryKind, text: String, source: String? = null) =
         Entry(id = "e", personId = "p", kind = kind, text = text, at = 0L, createdAt = 0L, source = source)
 

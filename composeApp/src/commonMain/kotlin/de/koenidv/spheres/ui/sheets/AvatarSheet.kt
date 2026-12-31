@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,14 +55,14 @@ internal fun FaceOptions(name: String, accentHex: String, face: AvatarConfig, on
     if (!bald) face.hairStyle?.let { lastHair = it }
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Question("Skin") {
+        Question(strings.skin) {
             OptionRow {
                 AVATAR_SKINS.forEachIndexed { i, color ->
-                    Swatch(color, "Skin ${i + 1}", face.skin == i) { onChange(face.copy(skin = i)) }
+                    Swatch(color, strings.skinNumber(i + 1), face.skin == i) { onChange(face.copy(skin = i)) }
                 }
             }
         }
-        Question("Hair") {
+        Question(strings.hair) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OptionRow {
                     HairStyle.entries.forEach { style ->
@@ -70,14 +71,14 @@ internal fun FaceOptions(name: String, accentHex: String, face: AvatarConfig, on
                 }
                 OptionRow(Modifier.alpha(if (bald) 0.4f else 1f)) {
                     AVATAR_HAIRS.forEachIndexed { i, color ->
-                        Swatch(color, "Hair colour ${i + 1}", !bald && face.hairColor == i) {
+                        Swatch(color, strings.hairColor(i + 1), !bald && face.hairColor == i) {
                             onChange(face.copy(hairColor = i, hairStyle = if (bald) lastHair else face.hairStyle))
                         }
                     }
                 }
             }
         }
-        Question("Glasses") {
+        Question(strings.glasses) {
             OptionRow {
                 val current = face.glasses ?: GlassesStyle.NONE.id
                 GlassesStyle.entries.forEach { style ->

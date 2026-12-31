@@ -1,12 +1,13 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.strings
 import kotlin.concurrent.Volatile
 import de.koenidv.spheres.platform.currentTimeMillis
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -51,48 +52,32 @@ val SPHERE_COLORS = listOf(
 
 data class IntervalSpec(val days: Int, val label: String, val color: String)
 
-val INTERVALS: List<IntervalSpec> = listOf(
-    IntervalSpec(7, "Weekly", "#eb78b0"),
-    IntervalSpec(14, "2 Weekly", "#ec7b4a"),
-    IntervalSpec(30, "Monthly", "#9d7ce7"),
-    IntervalSpec(90, "Quarterly", "#5b9cf0"),
-    IntervalSpec(180, "Half-yearly", "#3fbf9f"),
-    IntervalSpec(365, "Yearly", "#f0a83c"),
+val INTERVALS: List<IntervalSpec> get() = listOf(
+    IntervalSpec(7, strings.weekly, "#eb78b0"),
+    IntervalSpec(14, strings.twoWeekly, "#ec7b4a"),
+    IntervalSpec(30, strings.monthly, "#9d7ce7"),
+    IntervalSpec(90, strings.quarterly, "#5b9cf0"),
+    IntervalSpec(180, strings.halfYearly, "#3fbf9f"),
+    IntervalSpec(365, strings.yearly, "#f0a83c"),
 )
 
 /** What everyone starts with. The others in [INTERVALS] are there for those who use them, or add them in Customize. */
-val DEFAULT_RHYTHMS: List<IntervalSpec> = INTERVALS.filter { it.days != 14 && it.days != 180 }
+val DEFAULT_RHYTHMS: List<IntervalSpec> get() = INTERVALS.filter { it.days != 14 && it.days != 180 }
 
 const val UNTRACKED_COLOR = "#8a8a8a"
 
 data class IntervalInfo(val days: Int?, val label: String, val color: String)
 
 fun intervalInfo(days: Int?): IntervalInfo {
-    if (days == null) return IntervalInfo(null, "No rhythm yet", UNTRACKED_COLOR)
+    if (days == null) return IntervalInfo(null, strings.noRhythmYet, UNTRACKED_COLOR)
     val hit = allRhythms.firstOrNull { it.days == days }
     if (hit != null) return IntervalInfo(hit.days, hit.label, hit.color)
     return IntervalInfo(days, rhythmText(days), UNTRACKED_COLOR)
 }
 
-private val SHORT_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-private val MONTHS = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-)
-
 fun formatDay(ts: Long): String {
-    val localDateTime = Instant.fromEpochMilliseconds(ts).toLocalDateTime(systemTimeZone())
-    val weekday = when (localDateTime.dayOfWeek) {
-        DayOfWeek.MONDAY -> "Mon"
-        DayOfWeek.TUESDAY -> "Tue"
-        DayOfWeek.WEDNESDAY -> "Wed"
-        DayOfWeek.THURSDAY -> "Thu"
-        DayOfWeek.FRIDAY -> "Fri"
-        DayOfWeek.SATURDAY -> "Sat"
-        DayOfWeek.SUNDAY -> "Sun"
-    }
-    val month = SHORT_MONTHS.getOrElse(localDateTime.monthNumber - 1) { "" }
-    return "$weekday ${localDateTime.dayOfMonth} $month"
+    val date = Instant.fromEpochMilliseconds(ts).toLocalDateTime(systemTimeZone()).date
+    return strings.shortDate(date.dayOfWeek.isoDayNumber, date.dayOfMonth, date.monthNumber)
 }
 
 fun sameDay(a: Long, b: Long): Boolean {
@@ -271,11 +256,7 @@ fun recentBirthday(b: Birthday, now: Long = currentTimeMillis()): RecentBirthday
     return RecentBirthdayResult(date = dateMillis, daysAgo = daysAgo, turned = turned)
 }
 
-fun formatBirthday(b: Birthday): String {
-    val monthName = MONTHS.getOrElse(b.month - 1) { "" }
-    val base = "${b.day} $monthName"
-    return if (b.year != null) "$base ${b.year}" else base
-}
+fun formatBirthday(b: Birthday): String = strings.date(b.day, b.month.coerceIn(1, 12), b.year)
 
 fun birthdayToEpochMillis(b: Birthday?, now: Long = currentTimeMillis()): Long {
     if (b == null) return now
@@ -289,33 +270,29 @@ fun epochMillisToBirthday(millis: Long): Birthday {
     return Birthday(month = d.monthNumber, day = d.dayOfMonth, year = d.year)
 }
 
-private fun plural(n: Int, unit: String): String = "$n $unit${if (n == 1) "" else "s"}"
-
 /** The heading something from [ts] is listed under: "Today", "Yesterday", "March" or "March 2023". */
 fun historySection(ts: Long, now: Long = currentTimeMillis()): String = when (dayDiff(ts, now)) {
-    0 -> "Today"
-    -1 -> "Yesterday"
+    0 -> strings.today
+    -1 -> strings.yesterday
     else -> {
         val tz = systemTimeZone()
         val date = Instant.fromEpochMilliseconds(ts).toLocalDateTime(tz).date
-        val month = date.month.name.lowercase().replaceFirstChar { it.uppercase() }
+        val month = strings.months[date.monthNumber - 1]
         if (date.year == Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.year) month else "$month ${date.year}"
     }
 }
 
 fun relativeDays(ts: Long, now: Long = currentTimeMillis()): String {
     val d = dayDiff(ts, now)
-    if (d == 0) return "today"
-    if (d == -1) return "yesterday"
-    if (d == 1) return "tomorrow"
     val abs = abs(d)
-    val text = when {
-        abs < 14 -> plural(abs, "day")
-        abs < 45 -> plural(abs / 7, "week")
-        abs < 365 -> plural(max(2, round(abs / 30.4).toInt()), "month")
-        else -> plural(max(1, round(abs / 365.0).toInt()), "year")
+    if (abs < 2) return strings.dayOffset(d)
+    val (count, unit) = when {
+        abs < 14 -> abs to RhythmUnit.DAY
+        abs < 45 -> abs / 7 to RhythmUnit.WEEK
+        abs < 365 -> max(2, round(abs / 30.4).toInt()) to RhythmUnit.MONTH
+        else -> max(1, round(abs / 365.0).toInt()) to RhythmUnit.YEAR
     }
-    return if (d < 0) "$text ago" else "in $text"
+    return strings.relative(count, unit, past = d < 0)
 }
 
 fun firstName(name: String): String = name.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
@@ -441,12 +418,11 @@ fun evaluateEventLimitStatus(
     }
 }
 
-fun formatGraceRemaining(remainingMs: Long): String {
-    if (remainingMs <= 0L) return "0m left"
-    val mins = ceil(remainingMs.toDouble() / 60_000.0).toInt()
-    return if (mins < 60) {
-        "${mins}m left"
-    } else {
-        "${ceil(remainingMs.toDouble() / 3_600_000.0).toInt().coerceAtMost(24)}h left"
-    }
+fun formatGraceRemaining(remainingMs: Long): String = strings.timeLeft(graceTime(remainingMs))
+
+/** The bare time, such as "23h". */
+fun graceTime(remainingMs: Long): String {
+    val mins = ceil(remainingMs.coerceAtLeast(0L).toDouble() / 60_000.0).toInt()
+    return if (mins < 60) strings.minutesShort(mins)
+    else strings.hoursShort(ceil(remainingMs.toDouble() / 3_600_000.0).toInt().coerceAtMost(24))
 }

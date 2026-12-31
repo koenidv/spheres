@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import de.koenidv.spheres.data.AppState
 import de.koenidv.spheres.domain.Customization
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.PanelClipShape
 import de.koenidv.spheres.ui.components.pixelClickable
 import de.koenidv.spheres.ui.components.iconNamed
@@ -113,7 +114,7 @@ private fun UsageBar(label: String, count: Int, limit: Int, color: Color) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Color.White.copy(alpha = 0.75f)))
-            Text("$count of $limit", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (count >= limit) color else Color.White))
+            Text(strings.xOfY(count, limit), style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (count >= limit) color else Color.White))
         }
         Row(modifier = Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for (i in 0 until limit) Box(Modifier.weight(1f).fillMaxHeight().background(if (i < count) color else Color.White.copy(alpha = 0.16f)))
@@ -149,18 +150,18 @@ private fun UnlimitedPanel(state: AppState) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PixelIcon(name = IconName.SPARKLE, size = 24.dp, tint = Amber)
-                Text("Spheres Unlimited", style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Color.White))
+                Text(strings.unlimitedName, style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 22.sp, lineHeight = 28.sp, color = Color.White))
             }
             Text(
-                text = "Room for everyone who matters, and an app that's all yours. Pay once, keep it forever.",
+                text = strings.unlimitedPitch,
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.8f))
             )
         }
-        UsageBar("People", state.people.size, FREE_CONNECTIONS_LIMIT, WeeklyPink)
-        UsageBar("Spheres", state.spheres.size, FREE_SPHERES_LIMIT, QuarterlyBlue)
+        UsageBar(strings.peopleTitle, state.people.size, FREE_CONNECTIONS_LIMIT, WeeklyPink)
+        UsageBar(strings.spheres, state.spheres.size, FREE_SPHERES_LIMIT, QuarterlyBlue)
         Column {
             PixelButton(
-                text = if (state.isPurchasing) "Processing…" else withPrice(if (isWebPlatform) "Get Unlimited" else "Unlock forever", state.unlimitedPrice),
+                text = if (state.isPurchasing) strings.processing else withPrice(if (isWebPlatform) strings.getUnlimited else strings.unlockForever, state.unlimitedPrice),
                 variant = ButtonVariant.SECONDARY,
                 size = ButtonSize.LG,
                 fullWidth = true,
@@ -168,7 +169,7 @@ private fun UnlimitedPanel(state: AppState) {
                 onClick = { SpheresStore.openSheet(SheetState.Paywall(reason = PaywallReason.Settings)) }
             )
             PixelTextButton(
-                if (isWebPlatform) "I already have it" else "Restore purchase",
+                if (isWebPlatform) strings.alreadyHaveIt else strings.restorePurchase,
                 modifier = Modifier.fillMaxWidth(),
                 color = Color.White.copy(alpha = 0.75f),
                 enabled = !state.isPurchasing,
@@ -184,9 +185,9 @@ private fun UnlimitedPanel(state: AppState) {
 private fun CustomizeCard(custom: Customization, unlocked: Boolean, onOpen: () -> Unit) {
     Card(color = MonthlyPurple, onClick = onOpen) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            CardLabel(title = "Make it yours", icon = IconName.SLIDERS, color = MonthlyPurple, right = { RowChevron() })
+            CardLabel(title = strings.makeItYours, icon = IconName.SLIDERS, color = MonthlyPurple, right = { RowChevron() })
             Text(
-                text = "What's on a person's page, your rhythms, and the ways you're in touch." + if (unlocked) "" else " Comes with Unlimited.",
+                text = strings.makeItYoursText(unlocked),
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Ink.copy(alpha = 0.7f))
             )
             val looks = custom.blocks.filter { it.kind != null }.map { it.icon to it.color } + custom.interactionTypes.map { it.icon to it.color }
@@ -204,13 +205,13 @@ private fun CustomizeCard(custom: Customization, unlocked: Boolean, onOpen: () -
 
 /** A big number with what it counts. */
 @Composable
-private fun Stat(count: Int, one: String, many: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun Stat(count: Int, label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier.pixelClickable(PxClipShape, tintColor(color, 18), onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("$count", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, color = strongOnTint(color)))
-        Text(if (count == 1) one else many, maxLines = 1, style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, lineHeight = 18.sp, color = Ink.copy(alpha = 0.7f)))
+        Text(label, maxLines = 1, style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, lineHeight = 18.sp, color = Ink.copy(alpha = 0.7f)))
     }
 }
 
@@ -268,7 +269,7 @@ fun SettingsScreen(
                     if (granted) {
                         SpheresStore.setPhoneIntegrationEnabled(true)
                     } else {
-                        SpheresStore.showToast("No problem, calls won't be counted")
+                        SpheresStore.showToast(strings.callsNotCounted)
                     }
                 }
             }
@@ -277,9 +278,9 @@ fun SettingsScreen(
 
     if (deleteConfirm) {
         DeleteDialog(
-            title = "Delete account?",
-            text = "Your account and all your people, notes and photos will be gone for good. This can't be undone.",
-            confirmLabel = "Delete everything",
+            title = strings.deleteAccountTitle,
+            text = strings.deleteAccountText,
+            confirmLabel = strings.deleteEverything,
             onCancel = { deleteConfirm = false },
             onConfirm = {
                 deleteConfirm = false
@@ -290,7 +291,7 @@ fun SettingsScreen(
                     } catch (e: Exception) {
                         val msg = e.message
                         if (msg == null || !msg.contains("cancel", ignoreCase = true)) {
-                            deleteError = msg ?: "Could not delete account"
+                            deleteError = msg ?: strings.deleteAccountFailed
                         }
                     } finally {
                         deleting = false
@@ -315,15 +316,15 @@ fun SettingsScreen(
                 .padding(bottom = LocalBottomChromeInset.current)
         ) {
             // The bar on the side leads here on bigger screens
-            if (LocalWindowClass.current.isCompact) BackHeader("Settings", onBack = { onNavigate("..") })
-            else ScreenHeader(title = "Settings")
+            if (LocalWindowClass.current.isCompact) BackHeader(strings.settings, onBack = { onNavigate("..") })
+            else ScreenHeader(title = strings.settings)
 
             val shownPeople = remember(state.people, state.entries) {
                 val lastSeen = state.entries.groupBy { it.personId }.mapValues { (_, entries) -> entries.maxOf { it.at } }
                 state.people.sortedByDescending { lastSeen[it.id] ?: 0L }
             }
             Universe(
-                name = user?.name ?: "You",
+                name = user?.name ?: strings.you,
                 avatar = state.profile.avatar,
                 people = shownPeople,
                 onOpen = { onNavigate("/people/${it.id}") },
@@ -333,7 +334,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(user?.name ?: "You", textAlign = TextAlign.Center, style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 26.sp, lineHeight = 32.sp, color = Ink))
+                Text(user?.name ?: strings.you, textAlign = TextAlign.Center, style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 26.sp, lineHeight = 32.sp, color = Ink))
                 if (!user?.email.isNullOrBlank()) Text(user?.email.orEmpty(), style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted))
                 if (state.paywallEnabled && state.isUnlimited) Row(
                     modifier = Modifier.padding(top = 10.dp).pixelFill(PxClipShape, Night).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -341,15 +342,16 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PixelIcon(name = IconName.SPARKLE, size = 16.dp, tint = Amber)
-                    Text("Unlimited, forever", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White))
+                    Text(strings.unlimitedForever, style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White))
                 }
             }
 
             val yours: @Composable ColumnScope.() -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(state.people.size, "person", "people", WeeklyPink, Modifier.weight(1f)) { onNavigate("/") }
-                    Stat(state.spheres.size, "sphere", "spheres", MonthlyPurple, Modifier.weight(1f)) { onNavigate("/spheres") }
-                    Stat(state.entries.count { it.kind != EntryKind.NOTE }, "interaction", "interactions", QuarterlyBlue, Modifier.weight(1f)) { onNavigate("/history") }
+                    Stat(state.people.size, strings.personStat(state.people.size), WeeklyPink, Modifier.weight(1f)) { onNavigate("/") }
+                    Stat(state.spheres.size, strings.sphereStat(state.spheres.size), MonthlyPurple, Modifier.weight(1f)) { onNavigate("/spheres") }
+                    val interactions = state.entries.count { it.kind != EntryKind.NOTE }
+            Stat(interactions, strings.interactionStat(interactions), QuarterlyBlue, Modifier.weight(1f)) { onNavigate("/history") }
                 }
                 if (state.paywallEnabled && !state.isUnlimited) UnlimitedPanel(state)
                 CustomizeCard(state.customization, unlocked = state.isUnlimited, onOpen = { onNavigate("/settings/customize") })
@@ -357,7 +359,7 @@ fun SettingsScreen(
 
             fun toggleReminders() {
                 if (notificationsGranted) {
-                    SpheresStore.showToast("You can turn these off in your phone's settings.")
+                    SpheresStore.showToast(strings.turnOffInPhone)
                     return
                 }
                 scope.launch {
@@ -367,7 +369,7 @@ fun SettingsScreen(
                         haptic(Haptic.TOGGLE_ON)
                         SpheresStore.syncReminders()
                     }
-                    SpheresStore.showToast(if (granted) "Reminders are on!" else "No problem, no reminders then")
+                    SpheresStore.showToast(if (granted) strings.remindersOn else strings.okNoReminders)
                 }
             }
             fun toggleCalls() {
@@ -380,34 +382,34 @@ fun SettingsScreen(
             }
 
             val app: @Composable ColumnScope.() -> Unit = {
-                SettingsGroup("Staying in touch") {
+                SettingsGroup(strings.stayingInTouchTitle) {
                     if (notificationsSupported) SettingRow(
                         icon = IconName.BELL,
                         color = Amber,
-                        title = "Reminders",
-                        subtitle = "Around 9 in the morning, for people and birthdays",
-                        trailing = { PixelSwitch(on = notificationsGranted, label = "Reminders", onChange = { toggleReminders() }) },
+                        title = strings.reminders,
+                        subtitle = strings.remindersText,
+                        trailing = { PixelSwitch(on = notificationsGranted, label = strings.reminders, onChange = { toggleReminders() }) },
                         onClick = { toggleReminders() }
                     )
                     if (phoneSupported) SettingRow(
                         icon = IconName.PHONE,
                         color = QuarterlyBlue,
-                        title = "Phone calls",
-                        subtitle = "Count long calls with people linked to a contact",
-                        trailing = { PixelSwitch(on = state.phoneIntegrationEnabled, label = "Phone calls", onChange = { toggleCalls() }) },
+                        title = strings.phoneCalls,
+                        subtitle = strings.phoneCallsText,
+                        trailing = { PixelSwitch(on = state.phoneIntegrationEnabled, label = strings.phoneCalls, onChange = { toggleCalls() }) },
                         onClick = { toggleCalls() }
                     )
                     AssistantRow()
                 }
-                SettingsGroup("Your account") {
-                    SettingRow(IconName.DOWNLOAD, HalfYearlyGreen, "Download my data", "Everything in one file") {
+                SettingsGroup(strings.yourAccount) {
+                    SettingRow(IconName.DOWNLOAD, HalfYearlyGreen, strings.downloadData, strings.downloadDataText) {
                         val date = Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(systemTimeZone()).date
                         shareJsonFile("spheres-$date.json", SpheresStore.exportData())
                     }
-                    if (isWebPlatform) SettingRow(IconName.STAR, WeeklyPink, "Keyboard shortcuts", "Get around faster") { ShortcutHelp.open.value = true }
-                    SettingRow(IconName.LOGOUT, UntrackedGrey, "Sign out") { SpheresStore.signOut() }
+                    if (isWebPlatform) SettingRow(IconName.STAR, WeeklyPink, strings.keyboardShortcuts, strings.keyboardShortcutsText) { ShortcutHelp.open.value = true }
+                    SettingRow(IconName.LOGOUT, UntrackedGrey, strings.signOut) { SpheresStore.signOut() }
                     // Can't be undone, so this one asks first
-                    SettingRow(IconName.TRASH, Coral, if (deleting) "Deleting account…" else "Delete account", deleteError) {
+                    SettingRow(IconName.TRASH, Coral, if (deleting) strings.deletingAccount else strings.deleteAccount, deleteError) {
                         if (!deleting) {
                             deleteError = null
                             deleteConfirm = true
@@ -432,7 +434,7 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
                 PixelIcon(name = IconName.RADAR, size = 16.dp, tint = Muted)
-                Text("Spheres by Florian", style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Muted))
+                Text(strings.byFlorian, style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Muted))
             }
         }
         StatusBarFade(scrolled = { pageScroll.value })
@@ -441,30 +443,17 @@ fun SettingsScreen(
 
 @Composable
 private fun PhoneIntegrationDisclosureDialog(onCancel: () -> Unit, onAccept: () -> Unit) {
-    PixelAlert("Count your calls?", onDismiss = onCancel) {
+    PixelAlert(strings.countYourCalls, onDismiss = onCancel) {
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            for (
-                text in listOf(
-                    "When you talk to someone for a while, Spheres can add an interaction for you. It needs notification access for that. " +
-                        "Android will open those settings next, and you turn on Spheres there.",
-                    "What Spheres reads: only the notification your phone, WhatsApp, " +
-                        "Telegram or other calling apps show during a call. From it, Spheres uses the caller's " +
-                        "name or number, plus when the call started and how long it lasted.",
-                    "What Spheres never does: read your other notifications or messages, " +
-                        "listen to calls, or look at your call history. Call details stay on your device and are " +
-                        "only used to add an interaction for someone you already have in Spheres.",
-                    "Only calls over 10 minutes count. You can turn this off here, or any " +
-                        "time in Android's notification access settings.",
-                )
-            ) {
+            for (text in strings.callsDisclosure) {
                 Text(text = text, style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted))
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
-        PixelButton(text = "Continue", size = ButtonSize.LG, fullWidth = true, onClick = onAccept)
-        PixelTextButton("Not now", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
+        PixelButton(text = strings.continueLabel, size = ButtonSize.LG, fullWidth = true, onClick = onAccept)
+        PixelTextButton(strings.notNow, modifier = Modifier.fillMaxWidth(), onClick = onCancel)
     }
 }

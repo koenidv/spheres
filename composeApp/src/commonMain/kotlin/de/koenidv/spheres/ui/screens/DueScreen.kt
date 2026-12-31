@@ -4,6 +4,7 @@ import de.koenidv.spheres.domain.lists
 import de.koenidv.spheres.domain.inUse
 import de.koenidv.spheres.domain.has
 import de.koenidv.spheres.domain.BIRTHDAY_BLOCK
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
 import androidx.compose.ui.semantics.contentDescription
@@ -127,26 +128,14 @@ private fun startOfToday(now: Long): Long {
     return Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
 }
 
-private fun dueText(due: DueInfo, label: String): String {
-    val n = due.daysLeft
-    val whenText = if (due.status == DueStatus.OVERDUE) {
-        if (n >= 0) "due today" else "${-n} ${if (-n == 1) "day" else "days"} overdue"
-    } else {
-        if (n == 1) "due tomorrow" else "due in $n days"
-    }
-    return "$whenText · $label"
-}
+private fun dueText(due: DueInfo, label: String): String =
+    "${strings.dueText(due.daysLeft, overdue = due.status == DueStatus.OVERDUE)} · $label"
 
 private fun followUpText(ts: Long, now: Long = currentTimeMillis()): Pair<String, Color?> {
     val tz = systemTimeZone()
     val todayStart = Instant.fromEpochMilliseconds(now).toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
     val n = floor((ts - todayStart).toDouble() / DAY).toInt()
-    return when {
-        n < 0 -> Pair("Get back to them · ${-n} ${if (-n == 1) "day" else "days"} overdue", DangerText)
-        n == 0 -> Pair("Get back to them today", DangerText)
-        n == 1 -> Pair("Get back to them tomorrow", null)
-        else -> Pair("Get back to them in $n days", null)
-    }
+    return Pair(strings.followUpText(n), if (n <= 0) DangerText else null)
 }
 
 @Composable
@@ -239,9 +228,9 @@ fun DueScreen(
 
     val waiting = overdue.size + soon.filter { it.due.status == DueStatus.SOON }.size
     val subtitle = if (waiting == 0) {
-        "Nobody's waiting. Enjoy your day!"
+        strings.nobodyWaiting
     } else {
-        "$waiting ${if (waiting == 1) "person would" else "people would"} love to hear from you."
+        strings.waitingForYou(waiting)
     }
 
     val caughtUp = overdue.isEmpty() && soon.isEmpty() && suggestions.isEmpty() && birthdays.isEmpty() && followUps.isEmpty() && listItems.isEmpty()
@@ -269,7 +258,7 @@ fun DueScreen(
                 .padding(bottom = LocalBottomChromeInset.current)
         ) {
             ScreenHeader(
-                title = "Check-ins",
+                title = strings.checkIns,
                 subtitle = subtitle
             )
 
@@ -294,7 +283,7 @@ fun DueScreen(
                                 ) {
                                     PixelIcon(name = IconName.PHONE, size = 16.dp, tint = Ink)
                                     Text(
-                                        text = "Long call with ${prompt.contactName}",
+                                        text = strings.longCallWith(prompt.contactName),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(
@@ -308,7 +297,7 @@ fun DueScreen(
                                     PixelIconButton(icon = IconName.CLOSE, tint = Ink.copy(alpha = 0.45f), onClick = { SpheresStore.dismissUnlinkedCallPrompt(prompt.contactId) })
                                 }
                                 Text(
-                                    text = "You talked for ${prompt.durationMinutes} minutes! Who is ${prompt.contactName}? Pick them once and future calls count by themselves.",
+                                    text = strings.whoWasThat(prompt.durationMinutes, prompt.contactName),
                                     style = TextStyle(
                                         fontFamily = SansFontFamily(),
                                         fontSize = 14.sp,
@@ -321,7 +310,7 @@ fun DueScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     PixelButton(
-                                        text = "Pick person",
+                                        text = strings.pickPerson,
                                         variant = ButtonVariant.PRIMARY,
                                         size = ButtonSize.SM,
                                         onClick = {
@@ -336,7 +325,7 @@ fun DueScreen(
                                         }
                                     )
                                     PixelButton(
-                                        text = "Don't ask again",
+                                        text = strings.dontAskAgain,
                                         variant = ButtonVariant.SECONDARY,
                                         size = ButtonSize.SM,
                                         onClick = { SpheresStore.ignoreUnlinkedContact(prompt.contactId) }
@@ -391,7 +380,7 @@ fun DueScreen(
                             }
                             Spacer(modifier = Modifier.height(20.dp))
                             Text(
-                                text = "All caught up",
+                                text = strings.allCaughtUp,
                                 style = TextStyle(
                                     fontFamily = PixelFontFamily(),
                                     fontSize = 24.sp,
@@ -401,9 +390,9 @@ fun DueScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = if (people.any { it.intervalDays != null }) {
-                                    "Your people are happy. Go enjoy your day!"
+                                    strings.peopleAreHappy
                                 } else {
-                                    "Choose how often you want to see someone and we'll nudge you here."
+                                    strings.chooseHowOften
                                 },
                                 style = TextStyle(
                                     fontFamily = SansFontFamily(),
@@ -419,7 +408,7 @@ fun DueScreen(
             }
 
             if (followUps.isNotEmpty()) {
-                SectionTitle("Follow-ups", Modifier.padding(horizontal = 16.dp), count = followUps.size)
+                SectionTitle(strings.followUps, Modifier.padding(horizontal = 16.dp), count = followUps.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -437,14 +426,14 @@ fun DueScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    RowAction(IconName.SNOOZE, "Remind me tomorrow") { SpheresStore.setFollowUp(person.id, 1) }
-                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
+                                    RowAction(IconName.SNOOZE, strings.remindTomorrow) { SpheresStore.setFollowUp(person.id, 1) }
+                                    RowAction(IconName.CHECK, strings.checkIn, strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 }
                             },
-                            swipeRight = SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
+                            swipeRight = SwipeAction(strings.checkIn, IconName.CHECK, CHECK_IN_COLOR) {
                                 SpheresStore.quickCheckIn(person.id)
                             },
-                            swipeLeft = SwipeAction("Tomorrow", IconName.SNOOZE, LATER_COLOR) {
+                            swipeLeft = SwipeAction(strings.tomorrow, IconName.SNOOZE, LATER_COLOR) {
                                 SpheresStore.setFollowUp(person.id, 1)
                             }
                         )
@@ -453,7 +442,7 @@ fun DueScreen(
             }
 
             if (listItems.isNotEmpty()) {
-                SectionTitle("From your lists", Modifier.padding(horizontal = 16.dp), count = listItems.size)
+                SectionTitle(strings.fromYourLists, Modifier.padding(horizontal = 16.dp), count = listItems.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -463,7 +452,7 @@ fun DueScreen(
                         val dueAt = item.dueAt ?: continue
                         val markDone = {
                             SpheresStore.saveItem(item.copy(done = true))
-                            SpheresStore.showToast("Done!", undo = { SpheresStore.saveItem(item) })
+                            SpheresStore.showToast(strings.doneToast, undo = { SpheresStore.saveItem(item) })
                         }
                         key(item.id) {
                             DueRow(
@@ -472,8 +461,8 @@ fun DueScreen(
                                 sub = "${item.text} · ${relativeDays(dueAt, now)}",
                                 subColor = if (dueAt < todayStart) DangerText else Muted,
                                 onOpen = { onNavigate("/people/${person.id}") },
-                                actions = { RowAction(IconName.CHECK, "Done", strong = true, onClick = markDone) },
-                                swipeRight = SwipeAction("Done", IconName.CHECK, CHECK_IN_COLOR, markDone)
+                                actions = { RowAction(IconName.CHECK, strings.done, strong = true, onClick = markDone) },
+                                swipeRight = SwipeAction(strings.done, IconName.CHECK, CHECK_IN_COLOR, markDone)
                             )
                         }
                     }
@@ -481,7 +470,7 @@ fun DueScreen(
             }
 
             if (overdue.isNotEmpty()) {
-                SectionTitle("Overdue", Modifier.padding(horizontal = 16.dp), count = overdue.size)
+                SectionTitle(strings.overdue, Modifier.padding(horizontal = 16.dp), count = overdue.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -499,14 +488,14 @@ fun DueScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    RowAction(IconName.SNOOZE, "Wait 3 days") { SpheresStore.snooze(person.id, 3) }
-                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
+                                    RowAction(IconName.SNOOZE, strings.waitThreeDays) { SpheresStore.snooze(person.id, 3) }
+                                    RowAction(IconName.CHECK, strings.checkIn, strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 }
                             },
-                            swipeRight = SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
+                            swipeRight = SwipeAction(strings.checkIn, IconName.CHECK, CHECK_IN_COLOR) {
                                 SpheresStore.quickCheckIn(person.id)
                             },
-                            swipeLeft = SwipeAction("3 days", IconName.SNOOZE, LATER_COLOR) {
+                            swipeLeft = SwipeAction(strings.threeDays, IconName.SNOOZE, LATER_COLOR) {
                                 SpheresStore.snooze(person.id, 3)
                             }
                         )
@@ -515,7 +504,7 @@ fun DueScreen(
             }
 
             if (soon.isNotEmpty()) {
-                SectionTitle("Coming up", Modifier.padding(horizontal = 16.dp), count = soon.size)
+                SectionTitle(strings.comingUp, Modifier.padding(horizontal = 16.dp), count = soon.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -533,14 +522,14 @@ fun DueScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    RowAction(IconName.SNOOZE, "Wait 3 days") { SpheresStore.snooze(person.id, 3) }
-                                    RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
+                                    RowAction(IconName.SNOOZE, strings.waitThreeDays) { SpheresStore.snooze(person.id, 3) }
+                                    RowAction(IconName.CHECK, strings.checkIn, strong = true) { SpheresStore.quickCheckIn(person.id) }
                                 }
                             },
-                            swipeRight = SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
+                            swipeRight = SwipeAction(strings.checkIn, IconName.CHECK, CHECK_IN_COLOR) {
                                 SpheresStore.quickCheckIn(person.id)
                             },
-                            swipeLeft = SwipeAction("3 days", IconName.SNOOZE, LATER_COLOR) {
+                            swipeLeft = SwipeAction(strings.threeDays, IconName.SNOOZE, LATER_COLOR) {
                                 SpheresStore.snooze(person.id, 3)
                             }
                         )
@@ -550,7 +539,7 @@ fun DueScreen(
 
             if (birthdays.isNotEmpty()) {
                 val hasDates = birthdays.any { it.date != null }
-                SectionTitle(if (hasDates) "Dates" else "Birthdays", Modifier.padding(horizontal = 16.dp), count = birthdays.size)
+                SectionTitle(if (hasDates) strings.dates else strings.birthdays, Modifier.padding(horizontal = 16.dp), count = birthdays.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -561,30 +550,16 @@ fun DueScreen(
                         val turns = row.turns
                         val date = row.date
                         val past = inDays < 0
-                        val whenText = if (past) {
-                            if (-inDays == 1) "yesterday" else "${-inDays} days ago"
-                        } else {
-                            when (inDays) {
-                                0 -> "today"
-                                1 -> "tomorrow"
-                                else -> "in $inDays days"
-                            }
-                        }
                         val giftsCount = if (date == null) person.gifts.count { !it.done } else 0
                         val sub = if (date != null) {
-                            val years = if (turns != null && turns > 0) " · $turns ${if (turns == 1) "year" else "years"}" else ""
-                            "${date.label} · $whenText$years"
+                            val years = if (turns != null && turns > 0) " · ${strings.years(turns)}" else ""
+                            "${date.label} · ${strings.dayOffset(inDays)}$years"
                         } else {
                             val base = person.birthday?.let { formatBirthday(it.copy(year = null)) } ?: ""
-                            val age = if (turns != null) {
-                                if (past) "turned $turns " else "turns $turns "
-                            } else {
-                                if (past) "was " else ""
-                            }
                             val giftPart = if (giftsCount > 0 && !past) {
-                                " · $giftsCount gift ${if (giftsCount == 1) "idea" else "ideas"}"
+                                " · ${strings.giftIdeasCount(giftsCount)}"
                             } else ""
-                            "$base · $age$whenText$giftPart"
+                            "$base · ${strings.birthdayWhen(inDays, turns)}$giftPart"
                         }
 
                         key(person.id, date?.id) {
@@ -596,7 +571,7 @@ fun DueScreen(
                                 onOpen = { onNavigate("/people/${person.id}") },
                                 actions = {
                                     if (past || inDays == 0) {
-                                        RowAction(IconName.CHECK, "Check in", strong = true) { SpheresStore.quickCheckIn(person.id) }
+                                        RowAction(IconName.CHECK, strings.checkIn, strong = true) { SpheresStore.quickCheckIn(person.id) }
                                     } else {
                                         PixelIcon(
                                             name = if (date != null) IconName.CALENDAR else if (giftsCount > 0) IconName.GIFT else IconName.CAKE,
@@ -607,7 +582,7 @@ fun DueScreen(
                                     }
                                 },
                                 swipeRight = if (past || inDays == 0) {
-                                    SwipeAction("Check in", IconName.CHECK, CHECK_IN_COLOR) {
+                                    SwipeAction(strings.checkIn, IconName.CHECK, CHECK_IN_COLOR) {
                                         SpheresStore.quickCheckIn(person.id)
                                     }
                                 } else null
@@ -618,7 +593,7 @@ fun DueScreen(
             }
 
             if (suggestions.isNotEmpty()) {
-                SectionTitle("Keep in touch?", Modifier.padding(horizontal = 16.dp), count = suggestions.size)
+                SectionTitle(strings.keepInTouchQuestion, Modifier.padding(horizontal = 16.dp), count = suggestions.size)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -635,7 +610,7 @@ fun DueScreen(
 
                 if (suggestions.size > 4) {
                     PixelButton(
-                        text = if (showAllSuggestions) "Show fewer" else "Show ${suggestions.size - 4} more",
+                        text = if (showAllSuggestions) strings.showFewer else strings.showMore(suggestions.size - 4),
                         variant = ButtonVariant.SECONDARY,
                         fullWidth = true,
                         onClick = { showAllSuggestions = !showAllSuggestions },
@@ -750,13 +725,13 @@ private fun SuggestionRow(
     val met = events.filter { person.eventIds.contains(it.id) }
 
     val reasonText = if (sg.reason == SuggestionReason.NEW) {
-        "Added ${relativeDays(person.createdAt)} · no interaction yet"
+        strings.addedNoInteraction(relativeDays(person.createdAt))
     } else {
-        "Last interaction ${if (sg.last != null) relativeDays(sg.last) else "a while ago"}"
+        strings.lastInteraction(if (sg.last != null) relativeDays(sg.last) else strings.aWhileAgo)
     }
 
     SwipeRow(
-        left = SwipeAction("Dismiss", IconName.CLOSE, "#e36f73") {
+        left = SwipeAction(strings.dismiss, IconName.CLOSE, "#e36f73") {
             SpheresStore.dismissSuggestion(person.id)
         }
     ) {
@@ -848,7 +823,7 @@ private fun SuggestionRow(
                             color = parseHexColor(i.color),
                             onClick = {
                                 SpheresStore.keepInTouch(person.id, i.days)
-                                SpheresStore.showToast("${firstName(person.name)} is now on your radar")
+                                SpheresStore.showToast(strings.nowOnRadar(firstName(person.name)))
                             }
                         )
                     }

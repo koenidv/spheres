@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.intervalInfo
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.HalfYearlyGreen
 import de.koenidv.spheres.ui.theme.MonthlyPurple
 import de.koenidv.spheres.ui.theme.QuarterlyBlue
@@ -91,7 +92,7 @@ fun Universe(name: String, avatar: AvatarConfig?, people: List<Person>, onOpen: 
         }
         Box(
             modifier = Modifier
-                .semantics { contentDescription = "Change what you look like" }
+                .semantics { contentDescription = strings.changeYourLook }
                 .handCursor().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onEditSelf)
         ) {
             PixelAvatar(name = name, colorHex = "#9d7ce7", size = 72.dp, config = avatar)

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.PlatformNotifications
 import de.koenidv.spheres.platform.PlatformReminderItem
 import de.koenidv.spheres.platform.currentTimeMillis
@@ -75,14 +76,14 @@ fun computeSchedule(
             1 -> add(
                 id = "catchup:$day",
                 day = day,
-                title = "Time to catch up with ${firstName(due[0].name)}",
-                body = "A quick message or call will make their day.",
+                title = strings.timeToCatchUp(firstName(due[0].name)),
+                body = strings.catchUpText,
                 personId = due[0].id,
             )
             else -> add(
                 id = "catchup:$day",
                 day = day,
-                title = "${due.size} people would love to hear from you",
+                title = strings.manyWaiting(due.size),
                 body = joinNames(due.map { firstName(it.name) }),
             )
         }
@@ -91,7 +92,7 @@ fun computeSchedule(
     for (p in people) {
         val name = firstName(p.name)
         followUpDays[p.id]?.let { day ->
-            add("followup:${p.id}:$day", day, "Remember $name?", "You wanted to get back to them today.", p.id)
+            add("followup:${p.id}:$day", day, strings.rememberName(name), strings.followUpToday, p.id)
         }
         if (p.birthday != null) {
             val birthday = nextBirthday(p.birthday, now)
@@ -99,16 +100,16 @@ fun computeSchedule(
             add(
                 id = "bday:${p.id}:${day.year}",
                 day = day,
-                title = "${name}'s birthday is today",
-                body = if (birthday.turns != null) "They turn ${birthday.turns}! Time to send some love." else "Time to send some love.",
+                title = strings.birthdayToday(name),
+                body = strings.birthdayTodayText(birthday.turns),
             )
             val gifts = p.gifts.filter { !it.done }
             if (gifts.isNotEmpty()) {
                 add(
                     id = "gift:${p.id}:${day.year}",
                     day = day.minus(7, DateTimeUnit.DAY),
-                    title = "${name}'s birthday is in a week",
-                    body = "Your gift ideas: ${gifts.joinToString(", ") { it.text }}",
+                    title = strings.birthdayInAWeek(name),
+                    body = strings.yourGiftIdeas(gifts.joinToString(", ") { it.text }),
                 )
             }
         }
@@ -122,7 +123,7 @@ fun computeSchedule(
             id = "date:${d.id}:${day.year}",
             day = day,
             title = "$name: ${d.label}",
-            body = if ((next.turns ?: 0) > 0) "That's ${next.turns} ${if (next.turns == 1) "year" else "years"} today! Time to send some love." else "It's today. Time to send some love.",
+            body = strings.dateToday(next.turns ?: 0),
             personId = d.personId,
         )
     }
@@ -130,18 +131,14 @@ fun computeSchedule(
         val name = names[item.personId] ?: continue
         if (item.done || item.dueAt == null) continue
         val day = localDate(item.dueAt, tz)
-        add("item:${item.id}:$day", day, "$name: ${item.text}", "You wanted to think of this today.", item.personId)
+        add("item:${item.id}:$day", day, "$name: ${item.text}", strings.itemToday, item.personId)
     }
     return items.sortedBy { it.at }
 }
 
 private fun joinNames(names: List<String>): String {
     val rest = names.size - MAX_NAMES
-    return if (rest > 0) {
-        "${names.take(MAX_NAMES).joinToString(", ")} and $rest more"
-    } else {
-        "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
-    }
+    return if (rest > 0) strings.namesAndMore(names.take(MAX_NAMES), rest) else strings.namesAnd(names)
 }
 
 fun syncReminderSchedule(

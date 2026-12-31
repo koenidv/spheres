@@ -6,7 +6,7 @@ import de.koenidv.spheres.platform.sha256Hex
 const val MIN_PHONE_CALL_DURATION_SECONDS = 600L
 const val UNLINKED_CALL_NOTIFY_DURATION_SECONDS = 1800L
 
-private val PHONE_FACT_LABELS = setOf("phone", "mobile", "tel", "telephone")
+private val PHONE_FACT_LABELS = setOf("phone", "mobile", "tel", "telephone", "telefon", "handy", "mobil", "festnetz")
 
 fun normalizePhoneDigits(raw: String): String = raw.filter { it.isDigit() }
 

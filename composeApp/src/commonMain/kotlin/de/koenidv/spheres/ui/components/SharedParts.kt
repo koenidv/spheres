@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.readable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -319,7 +320,7 @@ fun EventCard(event: SocialEvent, metCount: Int, tags: List<Sphere>, onClick: ()
                     style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, color = Ink)
                 )
                 Text(
-                    text = "${formatDay(event.date)} · $metCount met",
+                    text = "${formatDay(event.date)} · ${strings.met(metCount)}",
                     style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Ink.copy(alpha = 0.6f))
                 )
                 if (tags.isNotEmpty()) {
@@ -377,7 +378,7 @@ fun DeleteDialog(title: String, text: String, confirmLabel: String, onCancel: ()
             fullWidth = true,
             onClick = onConfirm
         )
-        PixelTextButton("Cancel", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
+        PixelTextButton(strings.cancel, modifier = Modifier.fillMaxWidth(), onClick = onCancel)
     }
 }
 

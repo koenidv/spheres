@@ -2,6 +2,7 @@ package de.koenidv.spheres.ui.sheets
 
 import de.koenidv.spheres.domain.lists
 import de.koenidv.spheres.domain.OTHER_TYPE
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.readable
 import de.koenidv.spheres.domain.allInteractionTypes
 import de.koenidv.spheres.domain.isBuiltInType
@@ -103,7 +104,7 @@ import de.koenidv.spheres.ui.theme.PixelFontFamily
 
 private class TileOption<T>(val value: T, val label: String, val icon: IconName, val color: Color)
 
-private val NOTE = TileOption("note", "Note", IconName.NOTE, MonthlyPurple)
+private val NOTE get() = TileOption("note", strings.note, IconName.NOTE, MonthlyPurple)
 
 /** Changes something that was logged before, in the form it was logged with. */
 @Composable
@@ -125,7 +126,7 @@ fun LogSheet(
     val targetIds = sheet.personIds.ifEmpty { listOf(sheet.personId) }
     val selectedPeople = targetIds.mapNotNull { id -> state.people.firstOrNull { it.id == id } }
     val person = selectedPeople.firstOrNull()
-    val name = firstName(person?.name ?: "them")
+    val name = firstName(person?.name ?: strings.someone)
     val isGroup = selectedPeople.size > 1
     val isNote = sheet.mode == LogMode.NOTE
 
@@ -178,7 +179,7 @@ fun LogSheet(
             )
             if (changed != existing) {
                 SpheresStore.updateEntry(existing.id) { changed.copy(source = EDITED_BY_USER) }
-                SpheresStore.showToast("Saved")
+                SpheresStore.showToast(strings.saved)
             }
             SpheresStore.closeSheet()
         } else if (selectedPeople.isNotEmpty()) {
@@ -193,7 +194,7 @@ fun LogSheet(
                         createdAt = currentTimeMillis()
                     )
                 )
-                SpheresStore.showToast("Saved for $name")
+                SpheresStore.showToast(strings.nameForText(name))
                 SpheresStore.closeSheet()
             } else if (isNote && isGift && person != null) {
                 val newGift = Gift(
@@ -202,7 +203,7 @@ fun LogSheet(
                     done = false
                 )
                 SpheresStore.updatePerson(person.id) { it.copy(gifts = it.gifts + newGift) }
-                SpheresStore.showToast("Great idea! Saved for $name")
+                SpheresStore.showToast(strings.greatIdea(name))
                 SpheresStore.closeSheet()
             } else {
                 val at = when (whenChoice) {
@@ -225,9 +226,9 @@ fun LogSheet(
                 }
                 SpheresStore.showToast(
                     when {
-                        isNote -> "Got it, noted for $name"
-                        isGroup -> "Interaction with ${selectedPeople.size} people saved!"
-                        else -> "Interaction with $name saved!"
+                        isNote -> strings.notedFor(name)
+                        isGroup -> strings.groupSaved(selectedPeople.size)
+                        else -> strings.interactionSaved(name)
                     }
                 )
                 SpheresStore.closeSheet()
@@ -237,26 +238,26 @@ fun LogSheet(
 
     val others = selectedPeople.size - 2
     val titleText = when {
-        isNote && isGift && noteList?.addLabel != noteList?.name -> "A gift for $name"
+        isNote && isGift && noteList?.addLabel != noteList?.name -> strings.giftFor(name)
         isNote && noteList != null -> "${noteList.name} · $name"
-        isNote -> "A note about $name"
-        others == 0 -> "You, $name & ${firstName(selectedPeople[1].name)}"
-        others > 0 -> "You, $name & ${others + 1} more"
-        else -> "You & $name"
+        isNote -> strings.noteAbout(name)
+        others == 0 -> strings.youAndTwo(name, firstName(selectedPeople[1].name))
+        others > 0 -> strings.youAndMore(name, others + 1)
+        else -> strings.youAnd(name)
     }
     val lastAt = remember(state.entries, targetIds) {
         state.entries.filter { it.personId in targetIds && !it.kind.isNote }.maxOfOrNull { it.at }
     }
     val subtitle = when {
         existing != null -> when (existing.origin) {
-            EntryOrigin.CALL_DETECTION -> "Detected automatically"
-            EntryOrigin.ASSISTANT -> "Added by your assistant"
+            EntryOrigin.CALL_DETECTION -> strings.detectedAutomatically
+            EntryOrigin.ASSISTANT -> strings.addedByAssistant
             null -> relativeDays(existing.at).replaceFirstChar { it.uppercase() }
         }
-        isNote -> "Little things make big friendships"
-        isGroup -> "The more the merrier!"
-        lastAt == null -> "Your first one here!"
-        else -> relativeDays(lastAt).let { if (it == "today") "You already talked today" else "Last time was $it" }
+        isNote -> strings.littleThings
+        isGroup -> strings.theMoreTheMerrier
+        lastAt == null -> strings.yourFirstOne
+        else -> if (sameDay(lastAt, currentTimeMillis())) strings.alreadyTalkedToday else strings.lastTimeWas(relativeDays(lastAt))
     }
     val accent = parseHexColor(intervalInfo(person?.intervalDays).color)
 
@@ -322,11 +323,11 @@ fun LogSheet(
                 }
             )
 
-            Question("How was it?") {
+            Question(strings.howWasIt) {
                 MoodPicker(value = quality, onChange = { quality = it })
             }
 
-            Question("When?") {
+            Question(strings.whenWasIt) {
                 val pickDate = rememberDatePicker(initialDateMillis = dateMillis) {
                     dateMillis = it
                     whenChoice = "pick"
@@ -334,9 +335,9 @@ fun LogSheet(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val strong = remember { labelColors(Amber) }
                     listOf(
-                        "today" to "Today",
-                        "yesterday" to "Yesterday",
-                        "pick" to if (whenChoice == "pick") formatDay(dateMillis) else "Earlier…"
+                        "today" to strings.today,
+                        "yesterday" to strings.yesterday,
+                        "pick" to if (whenChoice == "pick") formatDay(dateMillis) else strings.earlier
                     ).forEach { (value, label) ->
                         val on = whenChoice == value
                         Tile(
@@ -357,10 +358,10 @@ fun LogSheet(
             value = text,
             onValueChange = { text = it },
             placeholder = when {
-                !isNote -> "Any stories to remember?"
+                !isNote -> strings.anyStories
                 noteList != null -> exampleFor(noteList.id)
-                noteChoice == "note" -> "Loves oat milk, hates Mondays…"
-                else -> "What would make $name smile?"
+                noteChoice == "note" -> strings.exampleNote
+                else -> strings.makeSmile(name)
             },
             minLines = if (isNote && noteChoice == "note") 4 else 2,
             modifier = Modifier.autoFocus(enabled = isNote && existing == null)
@@ -368,7 +369,7 @@ fun LogSheet(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelButton(
-                text = "Save",
+                text = strings.save,
                 icon = IconName.HEART,
                 size = ButtonSize.LG,
                 fullWidth = true,
@@ -376,7 +377,7 @@ fun LogSheet(
                 onClick = save
             )
             if (existing != null) {
-                DeleteButton(if (isNote) "Delete note" else "Delete interaction", onClick = {
+                DeleteButton(if (isNote) strings.deleteNote else strings.deleteInteraction, onClick = {
                     SpheresStore.closeSheet()
                     SpheresStore.deleteEntry(existing.id)
                 })

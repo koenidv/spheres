@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.pixelClickable
 import androidx.compose.ui.text.font.FontWeight
 import de.koenidv.spheres.ui.components.pixelFill
@@ -108,11 +109,11 @@ fun LinkContactPickPersonSheet(
             SpheresStore.logEntry(
                 personId = person.id,
                 kind = EntryKind.CALL,
-                text = "${sheet.durationMinutes} min call",
+                text = strings.callText(sheet.durationMinutes),
                 at = sheet.callStartedAt,
                 source = EntryOrigin.CALL_DETECTION.source,
             )
-            SpheresStore.showToast("Linked ${sheet.contactName} to ${person.name}")
+            SpheresStore.showToast(strings.linkedTo(sheet.contactName, person.name))
             SpheresStore.closeSheet()
         }
     )
@@ -168,13 +169,13 @@ private fun PersonPickerList(
         PixelTextInput(
             value = q,
             onValueChange = { q = it },
-            placeholder = "Search your people",
+            placeholder = strings.searchYourPeople,
             modifier = Modifier.autoFocus()
         )
 
         if (allowMultiSelect && selectedIds.isEmpty() && people.size > 1) {
             Text(
-                text = "Saw a few people? Hold a name to pick more.",
+                text = strings.holdToPickMore,
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
                     fontSize = 13.sp,
@@ -327,7 +328,7 @@ private fun PersonPickerList(
             if (list.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        text = if (people.isEmpty()) "Nobody here yet." else "No matches.",
+                        text = if (people.isEmpty()) strings.nobodyHereYet else strings.noMatchesDot,
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 15.sp,
@@ -350,9 +351,9 @@ private fun PersonPickerList(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 val label = if (selectedPeople.size == 1) {
-                    "Continue with ${firstName(selectedPeople[0].name)}"
+                    strings.continueWith(firstName(selectedPeople[0].name))
                 } else {
-                    "Continue (${selectedPeople.size} people)"
+                    strings.continueWithMany(selectedPeople.size)
                 }
                 PixelButton(
                     text = label,

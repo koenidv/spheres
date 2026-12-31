@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.hoverHighlight
 import de.koenidv.spheres.ui.components.MenuSubject
 import de.koenidv.spheres.ui.components.contextMenu
@@ -247,12 +248,9 @@ fun MapScreen(
     }
 
     val subtitle = when {
-        people.isEmpty() -> "Add people to see where they live."
-        located.isEmpty() -> "Tell us where someone lives to put them on the map."
-        else -> {
-            val base = "${located.size} ${if (located.size == 1) "person" else "people"} on the map"
-            if (missingCount > 0) "$base, $missingCount still missing" else base
-        }
+        people.isEmpty() -> strings.mapAddPeople
+        located.isEmpty() -> strings.mapTellUs
+        else -> strings.onTheMap(located.size, missingCount)
     }
 
     Box(
@@ -269,7 +267,7 @@ fun MapScreen(
                 .then(if (compact) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)
         ) {
             if (compact) {
-                ScreenHeader(title = "Map", subtitle = subtitle, onSubtitleClick = onSubtitleClick)
+                ScreenHeader(title = strings.map, subtitle = subtitle, onSubtitleClick = onSubtitleClick)
             }
 
             Box(
@@ -406,7 +404,7 @@ fun MapScreen(
                                         centerOnNextLocation = true
                                         SpheresStore.setShowUserLocation(true, refreshImmediately = true)
                                     } else {
-                                        SpheresStore.showToast("No problem, your location stays private")
+                                        SpheresStore.showToast(strings.locationStaysPrivate)
                                     }
                                 }
                             } else {
@@ -443,7 +441,7 @@ fun MapScreen(
                         lift = 3.dp,
                         enabled = false
                     ) {
-                        ScreenHeader(title = "Map", subtitle = subtitle, onSubtitleClick = onSubtitleClick)
+                        ScreenHeader(title = strings.map, subtitle = subtitle, onSubtitleClick = onSubtitleClick)
                     }
                 }
 
@@ -575,15 +573,15 @@ private fun EmptyMapCard(hasPeople: Boolean, modifier: Modifier = Modifier) {
         ) {
             PixelIcon(name = IconName.PIN, size = 18.dp, tint = Ink)
             Text(
-                text = "Nobody on the map yet",
+                text = strings.nobodyOnMap,
                 style = TextStyle(fontFamily = PixelFontFamily(), fontSize = 20.sp, color = Ink)
             )
         }
         Text(
             text = if (hasPeople) {
-                "Open someone and tap “City” to pin them here."
+                strings.mapPinHint
             } else {
-                "Once you add people and tell Spheres where they live, they show up here."
+                strings.mapEmptyHint
             },
             style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
         )
@@ -650,19 +648,19 @@ private fun UserLocationOverlay(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "You are here",
+                        text = strings.youAreHere,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
                     )
                     Text(
-                        text = "Fresh every time you open the map",
+                        text = strings.freshLocation,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, color = Muted)
                     )
                 }
-                PixelButton(text = "Hide", variant = ButtonVariant.SECONDARY, size = ButtonSize.SM, onClick = onHideLocation)
+                PixelButton(text = strings.hide, variant = ButtonVariant.SECONDARY, size = ButtonSize.SM, onClick = onHideLocation)
             }
         }
     }

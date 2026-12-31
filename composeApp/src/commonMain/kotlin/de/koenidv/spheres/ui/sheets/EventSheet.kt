@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
@@ -83,7 +84,7 @@ fun EventSheet(
                 color = color,
                 note = note.trim()
             )
-            SpheresStore.showToast("Saved")
+            SpheresStore.showToast(strings.saved)
             SpheresStore.closeSheet()
         }
     }
@@ -92,10 +93,10 @@ fun EventSheet(
         PixelTextInput(
             value = name,
             onValueChange = { name = it },
-            placeholder = "Event name"
+            placeholder = strings.eventName
         )
 
-        Field(label = "Date") {
+        Field(label = strings.dateLabel) {
             DatePickerField(
                 dateMillis = dateMillis,
                 onDateSelected = { dateMillis = it }
@@ -103,7 +104,7 @@ fun EventSheet(
         }
 
         if (spheres.isNotEmpty()) {
-            Field(label = "Spheres") {
+            Field(label = strings.spheres) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -122,7 +123,7 @@ fun EventSheet(
 
         ColorField(value = color, onChange = { color = it })
 
-        Field(label = "Note (optional)") {
+        Field(label = strings.noteOptional) {
             PixelTextArea(
                 value = note,
                 onValueChange = { note = it }
@@ -130,7 +131,7 @@ fun EventSheet(
         }
 
         PixelButton(
-            text = "Save",
+            text = strings.save,
             size = ButtonSize.LG,
             fullWidth = true,
             enabled = name.isNotBlank(),
@@ -165,7 +166,7 @@ fun EventSheet(
                         }
                     }
                     Text(
-                        text = "Also delete the ${if (onlyHere == 1) "person" else "$onlyHere people"} you only met here",
+                        text = strings.alsoDeletePeople(onlyHere),
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontSize = 15.sp,
@@ -176,7 +177,7 @@ fun EventSheet(
             }
 
             // The page of the event leaves by itself
-            DeleteButton("Delete event", onClick = {
+            DeleteButton(strings.deleteEvent, onClick = {
                 SpheresStore.closeSheet()
                 SpheresStore.deleteEvent(existing.id, withPeopleOnlyHere = alsoPeople)
             })

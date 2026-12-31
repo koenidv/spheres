@@ -2,6 +2,7 @@
 
 package de.koenidv.spheres.platform
 
+import de.koenidv.spheres.i18n.strings
 import org.w3c.dom.events.WheelEvent
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +22,7 @@ import kotlin.coroutines.resumeWithException
 
 // ---- JS interop helpers ----
 
+private fun jsLanguages(): String = js("(navigator.languages || [navigator.language]).join(',')")
 private fun jsNow(): Double = js("Date.now()")
 private fun jsUuid(): String = js("crypto.randomUUID()")
 private fun jsStorageGet(key: String): String? = js("window.localStorage.getItem(key)")
@@ -131,6 +133,8 @@ actual fun PointerEvent.scrolledBy(density: Density): Offset {
 }
 
 actual fun haptic(kind: Haptic) {}
+actual fun systemLanguages(): List<String> = jsLanguages().split(',')
+
 actual fun currentTimeMillis(): Long = jsNow().toLong()
 actual fun randomUuid(): String = jsUuid()
 
@@ -278,7 +282,7 @@ actual object PlatformBilling {
     actual suspend fun queryProduct(productId: String): BillingProductInfo =
         BillingProductInfo(productId, "", isStoreConnected = false)
     actual suspend fun purchaseUnlimited(productId: String): PurchaseOutcome =
-        PurchaseOutcome.Error("Purchases are only available in the iOS and Android apps")
+        PurchaseOutcome.Error(strings.purchaseOnPhone)
     actual suspend fun restorePurchases(productId: String): RestoreOutcome = RestoreOutcome.NotFound
 }
 

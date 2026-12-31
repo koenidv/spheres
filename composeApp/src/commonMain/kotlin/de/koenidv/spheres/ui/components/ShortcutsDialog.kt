@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.isWebPlatform
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Line
@@ -32,39 +33,39 @@ private data class ShortcutGroup(val title: String, val rows: List<ShortcutRow>)
 private fun shortcutGroups(web: Boolean): List<ShortcutGroup> {
     val mod = "⌘"
     return if (web) listOf(
-        ShortcutGroup("Create", listOf(
-            ShortcutRow(listOf("N"), "New person"),
-            ShortcutRow(listOf("L"), "Log interaction"),
+        ShortcutGroup(strings.create, listOf(
+            ShortcutRow(listOf("N"), strings.newPerson),
+            ShortcutRow(listOf("L"), strings.logInteraction),
         )),
-        ShortcutGroup("Go to", listOf(
-            ShortcutRow(listOf("G", "R"), "Radar"),
-            ShortcutRow(listOf("G", "D"), "Due"),
-            ShortcutRow(listOf("G", "S"), "Spheres"),
-            ShortcutRow(listOf("G", "M"), "Map"),
-            ShortcutRow(listOf("/"), "Search people"),
-            ShortcutRow(listOf(","), "Settings"),
+        ShortcutGroup(strings.goTo, listOf(
+            ShortcutRow(listOf("G", "R"), strings.radar),
+            ShortcutRow(listOf("G", "D"), strings.due),
+            ShortcutRow(listOf("G", "S"), strings.spheres),
+            ShortcutRow(listOf("G", "M"), strings.map),
+            ShortcutRow(listOf("/"), strings.searchPeople),
+            ShortcutRow(listOf(","), strings.settings),
         )),
-        ShortcutGroup("Navigate", listOf(
-            ShortcutRow(listOf("↑", "↓"), "Move through the list"),
-            ShortcutRow(listOf("Esc"), "Close, or go back"),
-            ShortcutRow(listOf("?"), "Show this list"),
+        ShortcutGroup(strings.navigate, listOf(
+            ShortcutRow(listOf("↑", "↓"), strings.moveThroughList),
+            ShortcutRow(listOf("Esc"), strings.closeOrBack),
+            ShortcutRow(listOf("?"), strings.showThisList),
         )),
     ) else listOf(
-        ShortcutGroup("Create", listOf(
-            ShortcutRow(listOf(mod, "N"), "New person"),
-            ShortcutRow(listOf(mod, "L"), "Log interaction"),
+        ShortcutGroup(strings.create, listOf(
+            ShortcutRow(listOf(mod, "N"), strings.newPerson),
+            ShortcutRow(listOf(mod, "L"), strings.logInteraction),
         )),
-        ShortcutGroup("Go to", listOf(
-            ShortcutRow(listOf(mod, "1"), "Radar"),
-            ShortcutRow(listOf(mod, "2"), "Due"),
-            ShortcutRow(listOf(mod, "3"), "Spheres"),
-            ShortcutRow(listOf(mod, "4"), "Map"),
-            ShortcutRow(listOf(mod, "F"), "Search people"),
-            ShortcutRow(listOf(mod, ","), "Settings"),
+        ShortcutGroup(strings.goTo, listOf(
+            ShortcutRow(listOf(mod, "1"), strings.radar),
+            ShortcutRow(listOf(mod, "2"), strings.due),
+            ShortcutRow(listOf(mod, "3"), strings.spheres),
+            ShortcutRow(listOf(mod, "4"), strings.map),
+            ShortcutRow(listOf(mod, "F"), strings.searchPeople),
+            ShortcutRow(listOf(mod, ","), strings.settings),
         )),
-        ShortcutGroup("Navigate", listOf(
-            ShortcutRow(listOf("↑", "↓"), "Move through the list"),
-            ShortcutRow(listOf("Esc"), "Close, or go back"),
+        ShortcutGroup(strings.navigate, listOf(
+            ShortcutRow(listOf("↑", "↓"), strings.moveThroughList),
+            ShortcutRow(listOf("Esc"), strings.closeOrBack),
         )),
     )
 }
@@ -89,12 +90,12 @@ private fun KeyCap(text: String) {
 
 @Composable
 fun ShortcutsDialog(onClose: () -> Unit) {
-    PixelAlert("Keyboard shortcuts", onDismiss = onClose, maxWidth = 440.dp) {
+    PixelAlert(strings.keyboardShortcuts, onDismiss = onClose, maxWidth = 440.dp) {
         Text(
             text = if (isWebPlatform) {
-                "Press a key anywhere outside a text field. For \"go to\" shortcuts, press G first, then the letter."
+                strings.shortcutsWebHint
             } else {
-                "Hold ⌘ (or Ctrl) and press the key. Arrow keys and Esc work on their own."
+                strings.shortcutsHint
             },
             style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, lineHeight = 22.sp, color = Muted)
         )
@@ -126,6 +127,6 @@ fun ShortcutsDialog(onClose: () -> Unit) {
                 }
             }
         }
-        PixelButton(text = "Got it", size = ButtonSize.LG, fullWidth = true, onClick = onClose)
+        PixelButton(text = strings.gotIt, size = ButtonSize.LG, fullWidth = true, onClick = onClose)
     }
 }

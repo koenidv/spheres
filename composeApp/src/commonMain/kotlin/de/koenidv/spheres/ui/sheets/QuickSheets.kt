@@ -2,6 +2,7 @@ package de.koenidv.spheres.ui.sheets
 
 import de.koenidv.spheres.domain.detailsToAsk
 import de.koenidv.spheres.domain.contentId
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.DeleteButton
 import de.koenidv.spheres.ui.components.SheetForm
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ fun AboutSheet(sheet: SheetState.AboutEdit) {
         PixelTextArea(
             value = text,
             onValueChange = { text = it },
-            placeholder = "What are they like? What do they love?",
+            placeholder = strings.exampleAbout,
             minLines = 4,
             maxLines = 10,
             modifier = Modifier.autoFocus()
@@ -94,7 +95,7 @@ fun GiftSheet(sheet: SheetState.GiftEdit) {
                 )
             }
         },
-        deleteLabel = "Delete gift idea",
+        deleteLabel = strings.deleteGiftIdea,
         onDelete = if (gift == null) null else {
             { SpheresStore.deleteGift(person.id, gift) }
         }
@@ -102,7 +103,7 @@ fun GiftSheet(sheet: SheetState.GiftEdit) {
         PixelTextArea(
             value = text,
             onValueChange = { text = it },
-            placeholder = "What would make ${firstName(person.name)} smile?",
+            placeholder = strings.makeSmile(firstName(person.name)),
             minLines = 2,
             modifier = Modifier.autoFocus()
         )
@@ -122,12 +123,12 @@ fun FactSheet(sheet: SheetState.FactEdit) {
         changed = label != (fact?.label ?: sheet.label.orEmpty()) || value != fact?.value.orEmpty(),
         canSave = value.isNotBlank(),
         onSave = {
-            val next = Fact(id = fact?.id ?: randomUuid(), label = label.trim().ifEmpty { "Detail" }, value = value.trim())
+            val next = Fact(id = fact?.id ?: randomUuid(), label = label.trim().ifEmpty { strings.detail }, value = value.trim())
             SpheresStore.updatePerson(person.id) { p ->
                 p.copy(facts = if (fact == null) p.facts + next else p.facts.map { if (it.id == next.id) next else it })
             }
         },
-        deleteLabel = "Delete detail",
+        deleteLabel = strings.deleteDetail,
         onDelete = if (fact == null) null else {
             { SpheresStore.deleteFact(person.id, fact) }
         }
@@ -136,7 +137,7 @@ fun FactSheet(sheet: SheetState.FactEdit) {
             PixelTextInput(
                 value = label,
                 onValueChange = { label = it },
-                placeholder = "What is it about?",
+                placeholder = strings.whatIsItAbout,
                 modifier = Modifier.autoFocus(enabled = fact == null && sheet.label == null)
             )
             val suggestions = remember {
@@ -163,7 +164,7 @@ fun FactSheet(sheet: SheetState.FactEdit) {
             PixelTextArea(
                 value = value,
                 onValueChange = { value = it },
-                placeholder = "What should you remember?",
+                placeholder = strings.whatToRemember,
                 minLines = 2,
                 modifier = Modifier.autoFocus(enabled = fact != null || sheet.label != null || labelPicked)
             )
@@ -186,7 +187,7 @@ fun ItemSheet(sheet: SheetState.ItemEdit) {
                     ?: ListItem(randomUuid(), sheet.personId, sheet.listId, text.trim(), dueAt = dueAt, createdAt = currentTimeMillis())
             )
         },
-        deleteLabel = "Delete",
+        deleteLabel = strings.delete,
         onDelete = item?.let { { SpheresStore.deleteItem(it) } }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +201,7 @@ fun ItemSheet(sheet: SheetState.ItemEdit) {
             val due = dueAt
             if (due == null) {
                 val pickDay = rememberDatePicker(initialDateMillis = currentTimeMillis() + 7 * DAY) { dueAt = it }
-                SmallAction(IconName.CALENDAR, "Remind me on a day", onClick = pickDay)
+                SmallAction(IconName.CALENDAR, strings.remindOnADay, onClick = pickDay)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     DatePickerField(dateMillis = due, onDateSelected = { dueAt = it }, modifier = Modifier.weight(1f))
@@ -211,7 +212,7 @@ fun ItemSheet(sheet: SheetState.ItemEdit) {
     }
 }
 
-private val SUGGESTED_DATES = listOf("Wedding anniversary", "Name day", "Child's birthday", "The day we met")
+private val SUGGESTED_DATES get() = with(strings) { listOf(weddingAnniversary, nameDay, childsBirthday, dayWeMet) }
 
 /** What someone has in a text block. Without a text there's nothing to keep. */
 @Composable
@@ -227,7 +228,7 @@ fun TextSheet(sheet: SheetState.TextEdit) {
                 item?.copy(text = text.trim()) ?: ListItem(id, sheet.personId, sheet.blockId, text.trim(), createdAt = currentTimeMillis())
             )
         },
-        deleteLabel = "Delete",
+        deleteLabel = strings.delete,
         onDelete = item?.let { { SpheresStore.deleteItem(it) } }
     ) {
         PixelTextArea(
@@ -271,14 +272,14 @@ fun DateSheet(sheet: SheetState.DateEdit) {
                 )
             )
         },
-        deleteLabel = "Delete date",
+        deleteLabel = strings.deleteDate,
         onDelete = date?.let { { SpheresStore.deleteDate(it) } }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (block == null && sheet.label == null) PixelTextInput(
                 value = label,
                 onValueChange = { label = it },
-                placeholder = "What happens that day?",
+                placeholder = strings.whatHappens,
                 modifier = Modifier.autoFocus(enabled = date == null)
             )
             if (label.isBlank()) {
@@ -289,12 +290,12 @@ fun DateSheet(sheet: SheetState.DateEdit) {
             val shown = day
             if (shown == null) {
                 val pickDay = rememberDatePicker(initialDateMillis = currentTimeMillis()) { day = it }
-                SmallAction(IconName.CALENDAR, "Pick the day", onClick = pickDay)
+                SmallAction(IconName.CALENDAR, strings.pickTheDay, onClick = pickDay)
             } else {
                 DatePickerField(dateMillis = shown, onDateSelected = { day = it })
             }
             Text(
-                text = "We'll remind you every year. The year it started tells how long it's been.",
+                text = strings.yearlyReminder,
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
             )
         }
@@ -316,7 +317,7 @@ private fun QuickForm(
         content()
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelButton(
-                text = "Save",
+                text = strings.save,
                 size = ButtonSize.LG,
                 fullWidth = true,
                 enabled = canSave,
@@ -324,7 +325,7 @@ private fun QuickForm(
                     haptic(Haptic.SUCCESS)
                     if (changed) {
                         onSave()
-                        SpheresStore.showToast("Saved")
+                        SpheresStore.showToast(strings.saved)
                     }
                     SpheresStore.closeSheet()
                 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.cropSquareAvatarJpeg
 import de.koenidv.spheres.platform.decodeImageBitmap
 import de.koenidv.spheres.ui.theme.Ink
@@ -165,7 +166,7 @@ fun PhotoCropDialog(
                 }
 
                 Text(
-                    text = "Crop photo",
+                    text = strings.cropPhoto,
                     style = TextStyle(
                         fontFamily = PixelFontFamily(),
                         fontSize = 20.sp,
@@ -188,7 +189,7 @@ fun PhotoCropDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (canReset) "Reset" else "",
+                        text = if (canReset) strings.reset else "",
                         style = TextStyle(
                             fontFamily = SansFontFamily(),
                             fontWeight = FontWeight.Medium,
@@ -382,9 +383,9 @@ fun PhotoCropDialog(
             ) {
                 Text(
                     text = when {
-                        bitmap == null -> "This photo can't be opened. Try another one?"
-                        failed -> "That didn't work. Try again?"
-                        else -> "Drag to move, pinch to zoom"
+                        bitmap == null -> strings.cantOpenPhoto
+                        failed -> strings.didntWork
+                        else -> strings.dragAndPinch
                     },
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
@@ -397,7 +398,7 @@ fun PhotoCropDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CropActionButton(
-                        text = "Cancel",
+                        text = strings.cancel,
                         fill = Color(0xFF2E2E2E),
                         shadow = Color(0xFF1C1C1C),
                         textColor = Color.White,
@@ -407,7 +408,7 @@ fun PhotoCropDialog(
                     )
                     if (bitmap != null) {
                         CropActionButton(
-                            text = if (cropping) "Cropping…" else "Use photo",
+                            text = if (cropping) strings.cropping else strings.usePhoto,
                             fill = Color.White,
                             shadow = accentColor,
                             textColor = Ink,

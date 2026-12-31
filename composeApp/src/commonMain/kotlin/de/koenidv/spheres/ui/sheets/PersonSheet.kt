@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.domain.detailsToAsk
 import de.koenidv.spheres.ui.components.iconNamed
@@ -193,9 +194,9 @@ class PersonDraft(
 
     val title: String
         get() = when {
-            subView == PersonSubView.AVATAR -> "Their look"
-            existing == null -> "New person"
-            else -> "Edit person"
+            subView == PersonSubView.AVATAR -> strings.theirLook
+            existing == null -> strings.newPerson
+            else -> strings.editPerson
         }
 
     /** A photo can take a while to upload, and the sheet may be closed by then. */
@@ -260,7 +261,7 @@ class PersonDraft(
                 batch = fresh
             } else if (valid.isNotEmpty()) {
                 SpheresStore.showToast(
-                    if (valid.size == 1) "Already one of your people" else "They're all here already"
+                    strings.alreadyYours(valid.size)
                 )
             }
         }
@@ -273,7 +274,7 @@ class PersonDraft(
             val currentBatch = batch
             val cleanGifts = gifts.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
             val cleanFacts = facts
-                .map { it.copy(label = it.label.trim().ifEmpty { "Detail" }, value = it.value.trim()) }
+                .map { it.copy(label = it.label.trim().ifEmpty { strings.detail }, value = it.value.trim()) }
                 .filter { it.value.isNotEmpty() }
             if (existing != null) {
                 if (name.isNotBlank() && !saving) {
@@ -308,9 +309,9 @@ class PersonDraft(
                             haptic(Haptic.SUCCESS)
                             if (city.isNotBlank() && lat == null) SpheresStore.geocodeMissingCities()
                             if (isOpen()) SpheresStore.closeSheet()
-                            SpheresStore.showToast("Saved")
+                            SpheresStore.showToast(strings.saved)
                         } else {
-                            val problem = result.exceptionOrNull()?.message ?: "Couldn't save that. Try again?"
+                            val problem = result.exceptionOrNull()?.message ?: strings.couldntSave
                             if (isOpen()) errorText = problem else SpheresStore.showToast(problem)
                         }
                     }
@@ -337,7 +338,7 @@ class PersonDraft(
                     }
                     SpheresStore.geocodeMissingCities()
                     haptic(Haptic.SUCCESS)
-                    SpheresStore.showToast("Added ${currentBatch.size} ${if (currentBatch.size == 1) "person" else "people"}")
+                    SpheresStore.showToast(strings.addedPeople(currentBatch.size))
                     SpheresStore.closeSheet()
                 }
             } else {
@@ -372,7 +373,7 @@ class PersonDraft(
                             SpheresStore.geocodeMissingCities()
                         }
                         haptic(Haptic.SUCCESS)
-                        SpheresStore.showToast("Added $n")
+                        SpheresStore.showToast(strings.addedName(n))
                         SpheresStore.closeSheet()
                     }
                 }
@@ -418,7 +419,7 @@ class PersonDraft(
                     val personPreview = remember(name, interval, avatar, photoUrl, cleanCity, address, country, lat, lng) {
                         Person(
                             id = "__draft__",
-                            name = name.trim().ifEmpty { "New" },
+                            name = name.trim().ifEmpty { strings.new },
                             intervalDays = interval,
                             avatar = face,
                             photoUrl = photoUrl,
@@ -436,7 +437,7 @@ class PersonDraft(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         SubViewHeader(
-                            title = "Location",
+                            title = strings.location,
                             onBack = { subView = PersonSubView.FORM }
                         )
                         LocationEditor(
@@ -446,7 +447,7 @@ class PersonDraft(
                             initialPrecision = if (address != null) PlaceKind.ADDRESS else PlaceKind.CITY,
                             hasExistingLocation = hasLoc,
                             existingLocationLabel = existingLabel,
-                            saveLabel = "Done",
+                            saveLabel = strings.done,
                             onSavePlace = { newCity, newAddress, newCountry, newLat, newLng ->
                                 city = newCity.orEmpty()
                                 address = newAddress
@@ -481,7 +482,7 @@ class PersonDraft(
                                 verticalArrangement = Arrangement.spacedBy(20.dp)
                             ) {
                                 if (currentBatch != null) {
-                                    Field(label = "${currentBatch.size} from contacts") {
+                                    Field(label = strings.fromContacts(currentBatch.size)) {
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -522,7 +523,7 @@ class PersonDraft(
                                         }
                                         if (skipped > 0) {
                                             Text(
-                                                text = "$skipped already here, so we skipped ${if (skipped == 1) "them" else "those"}.",
+                                                text = strings.skippedPeople(skipped),
                                                 style = TextStyle(
                                                     fontFamily = SansFontFamily(),
                                                     fontSize = 13.sp,
@@ -536,7 +537,7 @@ class PersonDraft(
                                             Spacer(modifier = Modifier.height(10.dp))
                                             PixelPanel(color = Amber) {
                                                 Text(
-                                                    text = "That's $over more than your $FREE_CONNECTIONS_LIMIT free spots. Tap someone above to leave them out, or get Unlimited.",
+                                                    text = strings.tooMany(over, FREE_CONNECTIONS_LIMIT),
                                                     style = TextStyle(
                                                         fontFamily = SansFontFamily(),
                                                         fontSize = 13.sp,
@@ -549,20 +550,20 @@ class PersonDraft(
                                     }
                                 } else {
                                     LookScene(accentHex, accentColor, onClick = { openView(PersonSubView.AVATAR) }) {
-                                        SceneButton(IconName.EDIT, "Look", Modifier.align(Alignment.TopEnd)) { openView(PersonSubView.AVATAR) }
+                                        SceneButton(IconName.EDIT, strings.look, Modifier.align(Alignment.TopEnd)) { openView(PersonSubView.AVATAR) }
                                     }
                                     val change = contact
                                     val linkedName = when (change) {
                                         is ContactChange.Link -> change.name
                                         ContactChange.Unlink -> null
-                                        ContactChange.Keep -> if (linkedBefore) existing?.contactName ?: "your phone contact" else null
+                                        ContactChange.Keep -> if (linkedBefore) existing?.contactName ?: strings.yourPhoneContact else null
                                     }
                                     RowGroup {
                                         row("name") {
                                             PixelTextInput(
                                                 value = name,
                                                 onValueChange = { name = it },
-                                                placeholder = "What's their name?",
+                                                placeholder = strings.theirName,
                                                 modifier = Modifier
                                                     .height(56.dp)
                                                     .autoFocus(enabled = remember { existing == null && name.isBlank() })
@@ -576,14 +577,14 @@ class PersonDraft(
                                     }
                                 }
 
-                                Question("How often do you want to talk?") {
+                                Question(strings.howOftenToTalk) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         val rhythms = allRhythms
                                         // A rhythm that was deleted since stays pickable for as long as they have it
                                         val extra = interval?.takeIf { d -> rhythms.none { it.days == d } }
                                         (rhythms.map { Triple<Int?, String, String>(it.days, it.label, it.color) } +
                                             listOfNotNull(extra?.let { Triple<Int?, String, String>(it, rhythmText(it), UNTRACKED_COLOR) }) +
-                                            Triple(null, "Not now", UNTRACKED_COLOR))
+                                            Triple(null, strings.noRhythmTile, UNTRACKED_COLOR))
                                             .let { tileRows(it) }
                                             .forEach { row ->
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -605,7 +606,7 @@ class PersonDraft(
                                 }
 
                                 if (spheres.isNotEmpty()) {
-                                    Question("Part of a sphere?") {
+                                    Question(strings.partOfASphere) {
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -623,7 +624,7 @@ class PersonDraft(
                                         }
                                         if (viaEvents.isNotEmpty()) {
                                             Text(
-                                                text = "The ones with a balloon come from an event.",
+                                                text = strings.viaEvent,
                                                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, lineHeight = 18.sp, color = Muted),
                                                 modifier = Modifier.padding(top = 8.dp)
                                             )
@@ -641,7 +642,7 @@ class PersonDraft(
                                     val place = listOfNotNull(address, city.trim().ifEmpty { null }).joinToString(", ")
                                     val bday = birthday
                                     val custom = state.customization
-                                    Question(if (existing == null) "Anything else?" else "Good to know") {
+                                    Question(if (existing == null) strings.anythingElse else strings.goodToKnow) {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             RowGroup {
                                                 if (place.isNotEmpty()) row("place") {
@@ -664,7 +665,7 @@ class PersonDraft(
                                                         InlineInput(
                                                             value = note,
                                                             onValueChange = { note = it },
-                                                            placeholder = "What are they like? What do they love?",
+                                                            placeholder = strings.exampleAbout,
                                                             modifier = Modifier.autoFocus(enabled = focusNote)
                                                         )
                                                     }
@@ -675,7 +676,7 @@ class PersonDraft(
                                                             InlineInput(
                                                                 value = g.text,
                                                                 onValueChange = { v -> gifts = gifts.map { if (it.id == g.id) it.copy(text = v) else it } },
-                                                                placeholder = "What would make them smile?",
+                                                                placeholder = strings.makeThemSmile,
                                                                 modifier = Modifier.autoFocus(enabled = focusValue == g.id)
                                                             )
                                                         }
@@ -703,9 +704,9 @@ class PersonDraft(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                if (place.isEmpty()) SmallAction(IconName.PIN, "City", tint = strongOnTint(QuarterlyBlue)) { openView(PersonSubView.LOCATION) }
-                                                if (bday == null && custom.has(BIRTHDAY_BLOCK)) SmallAction(IconName.CAKE, "Birthday", tint = strongOnTint(Amber), onClick = openBirthdayPicker)
-                                                if (!noteOpen && custom.has(ABOUT_BLOCK)) SmallAction(IconName.HEART, "About them", tint = strongOnTint(MonthlyPurple)) {
+                                                if (place.isEmpty()) SmallAction(IconName.PIN, strings.city, tint = strongOnTint(QuarterlyBlue)) { openView(PersonSubView.LOCATION) }
+                                                if (bday == null && custom.has(BIRTHDAY_BLOCK)) SmallAction(IconName.CAKE, strings.birthday, tint = strongOnTint(Amber), onClick = openBirthdayPicker)
+                                                if (!noteOpen && custom.has(ABOUT_BLOCK)) SmallAction(IconName.HEART, strings.aboutThem, tint = strongOnTint(MonthlyPurple)) {
                                                     focusNote = true
                                                     noteOpen = true
                                                 }
@@ -714,7 +715,7 @@ class PersonDraft(
                                                     gifts = gifts + gift
                                                     focusValue = gift.id
                                                 } }
-                                                if (custom.has(DETAILS_BLOCK)) SmallAction(IconName.PLUS, "Detail") {
+                                                if (custom.has(DETAILS_BLOCK)) SmallAction(IconName.PLUS, strings.detail) {
                                                     val fact = Fact(id = randomUuid(), label = "", value = "")
                                                     facts = facts + fact
                                                     focusLabel = fact.id
@@ -726,7 +727,7 @@ class PersonDraft(
 
                                 if (existing != null) {
                                     // The page they were on leaves by itself
-                                    DeleteButton("Delete person", enabled = !saving, onClick = {
+                                    DeleteButton(strings.deletePerson, enabled = !saving, onClick = {
                                         SpheresStore.closeSheet()
                                         SpheresStore.deletePerson(existing.id)
                                     })
@@ -743,10 +744,10 @@ class PersonDraft(
                         }
                         PixelButton(
                             text = when {
-                                existing != null -> if (saving) "Saving…" else "Save"
-                                batchExceedsLimit -> withPrice("Get Unlimited", state.unlimitedPrice)
-                                currentBatch != null -> "Add ${currentBatch.size} ${if (currentBatch.size == 1) "person" else "people"}"
-                                else -> "Add person"
+                                existing != null -> if (saving) strings.saving else strings.save
+                                batchExceedsLimit -> withPrice(strings.getUnlimited, state.unlimitedPrice)
+                                currentBatch != null -> strings.addPeople(currentBatch.size)
+                                else -> strings.addPerson
                             },
                             icon = if (batchExceedsLimit) IconName.SPARKLE else null,
                             size = ButtonSize.LG,
@@ -770,7 +771,7 @@ class PersonDraft(
             } else Modifier
             Box(modifier = frame) {
                 AvatarRender(
-                    name = name.trim().ifEmpty { "New" },
+                    name = name.trim().ifEmpty { strings.new },
                     colorHex = accentHex,
                     config = face,
                     photoUrl = photoUrl,
@@ -787,7 +788,7 @@ class PersonDraft(
 
     @Composable
     private fun Look(accentHex: String, accentColor: Color) {
-        val shownName = name.trim().ifEmpty { "New" }
+        val shownName = name.trim().ifEmpty { strings.new }
         // What they look like without any changes
         val own = defaultAvatarConfig(existing?.name ?: shownName)
         val current = face ?: own
@@ -807,18 +808,18 @@ class PersonDraft(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         LookScene(accentHex, accentColor, onClick = { if (source != null) cropping = source else pickPhoto() }) {
                             if (!hasPhoto) {
-                                SceneButton(IconName.SPARKLE, "Shuffle", Modifier.align(Alignment.TopEnd)) {
+                                SceneButton(IconName.SPARKLE, strings.shuffle, Modifier.align(Alignment.TopEnd)) {
                                     haptic()
                                     change(randomAvatarConfig())
                                 }
                             } else if (source != null) {
-                                SceneButton(IconName.EDIT, "Crop", Modifier.align(Alignment.TopEnd)) { cropping = source }
+                                SceneButton(IconName.EDIT, strings.crop, Modifier.align(Alignment.TopEnd)) { cropping = source }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SmallAction(IconName.CAMERA, if (hasPhoto) "Other photo" else "Use a photo", Modifier.weight(1f), onClick = pickPhoto)
+                            SmallAction(IconName.CAMERA, if (hasPhoto) strings.otherPhoto else strings.usePhotoInstead, Modifier.weight(1f), onClick = pickPhoto)
                             if (hasPhoto) {
-                                SmallAction(IconName.USER, "Pixel face", Modifier.weight(1f)) {
+                                SmallAction(IconName.USER, strings.pixelFace, Modifier.weight(1f)) {
                                     photoUrl = null
                                     photoBytes = null
                                     photoBitmap = null
@@ -832,7 +833,7 @@ class PersonDraft(
                 BottomFade(lookScroll, Modifier.align(Alignment.BottomCenter))
             }
             PixelButton(
-                text = "Done",
+                text = strings.done,
                 size = ButtonSize.LG,
                 fullWidth = true,
                 onClick = { subView = PersonSubView.FORM }
@@ -963,7 +964,7 @@ private fun FilledRow(
 @Composable
 private fun ContactRow(linkedName: String?, onPick: () -> Unit, onUnlink: () -> Unit) {
     if (linkedName != null) {
-        ExtraRow(IconName.CHECK, "Linked to $linkedName", HalfYearlyGreen, onClick = onPick, onClear = onUnlink)
+        ExtraRow(IconName.CHECK, strings.linkedToContact(linkedName), HalfYearlyGreen, onClick = onPick, onClear = onUnlink)
         return
     }
     Row(
@@ -977,7 +978,7 @@ private fun ContactRow(linkedName: String?, onPick: () -> Unit, onUnlink: () -> 
     ) {
         PixelIcon(name = IconName.PHONE, size = 20.dp, tint = Ink)
         Text(
-            text = "Link contact",
+            text = strings.linkContact,
             style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink),
             modifier = Modifier.weight(1f)
         )
@@ -1002,14 +1003,14 @@ private fun FactRow(
                 InlineInput(
                     value = fact.label,
                     onValueChange = { onChange(fact.copy(label = it)) },
-                    placeholder = "What is it about?",
+                    placeholder = strings.whatIsItAbout,
                     modifier = Modifier.autoFocus(enabled = focusLabel),
                     small = true
                 )
                 InlineInput(
                     value = fact.value,
                     onValueChange = { onChange(fact.copy(value = it)) },
-                    placeholder = "What should you remember?",
+                    placeholder = strings.whatToRemember,
                     modifier = Modifier.autoFocus(enabled = focusValue)
                 )
             }

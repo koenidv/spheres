@@ -4,6 +4,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.theme.labelColors
 import androidx.compose.ui.focus.onFocusChanged
@@ -903,7 +904,7 @@ fun ToastHost(
                 )
                 if (currentToast.undo != null) {
                     Text(
-                        text = "UNDO",
+                        text = strings.undo,
                         maxLines = 1,
                         softWrap = false,
                         style = TextStyle(

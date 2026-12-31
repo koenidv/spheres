@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import de.koenidv.spheres.data.LogMode
 import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.PixelSheet
 
 @Composable
@@ -56,32 +57,32 @@ fun SheetHost(
     }
 
     val focusManager = LocalFocusManager.current
-    val nameOf = { id: String -> firstName(state.people.firstOrNull { it.id == id }?.name ?: "them") }
+    val nameOf = { id: String -> firstName(state.people.firstOrNull { it.id == id }?.name ?: strings.someone) }
     val title = when (activeSheet) {
         is SheetState.AddPerson, is SheetState.EditPerson -> draft?.title
-        is SheetState.AboutEdit -> "About ${nameOf(activeSheet.personId)}"
+        is SheetState.AboutEdit -> strings.aboutName(nameOf(activeSheet.personId))
         is SheetState.GiftEdit -> {
             val list = state.customization.giftList
-            if (list == null || list.addLabel != list.name) "A gift for ${nameOf(activeSheet.personId)}" else "${list.name} · ${nameOf(activeSheet.personId)}"
+            if (list == null || list.addLabel != list.name) strings.giftFor(nameOf(activeSheet.personId)) else "${list.name} · ${nameOf(activeSheet.personId)}"
         }
-        is SheetState.FactEdit -> "Remember about ${nameOf(activeSheet.personId)}"
+        is SheetState.FactEdit -> strings.rememberAbout(nameOf(activeSheet.personId))
         is SheetState.ItemEdit -> state.customization.blocks.firstOrNull { it.id == activeSheet.listId }?.name?.let { "$it · ${nameOf(activeSheet.personId)}" }
-        is SheetState.MyFace -> "This is you"
+        is SheetState.MyFace -> strings.thisIsYou
         is SheetState.TextEdit -> state.customization.blocks.firstOrNull { it.id == activeSheet.blockId }?.name?.let { "$it · ${nameOf(activeSheet.personId)}" }
         is SheetState.DateEdit -> {
             val name = state.customization.blocks.firstOrNull { it.id == activeSheet.blockId }?.name ?: activeSheet.label
-            if (name != null) "$name · ${nameOf(activeSheet.personId)}" else "A day for ${nameOf(activeSheet.personId)}"
+            if (name != null) "$name · ${nameOf(activeSheet.personId)}" else strings.dayFor(nameOf(activeSheet.personId))
         }
-        is SheetState.BlockEdit -> if (activeSheet.blockId != null) "Edit block" else "New block"
-        is SheetState.RhythmEdit -> if (activeSheet.days != null) "Edit rhythm" else "New rhythm"
-        is SheetState.InteractionTypeEdit -> if (activeSheet.typeId != null) "Edit type" else "New type"
-        is SheetState.SphereEdit -> if (activeSheet.sphereId != null) "Edit sphere" else "New sphere"
-        is SheetState.EventEdit -> "Edit event"
-        is SheetState.LocationEdit -> "Location"
-        is SheetState.MissingLocations -> "Missing location"
-        is SheetState.PickPerson -> if (activeSheet.then == LogMode.NOTE) "A note about…" else "Who was it?"
-        is SheetState.LinkContact -> "Who is ${activeSheet.contactName}?"
-        is SheetState.Assistant -> "AI assistant"
+        is SheetState.BlockEdit -> if (activeSheet.blockId != null) strings.editBlock else strings.newBlock
+        is SheetState.RhythmEdit -> if (activeSheet.days != null) strings.editRhythm else strings.newRhythm
+        is SheetState.InteractionTypeEdit -> if (activeSheet.typeId != null) strings.editType else strings.newType
+        is SheetState.SphereEdit -> if (activeSheet.sphereId != null) strings.editSphere else strings.newSphere
+        is SheetState.EventEdit -> strings.editEvent
+        is SheetState.LocationEdit -> strings.location
+        is SheetState.MissingLocations -> strings.missingLocation
+        is SheetState.PickPerson -> if (activeSheet.then == LogMode.NOTE) strings.noteAboutWho else strings.whoWasIt
+        is SheetState.LinkContact -> strings.whoIs(activeSheet.contactName)
+        is SheetState.Assistant -> strings.assistant
         else -> null
     }
 

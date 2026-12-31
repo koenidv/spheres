@@ -1,5 +1,7 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.strings
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -48,11 +50,13 @@ data class Fact(
 )
 
 @Serializable
-enum class Quality(val value: String, val symbol: String, val label: String, val weight: Double) {
-    @SerialName("bad") BAD("bad", "-", "Rough", 0.5),
-    @SerialName("regular") REGULAR("regular", "+", "Okay", 1.0),
-    @SerialName("good") GOOD("good", "++", "Good", 1.5),
-    @SerialName("amazing") AMAZING("amazing", "+++", "Amazing", 2.0);
+enum class Quality(val value: String, val symbol: String, private val text: Strings.() -> String, val weight: Double) {
+    @SerialName("bad") BAD("bad", "-", { qualityBad }, 0.5),
+    @SerialName("regular") REGULAR("regular", "+", { qualityRegular }, 1.0),
+    @SerialName("good") GOOD("good", "++", { qualityGood }, 1.5),
+    @SerialName("amazing") AMAZING("amazing", "+++", { qualityAmazing }, 2.0);
+
+    val label: String get() = strings.text()
 
     companion object {
         fun fromValue(value: String?): Quality = when (value) {

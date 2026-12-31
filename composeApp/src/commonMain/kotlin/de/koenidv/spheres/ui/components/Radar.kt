@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.window.PopupPositionProvider
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.labelColors
 import de.koenidv.spheres.ui.theme.mixColors
 import androidx.compose.ui.layout.onSizeChanged
@@ -313,15 +314,15 @@ data class RadarInterval(
     val colorHex: String
 )
 
-val DEFAULT_RADAR_INTERVALS = INTERVALS.map { RadarInterval(it.days, it.label, it.color) }
+val DEFAULT_RADAR_INTERVALS get() = INTERVALS.map { RadarInterval(it.days, it.label, it.color) }
 
 /** Where people without a rhythm are, if they're on the radar at all. Days is 0, which no rhythm has. */
-val UNTRACKED_RING = RadarInterval(0, "No rhythm", UNTRACKED_COLOR)
+val UNTRACKED_RING get() = RadarInterval(0, strings.noRhythm, UNTRACKED_COLOR)
 
 private fun statusLabel(status: DueStatus): String = when (status) {
-    DueStatus.OVERDUE -> "Overdue"
-    DueStatus.SOON -> "Due soon"
-    DueStatus.OK -> "On track"
+    DueStatus.OVERDUE -> strings.overdue
+    DueStatus.SOON -> strings.dueSoon
+    DueStatus.OK -> strings.onTrack
 }
 
 /**
@@ -496,7 +497,7 @@ internal fun AddPersonCell(color: Color, width: Dp, height: Dp, avatar: Dp, onCl
                 PixelIcon(name = IconName.PLUS, size = 24.dp, tint = color)
             }
             Text(
-                text = "Add",
+                text = strings.addToRing,
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
                     fontWeight = FontWeight.SemiBold,
@@ -754,7 +755,7 @@ internal fun RadarPersonContent(
     if (hovered) {
         HoverTooltip(
             name = person.name,
-            detail = if (person.intervalDays == null) "No rhythm" else "${statusLabel(person.status)} · ${band.label}"
+            detail = if (person.intervalDays == null) strings.noRhythm else "${statusLabel(person.status)} · ${band.label}"
         )
     }
     val selection by animateFloatAsState(

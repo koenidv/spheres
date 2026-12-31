@@ -3,6 +3,8 @@ package de.koenidv.spheres.ui.components
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.defaultMinSize
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.strings
 import kotlin.math.max
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -35,11 +37,13 @@ import de.koenidv.spheres.ui.theme.Coral
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Line
 
-enum class BottomNavTab(val label: String, val icon: IconName) {
-    RADAR("Radar", IconName.RADAR),
-    DUE("Due", IconName.BELL),
-    SPHERES("Spheres", IconName.USERS),
-    MAP("Map", IconName.MAP)
+enum class BottomNavTab(private val text: Strings.() -> String, val icon: IconName) {
+    RADAR({ radar }, IconName.RADAR),
+    DUE({ due }, IconName.BELL),
+    SPHERES({ spheres }, IconName.USERS),
+    MAP({ map }, IconName.MAP);
+
+    val label: String get() = strings.text()
 }
 
 @Composable
@@ -196,7 +200,7 @@ internal fun CountBadge(count: Int, modifier: Modifier = Modifier, large: Boolea
             .defaultMinSize(size, size)
             .pixelFill(BadgeShape, Coral)
             .padding(horizontal = if (large) 7.dp else 4.dp)
-            .clearAndSetSemantics { contentDescription = "$count waiting" },
+            .clearAndSetSemantics { contentDescription = strings.waiting(count) },
         contentAlignment = Alignment.Center
     ) {
         Text(

@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.tintColor
 import de.koenidv.spheres.ui.theme.MonthlyPurple
 import androidx.compose.runtime.Composable
@@ -20,11 +21,11 @@ internal fun AssistantRow() {
     LookRow(
         icon = IconName.CHAT,
         color = MonthlyPurple,
-        title = "AI assistant",
+        title = strings.assistant,
         subtitle = when {
-            !state.isUnlimited -> "It can look things up and log for you. Comes with Unlimited."
-            access?.connected == true -> access.lastUsedAt?.let { "Connected · last used ${relativeDays(it)}" } ?: "Connected · waiting for its first visit"
-            else -> "Let it look things up and log interactions for you"
+            !state.isUnlimited -> strings.assistantLocked
+            access?.connected == true -> access.lastUsedAt?.let { strings.assistantLastUsed(relativeDays(it)) } ?: strings.assistantFirstVisit
+            else -> strings.assistantPitch
         },
         fill = tintColor(MonthlyPurple, 22)
     ) { SpheresStore.openSheet(SheetState.Assistant) }

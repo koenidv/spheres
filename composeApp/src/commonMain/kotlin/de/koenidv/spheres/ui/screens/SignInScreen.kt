@@ -1,6 +1,7 @@
 package de.koenidv.spheres.ui.screens
 
 import de.koenidv.spheres.domain.DEFAULT_RHYTHMS
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.isWebPlatform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -194,7 +195,7 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                 if (msg != null && !msg.contains("cancel", ignoreCase = true)) {
                     println("Spheres sign-in failed: $msg")
                     // The details only help in the log
-                    error = if (msg.contains("not available", ignoreCase = true)) msg else "Couldn't sign you in. Check your internet and try again."
+                    error = if (msg.contains("not available", ignoreCase = true)) msg else strings.signInFailed
                 }
             } finally {
                 busyProvider = null
@@ -204,7 +205,8 @@ fun SignInScreen(modifier: Modifier = Modifier) {
 
     val actions: @Composable () -> Unit = {
                 SignInProviderButton(
-                    label = "Sign in with Google",
+                    label = strings.signInGoogle,
+                    webLabel = strings.continueGoogle,
                     enabled = !busy,
                     loading = busyProvider == SignInProvider.GOOGLE,
                     onClick = { runSignIn(SignInProvider.GOOGLE) { SpheresStore.signIn() } }
@@ -214,7 +216,8 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                 if (isAppleSignInSupported()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     SignInProviderButton(
-                        label = "Sign in with Apple",
+                        label = strings.signInApple,
+                        webLabel = strings.continueApple,
                         enabled = !busy,
                         loading = busyProvider == SignInProvider.APPLE,
                         onClick = { runSignIn(SignInProvider.APPLE) { SpheresStore.signInWithApple() } }
@@ -251,7 +254,7 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Stay close to the people who matter.",
+                        text = strings.tagline,
                         style = TextStyle(fontFamily = SansFontFamily(), fontSize = 24.sp, lineHeight = 34.sp, color = Ink),
                         modifier = Modifier.widthIn(max = 420.dp)
                     )
@@ -274,7 +277,7 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Stay close to the people who matter.",
+                        text = strings.tagline,
                         style = TextStyle(fontFamily = SansFontFamily(), fontSize = 18.sp, lineHeight = 28.sp, color = Ink),
                         modifier = Modifier.width(280.dp)
                     )
@@ -368,6 +371,7 @@ private fun SignInArcs(modifier: Modifier, avatarSize: Dp, labelSize: TextUnit, 
 @Composable
 private fun SignInProviderButton(
     label: String,
+    webLabel: String,
     enabled: Boolean,
     loading: Boolean = false,
     onClick: () -> Unit,
@@ -388,7 +392,7 @@ private fun SignInProviderButton(
             ) {
                 SignInLoadingDots()
                 Text(
-                    text = if (isWebPlatform) label.replace("Sign in", "Continue") + "…" else "Signing in…",
+                    text = if (isWebPlatform) webLabel else strings.signingIn,
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontWeight = FontWeight.Medium,

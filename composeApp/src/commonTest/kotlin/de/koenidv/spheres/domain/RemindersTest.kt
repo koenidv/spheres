@@ -1,5 +1,8 @@
 package de.koenidv.spheres.domain
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.useLanguage
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -9,6 +12,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
 class RemindersTest {
+    @BeforeTest
+    fun inEnglish() = useLanguage(Strings())
+
 
     private fun time(day: Int, hour: Int, minute: Int = 0): Long =
         LocalDateTime(2026, 6, day, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()

@@ -2,6 +2,7 @@ package de.koenidv.spheres.ui.screens
 
 import de.koenidv.spheres.domain.allInteractionTypes
 import de.koenidv.spheres.domain.OTHER_TYPE
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.ListGap
 import de.koenidv.spheres.ui.components.SectionTitle
 import de.koenidv.spheres.ui.components.bleed
@@ -52,19 +53,19 @@ import de.koenidv.spheres.ui.components.rememberLiveNow
 /** What to show. [key] is what survives rotating the screen. */
 private class HistoryFilter(val key: String, val label: String, val matches: (Entry) -> Boolean)
 
-private val ALL_FILTER = HistoryFilter("ALL", "All") { true }
+private const val ALL_FILTER = "ALL"
 
-private val TRAILING_FILTERS = listOf(
-    HistoryFilter("NOTE", "Notes") { it.kind.isNote },
-    HistoryFilter("DETECTED", "Detected") { it.origin == EntryOrigin.CALL_DETECTION },
-    HistoryFilter("ASSISTANT", "By assistant") { it.origin == EntryOrigin.ASSISTANT },
+private fun trailingFilters() = listOf(
+    HistoryFilter("NOTE", strings.notes) { it.kind.isNote },
+    HistoryFilter("DETECTED", strings.detected) { it.origin == EntryOrigin.CALL_DETECTION },
+    HistoryFilter("ASSISTANT", strings.byAssistant) { it.origin == EntryOrigin.ASSISTANT },
 )
 
 /** Everything that was logged, with everyone, newest first. */
 @Composable
 fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
     val state by SpheresStore.state.collectAsState()
-    var picked by rememberSaveable { mutableStateOf(ALL_FILTER.key) }
+    var picked by rememberSaveable { mutableStateOf(ALL_FILTER) }
     val now = rememberLiveNow()
 
     val people = remember(state.people) { state.people.associateBy { it.id } }
@@ -73,15 +74,19 @@ fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
     }
     // Only offers what there is something of
     val types = allInteractionTypes
-    val filters = remember(all, types) {
+    val filters = remember(all, types, strings) {
         // "Other" says nothing on its own
         val own = types.filter { it != OTHER_TYPE }.map { t ->
-            val several = if (t.id == EntryKind.CALL.value && t.label == "Call" || t.id == EntryKind.MESSAGE.value && t.label == "Chat") "${t.label}s" else t.label
+            val several = when {
+                t.id == EntryKind.CALL.value && t.label == strings.call -> strings.calls
+                t.id == EntryKind.MESSAGE.value && t.label == strings.chat -> strings.chats
+                else -> t.label
+            }
             HistoryFilter("type:${t.id}", several) { it.type?.id == t.id }
         }
-        (listOf(ALL_FILTER) + own + TRAILING_FILTERS).filter { f -> f === ALL_FILTER || all.any(f.matches) }
+        listOf(HistoryFilter(ALL_FILTER, strings.all) { true }) + (own + trailingFilters()).filter { f -> all.any(f.matches) }
     }
-    val filter = filters.firstOrNull { it.key == picked } ?: ALL_FILTER
+    val filter = filters.firstOrNull { it.key == picked } ?: filters.first()
     val sections = remember(all, filter, now) { all.filter(filter.matches).groupBy { historySection(it.at, now) } }
 
     val list = rememberLazyListState()
@@ -99,17 +104,17 @@ fun HistoryScreen(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
         ) {
             item(key = "title") {
                 // The list has margins of its own
-                BackHeader("Interactions", onBack = { onNavigate("..") }, modifier = Modifier.bleed(16.dp))
+                BackHeader(strings.interactions, onBack = { onNavigate("..") }, modifier = Modifier.bleed(16.dp))
             }
             if (all.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
                         icon = IconName.CLOCK,
-                        title = "Nothing here yet",
-                        text = "Everything you log shows up here.",
+                        title = strings.nothingYet,
+                        text = strings.historyHint,
                         action = {
                             PixelButton(
-                                text = "Log interaction",
+                                text = strings.logInteraction,
                                 icon = IconName.CHAT,
                                 onClick = { SpheresStore.openSheet(SheetState.PickPerson(LogMode.INTERACTION)) }
                             )

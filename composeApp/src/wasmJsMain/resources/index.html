@@ -25,6 +25,12 @@
 <div id="splash"><i></i><i></i><i></i></div>
 <div id="unsupported">Your browser is too old for Spheres. Please use a current Chrome, Firefox, Edge or Safari.</div>
 <script>
+    // The app itself decides the same way, see systemLanguages()
+    var spoken = (navigator.languages || [navigator.language]).map(function (l) { return l.slice(0, 2).toLowerCase(); });
+    if (spoken.find(function (l) { return l === "de" || l === "en"; }) === "de") {
+        document.documentElement.lang = "de";
+        document.getElementById("unsupported").textContent = "Dein Browser ist zu alt für Spheres. Nimm bitte ein aktuelles Chrome, Firefox, Edge oder Safari.";
+    }
     var ok = typeof WebAssembly === "object" && typeof WebAssembly.Tag === "function" ||
              (typeof WebAssembly === "object" && typeof WebAssembly.validate === "function" &&
               WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0])));

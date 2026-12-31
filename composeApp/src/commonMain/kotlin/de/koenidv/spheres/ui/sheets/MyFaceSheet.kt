@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.SheetForm
 import de.koenidv.spheres.ui.components.HoldBackWhile
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,7 @@ internal const val MY_COLOR = "#9d7ce7"
 /** Shapes the user's own face, with the same options as for everyone else. */
 @Composable
 fun MyFaceSheet() {
-    val name = remember { SpheresStore.state.value.user?.name ?: "You" }
+    val name = remember { SpheresStore.state.value.user?.name ?: strings.you }
     // What they look like without any changes
     val own = remember { defaultAvatarConfig(name) }
     val before = remember { SpheresStore.state.value.profile.avatar ?: own }
@@ -40,13 +41,13 @@ fun MyFaceSheet() {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Scene(MonthlyPurple) {
                 PixelAvatar(name = name, colorHex = MY_COLOR, size = 148.dp, config = face)
-                SceneButton(IconName.SPARKLE, "Shuffle", Modifier.align(Alignment.TopEnd)) {
+                SceneButton(IconName.SPARKLE, strings.shuffle, Modifier.align(Alignment.TopEnd)) {
                     haptic()
                     face = randomAvatarConfig()
                 }
             }
             FaceOptions(name, MY_COLOR, face) { face = it }
-            PixelButton(text = "Save", size = ButtonSize.LG, fullWidth = true, onClick = {
+            PixelButton(text = strings.save, size = ButtonSize.LG, fullWidth = true, onClick = {
                 haptic(Haptic.SUCCESS)
                 if (face != before) SpheresStore.saveMyFace(face.takeIf { it != own })
                 SpheresStore.closeSheet()

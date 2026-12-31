@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.components
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.platform.haptic
 import androidx.compose.foundation.layout.heightIn
 import de.koenidv.spheres.domain.systemTimeZone
@@ -90,11 +91,6 @@ private val WeekdayRowHeight = 28.dp
 private val CalendarHeight = WeekdayRowHeight + DayCellHeight * 6
 private val DayShadow = Color(0xFF8A8A8A)
 
-private val MonthNames = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-)
-private val WeekdayLabels = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
 
 /** Pager page for a month, counted from January of [MinYear]. */
 internal fun monthPage(year: Int, month: Int): Int = (year - MinYear) * 12 + (month - 1)
@@ -243,7 +239,7 @@ private fun DatePickerContent(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         PickerHeader(
-            label = "${MonthNames[shownMonth - 1]} $shownYear",
+            label = "${strings.months[shownMonth - 1]} $shownYear",
             yearMode = yearMode,
             canGoBack = pagerState.currentPage > 0,
             canGoForward = pagerState.currentPage < PageCount - 1,
@@ -309,7 +305,7 @@ private fun DatePickerContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PixelButton(
-                text = "Today",
+                text = strings.today,
                 variant = ButtonVariant.SECONDARY,
                 size = ButtonSize.LG,
                 onClick = {
@@ -321,7 +317,7 @@ private fun DatePickerContent(
                 }
             )
             PixelButton(
-                text = "Done",
+                text = strings.done,
                 size = ButtonSize.LG,
                 fullWidth = true,
                 modifier = Modifier.weight(1f),
@@ -364,7 +360,7 @@ private fun PickerHeader(
                     text = text,
                     style = LocalPickerStyles.current.title,
                     modifier = Modifier.semantics {
-                        contentDescription = "$text, choose year"
+                        contentDescription = strings.chooseYear(text)
                     }
                 )
             }
@@ -403,7 +399,7 @@ private fun PickerHeader(
 private fun WeekdayRow() {
     val style = LocalPickerStyles.current.weekday
     Row(modifier = Modifier.fillMaxWidth().height(WeekdayRowHeight)) {
-        WeekdayLabels.forEachIndexed { index, label ->
+        strings.calendarWeekdays.forEachIndexed { index, label ->
             Box(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentAlignment = Alignment.Center
@@ -465,7 +461,7 @@ private fun DayCell(
             .size(DayFaceSize)
             .semantics {
                 this.selected = selected
-                contentDescription = "${date.dayOfMonth} ${MonthNames[date.monthNumber - 1]} ${date.year}"
+                contentDescription = strings.date(date.dayOfMonth, date.monthNumber, date.year)
             }
             .handCursor().clickable(
                 interactionSource = null,

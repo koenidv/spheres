@@ -75,6 +75,7 @@ import de.koenidv.spheres.data.SheetState
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.intervalInfo
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.DangerText
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.Muted
@@ -151,7 +152,7 @@ fun Modifier.contextMenu(subject: MenuSubject, avatarSize: Dp? = null, source: D
             source?.drag?.placed(source.personId, it, with(density) { (2.dp + (avatarSize ?: 0.dp) / 2).toPx() })
         }
         .semantics {
-            onLongClick(label = "Show options") {
+            onLongClick(label = strings.showOptions) {
                 open(null)
                 true
             }
@@ -255,11 +256,11 @@ private fun menuFor(
     clipboard: ClipboardManager,
     onNavigate: (String) -> Unit
 ): MenuContent? {
-    fun edit(sheet: SheetState) = MenuAction(IconName.EDIT, "Edit") { SpheresStore.openSheet(sheet) }
-    fun delete(run: () -> Unit) = MenuAction(IconName.TRASH, "Delete", danger = true, run = run)
-    fun copy(text: String) = MenuAction(IconName.NOTE, "Copy") {
+    fun edit(sheet: SheetState) = MenuAction(IconName.EDIT, strings.edit) { SpheresStore.openSheet(sheet) }
+    fun delete(run: () -> Unit) = MenuAction(IconName.TRASH, strings.delete, danger = true, run = run)
+    fun copy(text: String) = MenuAction(IconName.NOTE, strings.copy) {
         clipboard.setText(AnnotatedString(text))
-        SpheresStore.showToast("Copied")
+        SpheresStore.showToast(strings.copied)
     }
 
     return when (subject) {
@@ -267,21 +268,21 @@ private fun menuFor(
             val sphere = state.spheres.firstOrNull { it.id == subject.inSphere && it.id in person.sphereIds }
             val event = state.events.firstOrNull { it.id == subject.atEvent && it.id in person.eventIds }
             MenuContent(person.name, person = person, actions = listOfNotNull(
-                MenuAction(IconName.CHECK, "Check in") { SpheresStore.quickCheckIn(person.id) },
-                MenuAction(IconName.CHAT, "Log interaction") { SpheresStore.openSheet(SheetState.Log(person.id, LogMode.INTERACTION)) },
-                MenuAction(IconName.NOTE, "Add a note") { SpheresStore.openSheet(SheetState.Log(person.id, LogMode.NOTE)) },
-                MenuAction(IconName.SNOOZE, "Wait 3 days") { SpheresStore.snooze(person.id, 3) }.takeIf { person.intervalDays != null },
+                MenuAction(IconName.CHECK, strings.checkIn) { SpheresStore.quickCheckIn(person.id) },
+                MenuAction(IconName.CHAT, strings.logInteraction) { SpheresStore.openSheet(SheetState.Log(person.id, LogMode.INTERACTION)) },
+                MenuAction(IconName.NOTE, strings.addANote) { SpheresStore.openSheet(SheetState.Log(person.id, LogMode.NOTE)) },
+                MenuAction(IconName.SNOOZE, strings.waitThreeDays) { SpheresStore.snooze(person.id, 3) }.takeIf { person.intervalDays != null },
                 edit(SheetState.EditPerson(person.id)).takeIf { roomy },
                 sphere?.let {
-                    MenuAction(IconName.CLOSE, "Remove from sphere") {
+                    MenuAction(IconName.CLOSE, strings.removeFromSphere) {
                         SpheresStore.setMembership(person.id, it.id, false)
-                        SpheresStore.showToast("Removed from ${it.name}") { SpheresStore.setMembership(person.id, it.id, true) }
+                        SpheresStore.showToast(strings.removedFrom(it.name)) { SpheresStore.setMembership(person.id, it.id, true) }
                     }
                 },
                 event?.let {
-                    MenuAction(IconName.CLOSE, "Remove from event") {
+                    MenuAction(IconName.CLOSE, strings.removeFromEvent) {
                         SpheresStore.updatePerson(person.id) { p -> p.copy(eventIds = p.eventIds - it.id) }
-                        SpheresStore.showToast("Removed from ${it.name}") {
+                        SpheresStore.showToast(strings.removedFrom(it.name)) {
                             SpheresStore.updatePerson(person.id) { p -> p.copy(eventIds = p.eventIds - it.id + it.id) }
                         }
                     }
@@ -291,8 +292,8 @@ private fun menuFor(
         }
         is MenuSubject.OfSphere -> state.spheres.firstOrNull { it.id == subject.id }?.let { sphere ->
             MenuContent(sphere.name, listOf(
-                MenuAction(IconName.PLUS, "New person") { SpheresStore.openSheet(SheetState.AddPerson(sphereId = sphere.id)) },
-                MenuAction(IconName.PARTY, "New event") { onNavigate("/events/${SpheresStore.addEvent(sphereIds = listOf(sphere.id))}") },
+                MenuAction(IconName.PLUS, strings.newPerson) { SpheresStore.openSheet(SheetState.AddPerson(sphereId = sphere.id)) },
+                MenuAction(IconName.PARTY, strings.newEvent) { onNavigate("/events/${SpheresStore.addEvent(sphereIds = listOf(sphere.id))}") },
                 edit(SheetState.SphereEdit(sphere.id)),
                 delete { SpheresStore.deleteSphere(sphere.id) }
             ))

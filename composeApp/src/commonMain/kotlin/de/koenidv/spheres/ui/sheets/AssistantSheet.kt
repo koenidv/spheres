@@ -1,5 +1,7 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.ui.components.PixelDropdownItem
 import de.koenidv.spheres.ui.components.PixelDropdown
@@ -68,28 +70,30 @@ import kotlinx.coroutines.delay
 private val ConnectedGreen = parseHexColor("#3fbf9f")
 
 /** The assistants the app can walk the user through. The ChatGPT app is missing because it only accepts OAuth. */
-internal enum class AssistantTarget(val label: String, val action: String, val hint: String) {
+internal enum class AssistantTarget(val label: String, private val actionText: Strings.() -> String, private val hintText: Strings.() -> String) {
     OPENCLAW(
         "OpenClaw",
-        "Copy OpenClaw setup",
-        "Paste it into the terminal where OpenClaw runs, then restart OpenClaw."
+        { copyOpenClaw },
+        { openClawHint }
     ),
     CLAUDE(
         "Claude",
-        "Open Claude connectors",
-        "Add a custom connector with the address below. Choose API key to sign in, " +
-            "sent as Authorization: Bearer, and paste your key."
+        { openClaude },
+        { claudeHint }
     ),
     CLAUDE_CODE(
         "Claude Code",
-        "Copy Claude Code setup",
-        "Paste it into a terminal, then start a new Claude Code session."
+        { copyClaudeCode },
+        { claudeCodeHint }
     ),
     CODEX(
         "ChatGPT Codex",
-        "Copy Codex setup",
-        "Paste it into a terminal, then start a new Codex session. The ChatGPT app can't connect to Spheres yet."
+        { copyCodex },
+        { codexHint }
     );
+
+    val action: String get() = strings.actionText()
+    val hint: String get() = strings.hintText()
 
     /** Terminal command that sets this assistant up, or null when it's done in its own settings. Safe to run again. */
     fun setupCommand(token: String): String? = when (this) {
@@ -150,9 +154,9 @@ fun AssistantSheetContent(
     SheetForm {
         when {
             access == null -> {
-                BodyText(if (busy) "Just a second…" else "Couldn't reach your assistant settings. Are you online?")
+                BodyText(if (busy) strings.justASecond else strings.assistantOffline)
                 if (!busy) {
-                    PixelButton(text = "Try again", variant = ButtonVariant.SECONDARY, fullWidth = true, onClick = onRetry)
+                    PixelButton(text = strings.tryAgain, variant = ButtonVariant.SECONDARY, fullWidth = true, onClick = onRetry)
                 }
             }
 
@@ -160,14 +164,14 @@ fun AssistantSheetContent(
                 val replace = pending == PendingChange.REPLACE
                 BodyText(
                     if (replace) {
-                        "Your old key stops working. Set up your assistant again with the new one."
+                        strings.newKeyText
                     } else {
-                        "Your assistant can't get in anymore. Everything it added stays."
+                        strings.disconnectText
                     }
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     PixelButton(
-                        text = if (replace) "Get a new key" else "Disconnect",
+                        text = if (replace) strings.getANewKey else strings.disconnect,
                         variant = if (replace) ButtonVariant.PRIMARY else ButtonVariant.DANGER,
                         size = ButtonSize.LG,
                         fullWidth = true,
@@ -176,22 +180,22 @@ fun AssistantSheetContent(
                             if (replace) onCreate() else onRevoke()
                         }
                     )
-                    PixelTextButton("Cancel", onClick = { pending = null })
+                    PixelTextButton(strings.cancel, onClick = { pending = null })
                 }
             }
 
             !unlocked -> {
                 BodyText(
                     if (access.connected) {
-                        "Your assistant is taking a break. It comes with Unlimited."
+                        strings.assistantOnBreak
                     } else {
-                        "Connecting an assistant comes with Unlimited."
+                        strings.assistantNeedsUnlimited
                     }
                 )
-                PixelButton(text = "See Unlimited", icon = IconName.SPARKLE, size = ButtonSize.LG, fullWidth = true, onClick = onUnlock)
+                PixelButton(text = strings.seeUnlimited, icon = IconName.SPARKLE, size = ButtonSize.LG, fullWidth = true, onClick = onUnlock)
                 if (access.connected) {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        PixelTextButton("Disconnect", color = DangerText, enabled = !busy, onClick = { pending = PendingChange.TURN_OFF })
+                        PixelTextButton(strings.disconnect, color = DangerText, enabled = !busy, onClick = { pending = PendingChange.TURN_OFF })
                     }
                 }
             }
@@ -204,16 +208,15 @@ fun AssistantSheetContent(
                     ConnectionDetails(token)
                 } else {
                     BodyText(
-                        "Your key isn't saved on this phone. Get a new one to see it here. " +
-                            "The old one stops working then."
+                        strings.keyNotHere
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    PixelTextButton("New key", enabled = !busy, onClick = { pending = PendingChange.REPLACE })
-                    PixelTextButton("Disconnect", color = DangerText, enabled = !busy, onClick = { pending = PendingChange.TURN_OFF })
+                    PixelTextButton(strings.newKey, enabled = !busy, onClick = { pending = PendingChange.REPLACE })
+                    PixelTextButton(strings.disconnect, color = DangerText, enabled = !busy, onClick = { pending = PendingChange.TURN_OFF })
                 }
             }
         }
@@ -224,13 +227,13 @@ fun AssistantSheetContent(
 private fun Introduction(busy: Boolean, onCreate: () -> Unit) {
     PixelPanel(color = MonthlyPurple, raised = true) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            InfoRow(IconName.SEARCH, MonthlyPurple, "Can read everything", "People, notes, birthdays, places and history")
-            InfoRow(IconName.EDIT, WeeklyPink, "Can add and change", "Interactions, people, spheres and events")
-            InfoRow(IconName.CHAT, Amber, "Shares it with its AI", "What your assistant reads goes to the company behind it")
+            InfoRow(IconName.SEARCH, MonthlyPurple, strings.canRead, strings.canReadText)
+            InfoRow(IconName.EDIT, WeeklyPink, strings.canChange, strings.canChangeText)
+            InfoRow(IconName.CHAT, Amber, strings.sharesWithAi, strings.sharesWithAiText)
         }
     }
     PixelButton(
-        text = if (busy) "Connecting…" else "Connect assistant",
+        text = if (busy) strings.connecting else strings.connectAssistant,
         size = ButtonSize.LG,
         fullWidth = true,
         enabled = !busy,
@@ -278,7 +281,7 @@ private fun StatusLine(access: AssistantAccess) {
         val used = access.lastUsedAt
         Box(modifier = Modifier.size(8.dp).background(if (used != null) ConnectedGreen else Amber))
         Text(
-            text = if (used != null) "Connected · last used ${relativeDays(used)}" else "Waiting for your assistant",
+            text = if (used != null) strings.assistantLastUsed(relativeDays(used)) else strings.waitingForAssistant,
             style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Ink)
         )
     }
@@ -296,7 +299,7 @@ private fun ConnectionDetails(token: String) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PixelButton(
-                text = if (setupCopied) "Copied" else target.action,
+                text = if (setupCopied) strings.copied else target.action,
                 icon = if (setupCopied) IconName.CHECK else null,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -306,7 +309,7 @@ private fun ConnectionDetails(token: String) {
             )
             Box {
                 PixelButton(
-                    modifier = Modifier.width(56.dp).semantics { contentDescription = "Choose another assistant" },
+                    modifier = Modifier.width(56.dp).semantics { contentDescription = strings.chooseAssistant },
                     onClick = { choosing = true }
                 ) {
                     PixelIcon(
@@ -332,12 +335,12 @@ private fun ConnectionDetails(token: String) {
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CopyField(label = "Address", value = MCP_SERVER_URL)
+        CopyField(label = strings.address, value = MCP_SERVER_URL)
         CopyField(
-            label = "Secret key",
+            label = strings.secretKey,
             value = token,
             shown = "${token.take(4)}••••••••${token.takeLast(4)}",
-            hint = "Like a password. Only give it to your assistant."
+            hint = strings.secretKeyHint
         )
     }
 }
@@ -352,7 +355,7 @@ private fun CopyField(label: String, value: String, shown: String = value, hint:
                 .heightIn(min = 48.dp)
                 .clip(PxClipShape)
                 .background(FieldBg)
-                .handCursor().clickable(onClickLabel = "Copy ${label.lowercase()}") { copy(value) }
+                .handCursor().clickable(onClickLabel = strings.copyNamed(label)) { copy(value) }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -365,7 +368,7 @@ private fun CopyField(label: String, value: String, shown: String = value, hint:
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = if (copied) "Copied" else "Copy",
+                text = if (copied) strings.copied else strings.copy,
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
                     fontWeight = FontWeight.Medium,

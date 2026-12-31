@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import de.koenidv.spheres.data.AvatarPhotoCache
 import de.koenidv.spheres.domain.AvatarConfig
 import de.koenidv.spheres.domain.Person
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.parseHexColor
 import kotlin.random.Random
 import kotlin.math.round
@@ -48,24 +50,28 @@ private val GLASS = Color(0xFF1F1F1F)
 private val LENS = Color(0xFFDCEBF5)
 private val CHEEK = Color(0xFFF4A3A3)
 
-enum class HairStyle(val id: String, val label: String) {
-    SHORT("short", "Short"),
-    LONG("long", "Long"),
-    BUN("bun", "Bun"),
-    SPIKY("spiky", "Spiky"),
-    SIDE("side", "Side"),
-    CURLY("curly", "Curly"),
-    BALD("bald", "Bald");
+enum class HairStyle(val id: String, private val text: Strings.() -> String) {
+    SHORT("short", { hairShort }),
+    LONG("long", { hairLong }),
+    BUN("bun", { hairBun }),
+    SPIKY("spiky", { hairSpiky }),
+    SIDE("side", { hairSide }),
+    CURLY("curly", { hairCurly }),
+    BALD("bald", { hairBald });
+
+    val label: String get() = strings.text()
 
     companion object {
         fun fromId(id: String?): HairStyle? = entries.firstOrNull { it.id == id }
     }
 }
 
-enum class GlassesStyle(val id: String, val label: String) {
-    NONE("none", "None"),
-    GLASSES("glasses", "Glasses"),
-    SHADES("shades", "Shades");
+enum class GlassesStyle(val id: String, private val text: Strings.() -> String) {
+    NONE("none", { none }),
+    GLASSES("glasses", { glasses }),
+    SHADES("shades", { shades });
+
+    val label: String get() = strings.text()
 
     companion object {
         fun fromId(id: String?): GlassesStyle? = entries.firstOrNull { it.id == id }

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.koenidv.spheres.data.SpheresStore
 import de.koenidv.spheres.domain.SPHERE_COLORS
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.platform.haptic
 import de.koenidv.spheres.ui.theme.parseHexColor
@@ -77,7 +78,7 @@ fun ColorField(value: String, onChange: (String) -> Unit) {
             intoView.bringIntoView()
         }
     }
-    Field(label = "Color") {
+    Field(label = strings.color) {
         Column {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -89,7 +90,7 @@ fun ColorField(value: String, onChange: (String) -> Unit) {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .semantics { contentDescription = if (hex in SPHERE_COLORS) "Color ${i + 1}" else "Your color $hex" }
+                            .semantics { contentDescription = if (hex in SPHERE_COLORS) strings.colorNumber(i + 1) else strings.yourColor(hex) }
                             .handCursor().selectable(
                                 selected = selected,
                                 interactionSource = remember { MutableInteractionSource() },
@@ -107,7 +108,7 @@ fun ColorField(value: String, onChange: (String) -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .semantics { contentDescription = if (open) "Close the color picker" else "Pick your own color" }
+                        .semantics { contentDescription = if (open) strings.closeColorPicker else strings.pickOwnColor }
                         .clip(PxClipShape)
                         .handCursor().clickable(role = Role.Button) {
                             haptic()
@@ -187,12 +188,12 @@ private fun ColorPicker(value: String, onChange: (String) -> Unit, modifier: Mod
             height = 168.dp,
             onPick = { pick(newStrength = Strength.at(it.x), newBrightness = Brightness.at(1f - it.y)) },
             modifier = Modifier.semantics {
-                contentDescription = "Strength and brightness"
+                contentDescription = strings.strengthAndBrightness
                 customActions = listOf(
-                    CustomAccessibilityAction("Stronger") { pick(newStrength = strength + 0.1f); true },
-                    CustomAccessibilityAction("Softer") { pick(newStrength = strength - 0.1f); true },
-                    CustomAccessibilityAction("Brighter") { pick(newBrightness = brightness + 0.1f); true },
-                    CustomAccessibilityAction("Darker") { pick(newBrightness = brightness - 0.1f); true }
+                    CustomAccessibilityAction(strings.stronger) { pick(newStrength = strength + 0.1f); true },
+                    CustomAccessibilityAction(strings.softer) { pick(newStrength = strength - 0.1f); true },
+                    CustomAccessibilityAction(strings.brighter) { pick(newBrightness = brightness + 0.1f); true },
+                    CustomAccessibilityAction(strings.darker) { pick(newBrightness = brightness - 0.1f); true }
                 )
             }
         ) {
@@ -208,7 +209,7 @@ private fun ColorPicker(value: String, onChange: (String) -> Unit, modifier: Mod
             height = Thumb,
             onPick = { pick(newHue = it.x * 360f) },
             modifier = Modifier.semantics {
-                contentDescription = "Hue"
+                contentDescription = strings.hue
                 progressBarRangeInfo = ProgressBarRangeInfo(hue, 0f..360f)
                 setProgress { pick(newHue = it); true }
             }
@@ -227,7 +228,7 @@ private fun ColorPicker(value: String, onChange: (String) -> Unit, modifier: Mod
                 },
                 placeholder = "#9D7CE7",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                modifier = Modifier.weight(1f).semantics { contentDescription = "Color code" }
+                modifier = Modifier.weight(1f).semantics { contentDescription = strings.colorCode }
             )
         }
     }

@@ -1,5 +1,6 @@
 package de.koenidv.spheres
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.screens.HistoryScreen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -1107,7 +1108,7 @@ private fun RouteContent(loc: String, onNavigate: (String) -> Unit) {
                     .padding(top = 36.dp, start = 16.dp)
             ) {
                 Text(
-                    text = "Nothing here.",
+                    text = strings.nothingHere,
                     fontFamily = PixelFontFamily(),
                     fontSize = 20.sp
                 )
@@ -1149,14 +1150,14 @@ private fun DetailPane(
                     if (primary == "/spheres") {
                         EmptyState(
                             icon = IconName.PARTY,
-                            title = "Nothing open yet",
-                            text = "Tap an event to take a look."
+                            title = strings.nothingOpen,
+                            text = strings.tapAnEvent
                         )
                     } else {
                         EmptyState(
                             icon = IconName.USER,
-                            title = "Pick someone",
-                            text = "Tap someone to see their story."
+                            title = strings.pickSomeone,
+                            text = strings.tapSomeone
                         )
                     }
                 }
@@ -1231,8 +1232,8 @@ private fun SphereColumn(selected: String, onNavigate: (String) -> Unit) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         icon = IconName.USERS,
-                        title = "Pick a sphere",
-                        text = "Tap a sphere or event to see who's in it."
+                        title = strings.pickASphere,
+                        text = strings.tapASphere
                     )
                 }
             } else {

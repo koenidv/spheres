@@ -31,6 +31,4 @@ Trag eine Stadt ein, und deine Leute erscheinen auf einer Karte in Pixel-Art. Pr
 MIT LIEBE GEMACHT
 Alle bekommen ein eigenes Pixel-Porträt, das du anpassen oder durch ein Foto ersetzen kannst. Deine Daten werden mit deinem Konto synchronisiert, und du kannst sie jederzeit exportieren.
 
-Die App ist derzeit auf Englisch.
-
 Dir ist gerade jemand eingefallen, oder? Fang mit dieser Person an.

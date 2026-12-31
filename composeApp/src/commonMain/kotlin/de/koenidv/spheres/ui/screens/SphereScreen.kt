@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.screens
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.MenuSubject
 import androidx.compose.runtime.LaunchedEffect
 import de.koenidv.spheres.ui.components.EventCard
@@ -91,13 +92,9 @@ import de.koenidv.spheres.ui.theme.parseHexColor
 private data class MemberRowData(val person: Person, val priority: Double, val entries: List<Entry>?)
 
 private fun statusText(p: Person, entries: List<Entry>?): Pair<String, Color> {
-    val due = dueInfo(p, entries) ?: return Pair("No rhythm yet", Muted)
-    return if (due.status == DueStatus.OVERDUE) {
-        val n = -due.daysLeft
-        Pair(if (n > 0) "$n ${if (n == 1) "day" else "days"} overdue" else "due today", DangerText)
-    } else {
-        Pair(if (due.daysLeft == 1) "due tomorrow" else "due in ${due.daysLeft} days", Muted)
-    }
+    val due = dueInfo(p, entries) ?: return Pair(strings.noRhythmYet, Muted)
+    val overdue = due.status == DueStatus.OVERDUE
+    return Pair(strings.dueText(due.daysLeft, overdue), if (overdue) DangerText else Muted)
 }
 
 @Composable
@@ -128,11 +125,11 @@ fun SphereScreen(
         ) {
             EmptyState(
                 icon = IconName.USERS,
-                title = "Sphere not found",
-                text = "It may have been deleted.",
+                title = strings.sphereNotFound,
+                text = strings.mayBeDeleted,
                 action = {
                     PixelButton(
-                        text = "Back to spheres",
+                        text = strings.backToSpheres,
                         variant = ButtonVariant.PRIMARY,
                         onClick = { onNavigate("/spheres") }
                     )
@@ -266,7 +263,7 @@ fun SphereScreen(
 
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    text = "${memberRows.size} ${if (memberRows.size == 1) "person" else "people"} in this sphere.",
+                    text = strings.peopleInSphere(memberRows.size),
                     style = TextStyle(
                         fontFamily = SansFontFamily(),
                         fontSize = 16.sp,
@@ -279,14 +276,14 @@ fun SphereScreen(
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(
-                        text = "Add members",
+                        text = strings.addMembers,
                         icon = IconName.USERS,
                         variant = if (isAddingMembers) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY,
                         size = ButtonSize.SM,
                         onClick = { isAddingMembers = !isAddingMembers }
                     )
                     PixelButton(
-                        text = "New person",
+                        text = strings.newPerson,
                         icon = IconName.PLUS,
                         variant = ButtonVariant.SECONDARY,
                         size = ButtonSize.SM,
@@ -311,7 +308,7 @@ fun SphereScreen(
                         PixelTextInput(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = "Search your people"
+                            placeholder = strings.searchYourPeople
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -328,8 +325,8 @@ fun SphereScreen(
                 if (memberRows.isEmpty()) {
                     EmptyState(
                         icon = IconName.USERS,
-                        title = "No members yet",
-                        text = "Add people you know, or someone new."
+                        title = strings.noMembersYet,
+                        text = strings.noMembersHint
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,9 +348,9 @@ fun SphereScreen(
                     }
                 }
 
-                SectionTitle("Events") {
+                SectionTitle(strings.events) {
                     PixelButton(
-                        text = "New event",
+                        text = strings.newEvent,
                         icon = IconName.PLUS,
                         variant = ButtonVariant.SECONDARY,
                         size = ButtonSize.SM,
@@ -365,7 +362,7 @@ fun SphereScreen(
                 }
 
                 if (sphereEvents.isEmpty()) {
-                    ListHint("No events in this sphere yet.")
+                    ListHint(strings.noEventsInSphere)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(ListGap)) {
                         for (e in sphereEvents) {
@@ -394,7 +391,7 @@ private fun OptInFlowRow(
 ) {
     if (candidates.isEmpty()) {
         Text(
-            text = "Nobody found.",
+            text = strings.nobodyFound,
             style = TextStyle(
                 fontFamily = SansFontFamily(),
                 fontSize = 14.sp,

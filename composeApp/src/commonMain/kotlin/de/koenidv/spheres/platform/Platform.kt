@@ -100,6 +100,9 @@ enum class Haptic {
 
 expect fun haptic(kind: Haptic = Haptic.SELECT)
 expect fun currentTimeMillis(): Long
+
+/** The languages the user prefers for this app, the favourite first, such as "de-AT". */
+expect fun systemLanguages(): List<String>
 expect fun randomUuid(): String
 expect fun sha256Hex(input: String): String
 

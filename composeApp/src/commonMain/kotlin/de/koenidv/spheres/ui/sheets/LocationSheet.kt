@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.platform.Haptic
 import de.koenidv.spheres.platform.haptic
@@ -102,7 +103,7 @@ fun LocationSheet(sheet: SheetState.LocationEdit) {
         initialPrecision = if (person.address != null) PlaceKind.ADDRESS else PlaceKind.CITY,
         hasExistingLocation = hasLocation,
         existingLocationLabel = existingLabel,
-        saveLabel = "Save",
+        saveLabel = strings.save,
         onSavePlace = { city, address, country, lat, lng ->
             SpheresStore.updatePerson(person.id) {
                 it.copy(
@@ -114,7 +115,7 @@ fun LocationSheet(sheet: SheetState.LocationEdit) {
                 )
             }
             haptic(Haptic.SUCCESS)
-            SpheresStore.showToast("Saved")
+            SpheresStore.showToast(strings.saved)
             SpheresStore.closeSheet()
         },
         onClear = {
@@ -132,7 +133,7 @@ fun LocationEditor(
     initialPrecision: PlaceKind = PlaceKind.CITY,
     hasExistingLocation: Boolean = false,
     existingLocationLabel: String? = null,
-    saveLabel: String = "Save",
+    saveLabel: String = strings.save,
     onSavePlace: (
         city: String?,
         address: String?,
@@ -176,7 +177,7 @@ fun LocationEditor(
                 PixelTextInput(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "Search a city or address",
+                    placeholder = strings.searchCity,
                     modifier = Modifier.autoFocus(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() })
@@ -201,14 +202,14 @@ fun LocationEditor(
                     )
                 }
                 if (loading && results.isEmpty()) {
-                    Hint("Searching…")
+                    Hint(strings.searching)
                 } else if (!loading && results.isEmpty() && q.length >= 2) {
-                    Hint("Can't find that. You can save it anyway.")
+                    Hint(strings.cantFindPlace)
                 }
                 ResultRow(
                     icon = IconName.EDIT,
-                    title = "Save “$q” anyway",
-                    subtitle = "We'll put it on the map once we find it",
+                    title = strings.savePlaceAnyway(q),
+                    subtitle = strings.savePlaceLater,
                     onClick = { onSavePlace(q, null, null, null, null) }
                 )
             }
@@ -219,8 +220,8 @@ fun LocationEditor(
             if (place.kind == PlaceKind.ADDRESS && place.address != null) {
                 Segmented(
                     options = listOf(
-                        SegmentedOption(PlaceKind.CITY, "City only"),
-                        SegmentedOption(PlaceKind.ADDRESS, "Full address"),
+                        SegmentedOption(PlaceKind.CITY, strings.cityOnly),
+                        SegmentedOption(PlaceKind.ADDRESS, strings.fullAddress),
                     ),
                     value = precision,
                     onChange = { precision = it }
@@ -242,14 +243,14 @@ fun LocationEditor(
                     )
                 }
             )
-            if (hasExistingLocation) DeleteButton("Delete location", onClick = onClear)
+            if (hasExistingLocation) DeleteButton(strings.deleteLocation, onClick = onClear)
         } else {
             if (hasExistingLocation && !existingLocationLabel.isNullOrBlank()) {
-                Hint("“$existingLocationLabel” isn't on the map yet. Search to pin it down.")
+                Hint(strings.notOnMapYet(existingLocationLabel.orEmpty()))
             } else {
-                Hint("A city is plenty. Add a street if you like.")
+                Hint(strings.cityIsPlenty)
             }
-            if (hasExistingLocation) DeleteButton("Delete location", onClick = onClear)
+            if (hasExistingLocation) DeleteButton(strings.deleteLocation, onClick = onClear)
         }
     }
 }
@@ -377,13 +378,13 @@ fun MissingLocationsSheet() {
     ) {
         if (missing.isEmpty()) {
             Text(
-                text = "Everyone has a location.",
+                text = strings.everyoneHasLocation,
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 15.sp, color = Muted),
                 modifier = Modifier.padding(vertical = 24.dp)
             )
         } else {
             Text(
-                text = "Tap someone to set their location.",
+                text = strings.tapToSetLocation,
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 13.sp, color = Muted),
                 modifier = Modifier.padding(bottom = 10.dp)
             )

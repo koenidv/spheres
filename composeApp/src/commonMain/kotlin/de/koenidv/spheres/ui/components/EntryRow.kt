@@ -30,6 +30,7 @@ import de.koenidv.spheres.domain.Person
 import de.koenidv.spheres.domain.intervalInfo
 import de.koenidv.spheres.domain.origin
 import de.koenidv.spheres.domain.type
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.domain.relativeDays
 import de.koenidv.spheres.ui.theme.Amber
@@ -52,14 +53,15 @@ private val KIND_ICON = mapOf(
     EntryKind.NOTE to IconName.NOTE
 )
 
-internal val KIND_LABEL = mapOf(
-    EntryKind.CHECKIN to "Check-in",
-    EntryKind.MEET to "Met up",
-    EntryKind.CALL to "Call",
-    EntryKind.MESSAGE to "Chat",
-    EntryKind.OTHER to "Interaction",
-    EntryKind.NOTE to "Note"
-)
+private val EntryKind.label: String
+    get() = when (this) {
+        EntryKind.CHECKIN -> strings.checkInKind
+        EntryKind.MEET -> strings.metUp
+        EntryKind.CALL -> strings.call
+        EntryKind.MESSAGE -> strings.chat
+        EntryKind.OTHER -> strings.interaction
+        EntryKind.NOTE -> strings.note
+    }
 
 private val KIND_COLOR = mapOf(
     EntryKind.CHECKIN to Amber,
@@ -72,14 +74,14 @@ private val KIND_COLOR = mapOf(
 
 /** What to call this. "Other" only makes sense next to the rest, so it's an "Interaction" here. */
 internal fun entryLabel(entry: Entry): String =
-    entry.type?.takeIf { it != OTHER_TYPE }?.label ?: KIND_LABEL[entry.kind] ?: "Interaction"
+    entry.type?.takeIf { it != OTHER_TYPE }?.label ?: entry.kind.label
 
 /** Says that this wasn't logged by hand. */
 @Composable
 private fun OriginLine(origin: EntryOrigin) {
     val (icon, text, color) = when (origin) {
-        EntryOrigin.CALL_DETECTION -> Triple(IconName.PHONE, "Detected automatically", QuarterlyBlue)
-        EntryOrigin.ASSISTANT -> Triple(IconName.SPARKLE, "Added by your assistant", MonthlyPurple)
+        EntryOrigin.CALL_DETECTION -> Triple(IconName.PHONE, strings.detectedAutomatically, QuarterlyBlue)
+        EntryOrigin.ASSISTANT -> Triple(IconName.SPARKLE, strings.addedByAssistant, MonthlyPurple)
     }
     val strong = remember(color) { labelColors(color).fill }
     Row(
@@ -114,7 +116,7 @@ fun EntryRow(entry: Entry, person: Person? = null, onPersonClick: () -> Unit = {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (person != null) {
-            Box(modifier = Modifier.handCursor().clickable(onClickLabel = "Open ${person.name}", onClick = onPersonClick).padding(end = 6.dp, bottom = 4.dp)) {
+            Box(modifier = Modifier.handCursor().clickable(onClickLabel = strings.openNamed(person.name), onClick = onPersonClick).padding(end = 6.dp, bottom = 4.dp)) {
                 PersonAvatar(person = person, colorHex = intervalInfo(person.intervalDays).color, size = 44.dp)
                 KindIcon(entry, 22.dp, Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp))
             }

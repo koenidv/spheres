@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.components.handCursor
 import de.koenidv.spheres.domain.DETAILS_BLOCK
 import de.koenidv.spheres.ui.components.TileLabel
@@ -143,7 +144,7 @@ private fun LookPreview(icon: IconName, color: Color, title: String, text: Strin
 @Composable
 private fun IconField(value: String, color: Color, onChange: (String) -> Unit) {
     val strong = remember(color) { labelColors(color) }
-    Field(label = "Icon") {
+    Field(label = strings.icon) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (icon in PICKABLE_ICONS) {
                 val selected = iconNamed(value) == icon
@@ -190,10 +191,10 @@ private fun SaveAndDelete(saveLabel: String, canSave: Boolean, onSave: () -> Uni
 /** The colour that's used the least so far. */
 private fun nextColor(used: List<String>): String = SPHERE_COLORS.minBy { c -> used.count { it == c } }
 
-private val NEW_BLOCKS = listOf(
-    Triple(BlockType.LIST, IconName.CHECKLIST, "Things to tick off"),
-    Triple(BlockType.DATE, IconName.CALENDAR, "One day every year"),
-    Triple(BlockType.TEXT, IconName.NOTE, "Something to write down"),
+private val NEW_BLOCKS get() = listOf(
+    Triple(BlockType.LIST, IconName.CHECKLIST, strings.listHint),
+    Triple(BlockType.DATE, IconName.CALENDAR, strings.dateHint),
+    Triple(BlockType.TEXT, IconName.NOTE, strings.textHint),
 )
 
 /** A block on everyone's page: how it looks, when it's there, and for the details what to ask for. */
@@ -213,7 +214,7 @@ fun BlockSheet(sheet: SheetState.BlockEdit) {
     )
 
     SheetForm {
-        LookPreview(iconNamed(icon), parseHexColor(color), name.ifBlank { "Your ${type.label.lowercase()}" }, if (always) "Always on the page" else "On the page once it's filled in")
+        LookPreview(iconNamed(icon), parseHexColor(color), name.ifBlank { strings.yourBlock(type) }, if (always) strings.alwaysOnPage else strings.onPageOnceFilled)
         if (existing == null) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((option, optionIcon, _) in NEW_BLOCKS) {
@@ -231,7 +232,7 @@ fun BlockSheet(sheet: SheetState.BlockEdit) {
                 }
             }
             Text(
-                text = NEW_BLOCKS.first { it.first == type }.third + ", for everyone you know.",
+                text = NEW_BLOCKS.first { it.first == type }.third,
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
             )
         }
@@ -239,9 +240,9 @@ fun BlockSheet(sheet: SheetState.BlockEdit) {
             value = name,
             onValueChange = { name = it },
             placeholder = when (type) {
-                BlockType.LIST -> "Books to swap"
-                BlockType.DATE -> "Name day"
-                else -> "Food they love"
+                BlockType.LIST -> strings.exampleListName
+                BlockType.DATE -> strings.nameDay
+                else -> strings.exampleTextName
             },
             modifier = Modifier.autoFocus(enabled = existing == null)
         )
@@ -249,24 +250,24 @@ fun BlockSheet(sheet: SheetState.BlockEdit) {
             // What has a block of its own doesn't have to be asked for here as well
             fun taken(label: String) = before.blocks.any { it.name.equals(label, ignoreCase = true) }
             Text(
-                text = "What you pick here is offered on everyone's page until it's filled in.",
+                text = strings.detailsOffered,
                 style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
             )
-            DetailFields("Things to know", MORE_DETAILS.filter { !taken(it) }, date = false, details, "Something else…") { details = it }
-            DetailFields("Days to remember", MORE_DAYS.filter { !taken(it) }, date = true, details, "Another day…") { details = it }
+            DetailFields(strings.thingsToKnow, MORE_DETAILS.filter { !taken(it) }, date = false, details, strings.somethingElseHint) { details = it }
+            DetailFields(strings.daysToRemember, MORE_DAYS.filter { !taken(it) }, date = true, details, strings.anotherDayHint) { details = it }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Always show",
+                    text = strings.alwaysShow,
                     style = TextStyle(fontFamily = SansFontFamily(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, color = Ink)
                 )
                 Text(
-                    text = "Otherwise it's a button at the bottom until it's filled in",
+                    text = strings.alwaysShowText,
                     style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
                 )
             }
-            PixelSwitch(on = always, label = "Always show", onChange = {
+            PixelSwitch(on = always, label = strings.alwaysShow, onChange = {
                 haptic(if (it) Haptic.TOGGLE_ON else Haptic.TOGGLE_OFF)
                 always = it
             })
@@ -275,26 +276,24 @@ fun BlockSheet(sheet: SheetState.BlockEdit) {
         ColorField(value = color, onChange = { color = it })
         val kept = existing != null && isDefaultBlock(existing.id)
         SaveAndDelete(
-            saveLabel = if (existing != null) "Save" else "Add ${type.label.lowercase()}",
+            saveLabel = if (existing != null) strings.save else strings.addBlock(type),
             canSave = name.isNotBlank(),
             onSave = {
                 val next = Block(existing?.id ?: randomUuid(), existing?.type ?: type.value, name.trim(), icon, color, always)
                 if ((next != existing || details != before.details) && SpheresStore.customize { c ->
                         c.copy(blocks = if (existing == null) c.blocks + next else c.blocks.map { if (it.id == next.id) next else it }, details = details)
-                    }) SpheresStore.showToast(if (existing != null) "Saved" else addedText(next))
+                    }) SpheresStore.showToast(if (existing != null) strings.saved else addedText(next))
             },
-            deleteLabel = if (kept) "Remove from the page" else "Delete block",
-            deleteTitle = if (kept) "Remove this block?" else "Delete this block?",
+            deleteLabel = if (kept) strings.removeFromPage else strings.deleteBlock,
+            deleteTitle = if (kept) strings.removeBlockTitle else strings.deleteBlockTitle,
             deleteText = remember {
                 val state = SpheresStore.state.value
                 val count = state.items.count { it.listId == sheet.blockId } + state.dates.count { it.blockId == sheet.blockId }
                 when {
-                    sheet.blockId == BIRTHDAY_BLOCK -> "Birthdays won't be on anyone's page any more, and there are no reminders for them. They're kept in case you add this again."
-                    sheet.blockId == DETAILS_BLOCK -> "Details won't be on anyone's page any more, and there are no reminders for the days in them. They're kept in case you add this again."
-                    kept -> "It won't be on anyone's page any more. What's in it is kept in case you add it again."
-                    count == 0 -> "There's nothing in it yet."
-                    count == 1 -> "The one thing in it will be deleted too."
-                    else -> "All $count things in it will be deleted too, for everyone."
+                    sheet.blockId == BIRTHDAY_BLOCK -> strings.removeBirthdays
+                    sheet.blockId == DETAILS_BLOCK -> strings.removeDetails
+                    kept -> strings.removeKept
+                    else -> strings.deleteBlockText(count)
                 }
             },
             onDelete = existing?.let { { SpheresStore.removeBlock(it) } }
@@ -302,10 +301,10 @@ fun BlockSheet(sheet: SheetState.BlockEdit) {
     }
 }
 
-internal fun addedText(block: Block) = if (block.always) "${block.name} is now on everyone's page" else "You can add ${block.name} to people now"
+internal fun addedText(block: Block) = if (block.always) strings.blockOnPages(block.name) else strings.blockAddable(block.name)
 
-private val MORE_DETAILS = listOf("How we met", "Partner", "Kids", "Pets", "Work", "Hometown", "Hobbies", "Favourite food", "Allergies", "Dream trip")
-private val MORE_DAYS = listOf("Wedding anniversary", "Name day", "Work anniversary")
+private val MORE_DETAILS get() = with(strings) { listOf(howWeMet, partner, kids, pets, work, hometown, hobbies, favouriteFood, allergies, dreamTrip) }
+private val MORE_DAYS get() = with(strings) { listOf(weddingAnniversary, nameDay, workAnniversary) }
 
 /** Picks what to ask for in the details, either texts or days. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -336,7 +335,7 @@ private fun DetailFields(title: String, suggestions: List<String>, date: Boolean
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelTextInput(value = own, onValueChange = { own = it }, placeholder = placeholder, modifier = Modifier.weight(1f), keyboardActions = KeyboardActions(onDone = { add() }))
-                if (own.isNotBlank()) SmallAction(IconName.PLUS, "Add", onClick = ::add)
+                if (own.isNotBlank()) SmallAction(IconName.PLUS, strings.add, onClick = ::add)
             }
         }
     }
@@ -352,34 +351,30 @@ fun InteractionTypeSheet(sheet: SheetState.InteractionTypeEdit) {
     HoldBackWhile(name != existing?.label.orEmpty())
 
     SheetForm {
-        LookPreview(iconNamed(icon), parseHexColor(color), name.ifBlank { "Your interaction" }, "When you log an interaction")
-        PixelTextInput(value = name, onValueChange = { name = it }, placeholder = "Game night", modifier = Modifier.autoFocus(enabled = existing == null))
+        LookPreview(iconNamed(icon), parseHexColor(color), name.ifBlank { strings.yourInteraction }, strings.whenYouLog)
+        PixelTextInput(value = name, onValueChange = { name = it }, placeholder = strings.gameNight, modifier = Modifier.autoFocus(enabled = existing == null))
         IconField(icon, parseHexColor(color)) { icon = it }
         ColorField(value = color, onChange = { color = it })
         SaveAndDelete(
-            saveLabel = if (existing != null) "Save" else "Add type",
+            saveLabel = if (existing != null) strings.save else strings.addType,
             canSave = name.isNotBlank(),
             onSave = {
                 val next = InteractionType(existing?.id ?: randomUuid(), name.trim(), icon, color)
                 if (next != existing && SpheresStore.customize { c ->
                         c.copy(interactionTypes = if (existing == null) c.interactionTypes + next else c.interactionTypes.map { if (it.id == next.id) next else it })
-                    }) SpheresStore.showToast(if (existing != null) "Saved" else "You can log ${next.label} now")
+                    }) SpheresStore.showToast(if (existing != null) strings.saved else strings.canLogNow(next.label))
             },
-            deleteLabel = "Delete type",
-            deleteTitle = "Delete this type?",
+            deleteLabel = strings.deleteType,
+            deleteTitle = strings.deleteTypeTitle,
             deleteText = remember {
-                when (val count = SpheresStore.state.value.entries.count { it.type?.id == sheet.typeId }) {
-                    0 -> "You haven't logged anything with it yet."
-                    1 -> "The interaction you logged with it stays."
-                    else -> "The $count interactions you logged with it stay."
-                }
+                strings.deleteTypeText(SpheresStore.state.value.entries.count { it.type?.id == sheet.typeId })
             },
             onDelete = existing?.let { type ->
                 {
                     // What was logged with it stays, as a plain interaction
                     val index = before.interactionTypes.indexOf(type)
                     SpheresStore.customize { c -> c.copy(interactionTypes = c.interactionTypes.filter { it.id != type.id }) }
-                    SpheresStore.showToast("${type.label} deleted") {
+                    SpheresStore.showToast(strings.deletedNamed(type.label)) {
                         SpheresStore.customize { c -> c.copy(interactionTypes = c.interactionTypes.filter { it.id != type.id }.let { it.take(index) + type + it.drop(index) }) }
                     }
                 }
@@ -412,11 +407,11 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
     val taken = remember(days) { allRhythms.firstOrNull { it.days == days && it.days != existing?.days } }
 
     SheetForm {
-        LookPreview(IconName.CLOCK, parseHexColor(color), name.ifBlank { rhythmText(days) }, if (name.isBlank() || name.trim() == rhythmText(days)) "A ring of its own on your radar" else rhythmText(days))
-        Field(label = "Name") {
+        LookPreview(IconName.CLOCK, parseHexColor(color), name.ifBlank { rhythmText(days) }, if (name.isBlank() || name.trim() == rhythmText(days)) strings.ownRing else rhythmText(days))
+        Field(label = strings.nameLabel) {
             PixelTextInput(value = name, onValueChange = { name = it }, placeholder = rhythmText(days))
         }
-        Question("How often?") {
+        Question(strings.howOften) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -438,32 +433,28 @@ fun RhythmSheet(sheet: SheetState.RhythmEdit) {
                     })
                 }
                 Segmented(
-                    options = RhythmUnit.entries.map { SegmentedOption(it, if (count == 1) it.one.replaceFirstChar(Char::uppercase) else it.one.replaceFirstChar(Char::uppercase) + "s") },
+                    options = RhythmUnit.entries.map { SegmentedOption(it, strings.unitName(it, count).replaceFirstChar(Char::uppercase)) },
                     value = unit,
                     onChange = { change(count, it) }
                 )
                 if (taken != null) Text(
-                    text = "You already have that one, it's called ${taken.label}.",
+                    text = strings.rhythmTaken(taken.label),
                     style = TextStyle(fontFamily = SansFontFamily(), fontSize = 14.sp, lineHeight = 20.sp, color = Muted)
                 )
             }
         }
         ColorField(value = color, onChange = { color = it })
         SaveAndDelete(
-            saveLabel = if (existing != null) "Save" else "Add rhythm",
+            saveLabel = if (existing != null) strings.save else strings.addRhythm,
             canSave = taken == null,
             onSave = {
                 val next = CustomRhythm(days, name.trim().ifEmpty { rhythmText(days) }, color)
                 if (next != existing) SpheresStore.saveRhythm(existing, next)
             },
-            deleteLabel = "Delete rhythm",
-            deleteTitle = "Delete this rhythm?",
+            deleteLabel = strings.deleteRhythm,
+            deleteTitle = strings.deleteRhythmTitle,
             deleteText = remember {
-                when (val count = SpheresStore.state.value.people.count { it.intervalDays == sheet.days }) {
-                    0 -> "Nobody has this rhythm."
-                    1 -> "One person has this rhythm. They'll keep it, but move to the closest ring on your radar."
-                    else -> "$count people have this rhythm. They'll keep it, but move to the closest ring on your radar."
-                }
+                strings.deleteRhythmText(SpheresStore.state.value.people.count { it.intervalDays == sheet.days })
             },
             // The radar needs at least one
             onDelete = existing?.takeIf { allRhythms.size > 1 }?.let { { SpheresStore.deleteRhythm(it) } }

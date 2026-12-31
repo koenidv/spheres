@@ -1,19 +1,32 @@
 package de.koenidv.spheres.domain
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import de.koenidv.spheres.i18n.Strings
+import de.koenidv.spheres.i18n.inCurrentLanguage
+import de.koenidv.spheres.i18n.strings
 import kotlinx.serialization.Serializable
 
-enum class BlockType(val value: String, val label: String) {
+enum class BlockType(val value: String) {
     /** Things to tick off, see [ListItem]. */
-    LIST("list", "List"),
+    LIST("list"),
     /** One day a year, see [ImportantDate]. */
-    DATE("date", "Date"),
+    DATE("date"),
     /** One text per person, saved as a [ListItem] with the id [contentId]. */
-    TEXT("text", "Text"),
+    TEXT("text"),
     /** Labels and values. There's only one of these. */
-    DETAILS("details", "Details")
+    DETAILS("details");
+
+    val label: String get() = labelIn(strings)
+}
+
+fun BlockType.labelIn(language: Strings): String = when (this) {
+    BlockType.LIST -> language.list
+    BlockType.DATE -> language.dateLabel
+    BlockType.TEXT -> language.textLabel
+    BlockType.DETAILS -> language.details
 }
 
 /** A card on everyone's page. [icon] is the name of an icon in lower case. */
@@ -41,14 +54,14 @@ const val GIFTS_LIST = "gifts"
 const val ABOUT_BLOCK = "about"
 const val DETAILS_BLOCK = "details"
 
-val DEFAULT_BLOCKS: List<Block> = listOf(
-    Block(BIRTHDAY_BLOCK, BlockType.DATE.value, "Birthday", "cake", "#f0a83c"),
-    Block(GIFTS_LIST, BlockType.LIST.value, "Gift ideas", "gift", "#eb78b0", always = true),
-    Block(ABOUT_BLOCK, BlockType.TEXT.value, "About", "heart", "#9d7ce7"),
-    Block(DETAILS_BLOCK, BlockType.DETAILS.value, "Details", "user", "#5b9cf0"),
+val DEFAULT_BLOCKS: List<Block> get() = listOf(
+    Block(BIRTHDAY_BLOCK, BlockType.DATE.value, strings.birthday, "cake", "#f0a83c"),
+    Block(GIFTS_LIST, BlockType.LIST.value, strings.giftIdeas, "gift", "#eb78b0", always = true),
+    Block(ABOUT_BLOCK, BlockType.TEXT.value, strings.about, "heart", "#9d7ce7"),
+    Block(DETAILS_BLOCK, BlockType.DETAILS.value, strings.details, "user", "#5b9cf0"),
 )
 
-val DEFAULT_DETAILS: List<DetailField> = listOf("How we met", "Partner", "Kids", "Pets", "Work").map { DetailField(it) }
+val DEFAULT_DETAILS: List<DetailField> get() = with(strings) { listOf(howWeMet, partner, kids, pets, work) }.map { DetailField(it) }
 
 fun isDefaultBlock(id: String): Boolean = DEFAULT_BLOCKS.any { it.id == id }
 
@@ -103,10 +116,10 @@ fun Customization.has(blockId: String): Boolean = blocks.any { it.id == blockId 
 val Customization.giftList: Block? get() = blocks.firstOrNull { it.id == GIFTS_LIST }
 
 /** What a single thing in this block is called on a button. */
-val Block.addLabel: String get() = if (id == GIFTS_LIST && name == "Gift ideas") "Gift idea" else name
+val Block.addLabel: String get() = if (id == GIFTS_LIST && name == strings.giftIdeas) strings.giftIdea else name
 
 /** "About" is about someone, unless it was renamed. */
-fun Block.titleFor(name: String): String = if (id == ABOUT_BLOCK && this.name == "About") "About $name" else this.name
+fun Block.titleFor(name: String): String = if (id == ABOUT_BLOCK && this.name == strings.about) strings.aboutName(name) else this.name
 
 /** The dates that are in use, with the current names of their blocks. */
 fun Customization.inUse(dates: List<ImportantDate>): List<ImportantDate> = dates.mapNotNull { date ->
@@ -118,26 +131,36 @@ fun Customization.asShown(people: List<Person>): List<Person> =
     if (has(BIRTHDAY_BLOCK)) people else people.map { it.copy(birthday = null) }
 
 /** The built-in rhythms and the user's own, from often to seldom. Compose notices when it changes. */
-var allRhythms: List<IntervalSpec> by mutableStateOf(DEFAULT_RHYTHMS)
-    private set
-
-/** [inUse] are the days people already have, as a rhythm that isn't there by default must not take them off the radar. */
-fun useRhythms(own: List<CustomRhythm>, hidden: List<Int> = emptyList(), inUse: Set<Int> = emptySet()) {
-    allRhythms = (own.map { IntervalSpec(it.days, it.label, it.color) } + INTERVALS.filter { (it in DEFAULT_RHYTHMS || it.days in inUse) && it.days !in hidden })
+val allRhythms: List<IntervalSpec> by derivedStateOf {
+    val (own, hidden, inUse) = rhythmSetup
+    (own.map { IntervalSpec(it.days, it.label, it.color) } + INTERVALS.filter { (it in DEFAULT_RHYTHMS || it.days in inUse) && it.days !in hidden })
         .ifEmpty { DEFAULT_RHYTHMS }
         .distinctBy { it.days }
         .sortedBy { it.days }
 }
 
-/** "Weekly" where there's a word for it, otherwise "Every 3 weeks" in the largest unit that fits. A month has 30 days here. */
-fun rhythmText(days: Int): String {
-    if (days == 1) return "Daily"
-    INTERVALS.firstOrNull { it.days == days }?.let { return it.label }
-    val (count, unit) = rhythmUnits(days)
-    return "Every $count ${unit.one}s"
+private data class RhythmSetup(val own: List<CustomRhythm> = emptyList(), val hidden: List<Int> = emptyList(), val inUse: Set<Int> = emptySet())
+
+private var rhythmSetup by mutableStateOf(RhythmSetup())
+
+/** [inUse] are the days people already have, as a rhythm that isn't there by default must not take them off the radar. */
+fun useRhythms(own: List<CustomRhythm>, hidden: List<Int> = emptyList(), inUse: Set<Int> = emptySet()) {
+    rhythmSetup = RhythmSetup(own, hidden, inUse)
 }
 
-enum class RhythmUnit(val days: Int, val one: String) { DAY(1, "day"), WEEK(7, "week"), MONTH(30, "month"), YEAR(365, "year") }
+/** "Weekly" where there's a word for it, otherwise "Every 3 weeks" in the largest unit that fits. A month has 30 days here. */
+fun rhythmText(days: Int, language: Strings = strings): String = when (days) {
+    1 -> language.daily
+    7 -> language.weekly
+    14 -> language.twoWeekly
+    30 -> language.monthly
+    90 -> language.quarterly
+    180 -> language.halfYearly
+    365 -> language.yearly
+    else -> rhythmUnits(days).let { (count, unit) -> language.everyUnits(count, unit) }
+}
+
+enum class RhythmUnit(val days: Int) { DAY(1), WEEK(7), MONTH(30), YEAR(365) }
 
 fun rhythmUnits(days: Int): Pair<Int, RhythmUnit> {
     val unit = RhythmUnit.entries.last { days % it.days == 0 }
@@ -145,23 +168,24 @@ fun rhythmUnits(days: Int): Pair<Int, RhythmUnit> {
 }
 
 /** The ways of being in touch everyone starts with. */
-val INTERACTION_TYPES: List<InteractionType> = listOf(
-    InteractionType(EntryKind.MEET.value, "Met up", "coffee", "#eb78b0"),
-    InteractionType(EntryKind.CALL.value, "Call", "phone", "#5b9cf0"),
-    InteractionType(EntryKind.MESSAGE.value, "Chat", "message", "#3fbf9f"),
+val INTERACTION_TYPES: List<InteractionType> get() = listOf(
+    InteractionType(EntryKind.MEET.value, strings.metUp, "coffee", "#eb78b0"),
+    InteractionType(EntryKind.CALL.value, strings.call, "phone", "#5b9cf0"),
+    InteractionType(EntryKind.MESSAGE.value, strings.chat, "message", "#3fbf9f"),
 )
 
 /** What anything is logged as if nothing was picked. It can't be picked itself, or changed. */
-val OTHER_TYPE = InteractionType(EntryKind.OTHER.value, "Other", "sparkle", "#9d7ce7")
+val OTHER_TYPE: InteractionType get() = InteractionType(EntryKind.OTHER.value, strings.other, "sparkle", "#9d7ce7")
 
 fun isBuiltInType(id: String): Boolean = id == OTHER_TYPE.id || INTERACTION_TYPES.any { it.id == id }
 
 /** The interaction types that are in use, [OTHER_TYPE] last. Compose notices when they change. */
-var allInteractionTypes: List<InteractionType> by mutableStateOf(INTERACTION_TYPES + OTHER_TYPE)
-    private set
+val allInteractionTypes: List<InteractionType> by derivedStateOf { (ownTypes ?: INTERACTION_TYPES).filter { it.id != OTHER_TYPE.id } + OTHER_TYPE }
+
+private var ownTypes: List<InteractionType>? by mutableStateOf(null)
 
 fun useInteractionTypes(types: List<InteractionType>) {
-    allInteractionTypes = types.filter { it.id != OTHER_TYPE.id } + OTHER_TYPE
+    ownTypes = types
 }
 
 /** What this was logged with. If that own type was deleted since, it counts as "Other". Null for notes, check-ins and deleted types. */
@@ -177,26 +201,55 @@ class BlockTemplate(val block: Block, val example: String, val empty: (String) -
 private fun template(id: String, type: BlockType, name: String, icon: String, color: String, example: String, empty: (String) -> String) =
     BlockTemplate(Block(id, type.value, name, icon, color, always = type == BlockType.LIST), example, empty)
 
-val BLOCK_TEMPLATES: List<BlockTemplate> = listOf(
-    BlockTemplate(DEFAULT_BLOCKS[0], "") { "When is $it's big day? Tap to add it." },
-    BlockTemplate(DEFAULT_BLOCKS[1], "Coffee subscription") { "Heard $it wish for something? Keep it here for the next birthday." },
-    BlockTemplate(DEFAULT_BLOCKS[2], "What are they like? What do they love?") { "What is $it like? Tap to write down what you want to remember." },
-    BlockTemplate(DEFAULT_BLOCKS[3], "") { "Partner, pets, coffee order… Tap to add the little things." },
-    template("promises", BlockType.LIST, "Promises", "checklist", "#9d7ce7", "Help with the move in May") { "Did you promise $it something? Keep it here so it doesn't slip your mind." },
-    template("lent", BlockType.LIST, "Lent out", "box", "#f0a83c", "The good drill") { "Did $it borrow something? Keep it here so it finds its way back." },
-    template("experiences", BlockType.LIST, "Shared experiences", "camera", "#3fbf9f", "That night train to Vienna") { "What will you and $it still talk about in ten years?" },
-    template("travel", BlockType.LIST, "Travel plans", "plane", "#5b9cf0", "Lisbon in autumn") { "Where do you and $it want to go? Keep it here for the next long weekend." },
-    template("howwemet", BlockType.TEXT, "How we met", "sparkle", "#3fbf9f", "At the bus stop, in the rain…") { "How did you and $it meet? Tap to write it down." },
-    template("anniversary", BlockType.DATE, "Wedding anniversary", "heart", "#e36f73", "") { "When did $it get married? Tap to add it." },
+val BLOCK_TEMPLATES: List<BlockTemplate> get() = listOf(
+    BlockTemplate(DEFAULT_BLOCKS[0], "") { strings.emptyBirthday(it) },
+    BlockTemplate(DEFAULT_BLOCKS[1], strings.exampleGift) { strings.emptyGifts(it) },
+    BlockTemplate(DEFAULT_BLOCKS[2], strings.exampleAbout) { strings.emptyAbout(it) },
+    BlockTemplate(DEFAULT_BLOCKS[3], "") { strings.emptyDetails },
+    template("promises", BlockType.LIST, strings.promises, "checklist", "#9d7ce7", strings.examplePromise) { strings.emptyPromises(it) },
+    template("lent", BlockType.LIST, strings.lentOut, "box", "#f0a83c", strings.exampleLent) { strings.emptyLent(it) },
+    template("experiences", BlockType.LIST, strings.sharedExperiences, "camera", "#3fbf9f", strings.exampleExperience) { strings.emptyExperiences(it) },
+    template("travel", BlockType.LIST, strings.travelPlans, "plane", "#5b9cf0", strings.exampleTravel) { strings.emptyTravel(it) },
+    template("howwemet", BlockType.TEXT, strings.howWeMet, "sparkle", "#3fbf9f", strings.exampleHowWeMet) { strings.emptyHowWeMet(it) },
+    template("anniversary", BlockType.DATE, strings.weddingAnniversary, "heart", "#e36f73", "") { strings.emptyAnniversary(it) },
 )
 
 private fun templateFor(id: String) = BLOCK_TEMPLATES.firstOrNull { it.block.id == id }
 
-fun exampleFor(blockId: String): String = templateFor(blockId)?.example ?: "What do you want to keep here?"
+fun exampleFor(blockId: String): String = templateFor(blockId)?.example ?: strings.exampleOther
 
 fun emptyTextFor(block: Block, name: String): String = templateFor(block.id)?.empty?.invoke(name)
-    ?: if (block.kind == BlockType.LIST) "Nothing here for $name yet." else "Nothing here for $name yet. Tap to add it."
+    ?: if (block.kind == BlockType.LIST) strings.emptyList(name) else strings.emptyBlock(name)
 
 /** In the order they were added, so nothing jumps around when it's ticked off. */
 fun itemsOn(listId: String, personId: String, items: List<ListItem>): List<ListItem> =
     items.filter { it.listId == listId && it.personId == personId }.sortedBy { it.createdAt }
+
+/** What the app suggests to know about someone, or to remember every year. */
+private val SUGGESTED_LABELS: List<Strings.() -> String> = listOf(
+    { howWeMet }, { partner }, { kids }, { pets }, { work }, { hometown }, { hobbies }, { favouriteFood }, { allergies }, { dreamTrip },
+    { weddingAnniversary }, { nameDay }, { workAnniversary }, { childsBirthday }, { dayWeMet }
+)
+
+private val BLOCK_NAMES: Map<String, Strings.() -> String> = mapOf(
+    BIRTHDAY_BLOCK to { birthday }, GIFTS_LIST to { giftIdeas }, ABOUT_BLOCK to { about }, DETAILS_BLOCK to { details },
+    "promises" to { promises }, "lent" to { lentOut }, "experiences" to { sharedExperiences }, "travel" to { travelPlans },
+    "howwemet" to { howWeMet }, "anniversary" to { weddingAnniversary }
+)
+
+private val TYPE_NAMES: Map<String, Strings.() -> String> = mapOf(
+    EntryKind.MEET.value to { metUp }, EntryKind.CALL.value to { call }, EntryKind.MESSAGE.value to { chat }
+)
+
+/** With the names that came from the app in the current language. What the user named stays as it is. */
+fun Customization.inCurrentLanguage(): Customization = copy(
+    blocks = blocks.map { it.copy(name = inCurrentLanguage(it.name, listOfNotNull(BLOCK_NAMES[it.id]))) },
+    details = details.map { it.copy(label = inCurrentLanguage(it.label, SUGGESTED_LABELS)) },
+    rhythms = rhythms.map { r -> r.copy(label = inCurrentLanguage(r.label, listOf { rhythmText(r.days, this) })) },
+    interactionTypes = interactionTypes.map { it.copy(label = inCurrentLanguage(it.label, listOfNotNull(TYPE_NAMES[it.id]))) }
+)
+
+fun Person.inCurrentLanguage(): Person =
+    if (facts.isEmpty()) this else copy(facts = facts.map { it.copy(label = inCurrentLanguage(it.label, SUGGESTED_LABELS)) })
+
+fun ImportantDate.inCurrentLanguage(): ImportantDate = copy(label = inCurrentLanguage(label, SUGGESTED_LABELS))

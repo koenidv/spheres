@@ -1,5 +1,6 @@
 package de.koenidv.spheres.ui.sheets
 
+import de.koenidv.spheres.i18n.strings
 import de.koenidv.spheres.ui.theme.parseHexColor
 import de.koenidv.spheres.ui.theme.mixColors
 import de.koenidv.spheres.ui.theme.labelColors
@@ -83,16 +84,16 @@ fun ActionSheet(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            BigTile("Log interaction", "You saw or heard someone", IconName.CHAT, WeeklyPink, Modifier.weight(1f)) {
+            BigTile(strings.logInteraction, strings.youSawSomeone, IconName.CHAT, WeeklyPink, Modifier.weight(1f)) {
                 SpheresStore.openSheet(SheetState.PickPerson(LogMode.INTERACTION))
             }
-            BigTile("Note", "Jot something down", IconName.NOTE, MonthlyPurple, Modifier.weight(1f)) {
+            BigTile(strings.note, strings.jotSomethingDown, IconName.NOTE, MonthlyPurple, Modifier.weight(1f)) {
                 SpheresStore.openSheet(SheetState.PickPerson(LogMode.NOTE))
             }
         }
 
         if (quick.isNotEmpty()) {
-            Question("Just talked to…") {
+            Question(strings.justTalkedTo) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -115,20 +116,20 @@ fun ActionSheet(
             }
         }
 
-        Question("Something new") {
+        Question(strings.somethingNew) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NewTile(
-                    "Person", IconName.USER, QuarterlyBlue, Modifier.weight(1f),
+                    strings.person, IconName.USER, QuarterlyBlue, Modifier.weight(1f),
                     used = people.size, limit = FREE_CONNECTIONS_LIMIT.takeIf { !state.isUnlimited }
                 ) { SpheresStore.openSheet(SheetState.AddPerson()) }
                 NewTile(
-                    "Sphere", IconName.USERS, HalfYearlyGreen, Modifier.weight(1f),
+                    strings.sphere, IconName.USERS, HalfYearlyGreen, Modifier.weight(1f),
                     used = state.spheres.size, limit = FREE_SPHERES_LIMIT.takeIf { !state.isUnlimited }
                 ) { SpheresStore.openSheet(SheetState.SphereEdit(null)) }
-                NewTile("Event", IconName.PARTY, Amber, Modifier.weight(1f)) {
+                NewTile(strings.event, IconName.PARTY, Amber, Modifier.weight(1f)) {
                     val id = SpheresStore.addEvent()
                     SpheresStore.closeSheet()
                     onNavigate("/events/$id")
@@ -193,7 +194,7 @@ private fun NewTile(
         TileLabel(label, Ink)
         if (limit != null) {
             Text(
-                text = "$used of $limit",
+                text = strings.xOfY(used, limit),
                 style = TextStyle(
                     fontFamily = SansFontFamily(),
                     fontWeight = FontWeight.Medium,
