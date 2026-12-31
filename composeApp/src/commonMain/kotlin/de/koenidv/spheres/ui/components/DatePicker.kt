@@ -7,6 +7,7 @@ import de.koenidv.spheres.domain.systemTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -88,7 +89,6 @@ private val DayCellHeight = 44.dp
 private val DayFaceSize = 40.dp
 private val DayLift = 3.dp
 private val WeekdayRowHeight = 28.dp
-private val CalendarHeight = WeekdayRowHeight + DayCellHeight * 6
 private val DayShadow = Color(0xFF8A8A8A)
 
 
@@ -96,8 +96,7 @@ private val DayShadow = Color(0xFF8A8A8A)
 internal fun monthPage(year: Int, month: Int): Int = (year - MinYear) * 12 + (month - 1)
 
 /**
- * The 6×7 cells of a month, Monday first. Cells outside the month are null, so the grid always
- * has the same height no matter how many weeks the month spans.
+ * The 6×7 cells of a month, Monday first. Cells outside the month are null.
  */
 internal fun monthGrid(year: Int, month: Int): List<LocalDate?> {
     val first = LocalDate(year, month, 1)
@@ -237,6 +236,10 @@ private fun DatePickerContent(
     val shownYear = MinYear + pagerState.currentPage / 12
     val shownMonth = pagerState.currentPage % 12 + 1
 
+    // Most months fit in five weeks. Fewer don't make it any smaller, so that it rarely moves while paging.
+    val weeks = remember(shownYear, shownMonth) { (monthGrid(shownYear, shownMonth).indexOfLast { it != null } / 7 + 1).coerceAtLeast(5) }
+    val calendarHeight by animateDpAsState(WeekdayRowHeight + DayCellHeight * weeks, tween(180), label = "calendarHeight")
+
     Column(modifier = Modifier.fillMaxWidth()) {
         PickerHeader(
             label = "${strings.months[shownMonth - 1]} $shownYear",
@@ -252,7 +255,7 @@ private fun DatePickerContent(
             }
         )
 
-        Box(modifier = Modifier.fillMaxWidth().height(CalendarHeight)) {
+        Box(modifier = Modifier.fillMaxWidth().height(calendarHeight)) {
             AnimatedContent(
                 targetState = yearMode,
                 transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
@@ -297,7 +300,7 @@ private fun DatePickerContent(
         Text(
             text = "${formatDay(selected.toNoonMillis(tz))} ${selected.year}",
             style = styles.summary,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
         )
 
         Row(

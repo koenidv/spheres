@@ -68,6 +68,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -838,6 +839,7 @@ fun EmptyState(
                 style = TextStyle(
                     fontFamily = PixelFontFamily(),
                     fontSize = 20.sp,
+                    textAlign = TextAlign.Center,
                     color = Ink
                 ),
                 modifier = Modifier.padding(top = 16.dp)
@@ -849,6 +851,7 @@ fun EmptyState(
                 fontFamily = SansFontFamily(),
                 fontSize = 15.sp,
                 lineHeight = 24.sp,
+                textAlign = TextAlign.Center,
                 color = Muted
             ),
             modifier = Modifier.padding(top = 8.dp)
