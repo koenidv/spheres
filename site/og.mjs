@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const LOOKS = [["bun", 0, 5], ["curly", 1, 2], ["long", 2, 0], ["spiky", 1, 4], ["bun", 3, 6], ["side", 0, 3], ["long", 1, 4], ["curly", 4, 6]];
 const COLORS = [["#FBE3EF", "#EB78B0"], ["#EAE4F9", "#9D7CE7"], ["#DDEBFC", "#5B9CF0"], ["#FAE5DB", "#EC7B4A"]];
-const font = pathToFileURL(join(HERE, "static/fonts/pixelify_sans_semibold.woff2"));
+const font = (name) => pathToFileURL(join(HERE, `static/fonts/${name}.woff2`));
 const tmp = mkdtempSync(join(tmpdir(), "spheres-og-"));
 mkdirSync(join(HERE, "static/og"), { recursive: true });
 
@@ -22,8 +22,8 @@ urls.forEach((path, i) => {
   const [fill, line] = COLORS[(i % (urls.length / 2)) % COLORS.length];
   const faces = [0, 1, 2, 3, 4].map((n) => LOOKS[(i + n * 3) % LOOKS.length]).map(([hair, skin, color]) => face({ hair, skin, color }, line, 132)).join("");
   const html = join(tmp, name + ".html"), png = join(tmp, name + ".png");
-  writeFileSync(html, `<meta charset="utf-8"><style>@font-face{font-family:P;src:url(${font})}*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;overflow:hidden;background:#fff;font-family:P;font-variant-ligatures:none;position:relative}
-h1{font:600 ${title.length > 48 ? 66 : 80}px/1.08 P;margin:0;position:absolute;left:70px;right:70px;top:118px;text-wrap:balance}p{position:absolute;left:70px;top:48px;margin:0;font-size:34px;letter-spacing:.06em}
+  writeFileSync(html, `<meta charset="utf-8"><style>@font-face{font-family:P;src:url(${font("pixelify_sans_semibold")})}@font-face{font-family:I;src:url(${font("inter_semibold")})}*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;overflow:hidden;background:#fff;font-family:P;font-variant-ligatures:none;position:relative}
+h1{font:${name.endsWith("home") ? "80px/1.08 P" : "68px/1.14 I;letter-spacing:-.02em"};margin:0;position:absolute;left:70px;right:70px;top:118px;text-wrap:balance}p{position:absolute;left:70px;top:48px;margin:0;font-size:34px;letter-spacing:.06em}
 .g{position:absolute;left:0;right:0;bottom:0;height:170px;background:${fill}}.edge{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:70px}.f{position:absolute;left:0;right:0;bottom:46px;display:flex;justify-content:center;gap:76px}</style>
 <p>SPHERES</p><h1>${title}</h1><div class="g">${edge(fill, line)}<div class="f">${faces}</div></div>`);
   execFileSync(CHROME, ["--headless=new", "--hide-scrollbars", "--allow-file-access-from-files", `--user-data-dir=${join(tmp, "profile")}`, "--window-size=1200,630", "--virtual-time-budget=2000", `--screenshot=${png}`, pathToFileURL(html).href], { stdio: "ignore" });

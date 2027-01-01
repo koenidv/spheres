@@ -58,7 +58,7 @@ const RINGS = [
   ] },
   { en: "Every 2 weeks", de: "Alle 2 Wochen", fill: "#FAE5DB", line: "#EC7B4A", ink: "#9A3B10", people: [
     { en: ["Aylin", "met 3 days ago"], de: ["Aylin", "vor 3 Tagen getroffen"], look: P(2, "long", 0) },
-    { en: ["Grandpa Karl", "turns 83 soon"], de: ["Opa Karl", "wird bald 83"], look: P(0, "short", 5) },
+    { en: ["Grandpa", "turns 83 soon"], de: ["Opa", "wird bald 83"], look: P(0, "short", 5) },
     { en: ["Felix", "met 6 days ago"], de: ["Felix", "vor 6 Tagen getroffen"], look: P(1, "spiky", 4) },
   ] },
   { en: "Monthly", de: "Monatlich", fill: "#EAE4F9", line: "#9D7CE7", ink: "#6238B8", people: [
@@ -74,6 +74,45 @@ const RINGS = [
     { en: ["Noah", "met 20 days ago"], de: ["Noah", "vor 20 Tagen getroffen"], look: P(0, "short", 3) },
   ] },
 ];
+
+const PX = 4;
+
+/** A circle of big pixels, like drawPixelCircle() in the app. */
+function circle(r, fill, line) {
+  const n = Math.round(r / PX), half = (row) => Math.round(Math.sqrt(Math.max(0, n * n - (row + 0.5) ** 2)));
+  const right = [];
+  for (let row = -n; row < n; row++) right.push([row, half(row < 0 ? -row - 1 : row)]);
+  let d = `M${-right[0][1] * PX} ${-n * PX}`;
+  for (const [row, w] of right) d += `H${w * PX}V${(row + 1) * PX}`;
+  for (const [row, w] of right.reverse()) d += `H${-w * PX}V${row * PX}`;
+  return `<path d="${d}z" fill="${fill}" stroke="${line}"/>`;
+}
+
+/** Ring edges and where everyone sits, in px from you. Same order as RINGS. The last ring goes on to the edges. */
+const PLACES = [
+  { r: 160, tag: [0, -144], at: [[-104, 6], [104, 6]] },
+  { r: 320, tag: [0, -304], at: [[-214, -112], [214, -112], [0, -228]] },
+  { r: 760, tag: [-300, -236], at: [[-424, -140], [428, -160], [524, -372], [-520, -360]] },
+  { tag: [580, -634], at: [[-594, -560], [596, -544], [-810, -250], [806, -210]] },
+];
+
+/** The radar on a big screen: real rings around yourself, behind the headline. */
+export function rings(lang) {
+  const label = lang === "de" ? "So sieht dein Radar aus: Beispiel mit erfundenen Leuten" : "What your radar looks like: an example with made-up people";
+  const spot = (x, y) => `style="--x:${x}px;--y:${y}px`;
+  // Whole faces or none at the edges of the window
+  const far = (x) => Math.abs(x) > 700 ? " far3" : Math.abs(x) > 560 ? " far2" : Math.abs(x) > 450 ? " far1" : "";
+  let n = 0;
+  const people = RINGS.map((r, i) => `<p class="tag${far(PLACES[i].tag[0])}" ${spot(...PLACES[i].tag)};color:${r.ink}">${r[lang]}</p>` + r.people.map((p, k) => {
+    const filled = p.late ? 3 : 5 + (k % 2);
+    return `<div class="peek${far(PLACES[i].at[k][0])}" ${spot(...PLACES[i].at[k])};--n:${n++}">${face(p.look, r.line, 76)}${p.late ? `<i class="badge">!</i>` : ""}` +
+      `<span class="bar${p.late ? " low" : ""}">${[0, 1, 2, 3, 4, 5].map((b) => b < filled ? "<i></i>" : "<s></s>").join("")}</span><b>${p[lang][0]}</b></div>`;
+  }).join("")).join("");
+  const size = PLACES.at(-2).r + 8;
+  return `<div class="rings" role="img" aria-label="${label}"><div class="middle"><svg width="${size * 2}" height="${size * 2}" viewBox="${-size} ${-size} ${size * 2} ${size * 2}" aria-hidden="true">` +
+    RINGS.slice(0, -1).map((r, i) => circle(PLACES[i].r, r.fill, r.line)).reverse().join("") + `</svg>${people}` +
+    `<div class="peek me" ${spot(0, 0)};--n:0">${face(P(4, "spiky", 4), "#9D7CE7", 96)}</div></div></div>`;
+}
 
 export function radar(lang) {
   const label = lang === "de" ? "So sieht dein Radar aus: Beispiel mit erfundenen Leuten" : "What your radar looks like: an example with made-up people";

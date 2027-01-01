@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { radar } from "./radar.mjs";
+import { radar, rings } from "./radar.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "dist");
@@ -63,6 +63,7 @@ function expand(p) {
       return `<img src="/${file}" width="${w}" height="${h}" alt="${attr(alt)}" loading="lazy" decoding="async">`;
     })
     .replace("{{radar}}", () => radar(p.lang))
+    .replace("{{rings}}", () => rings(p.lang))
     .replaceAll("{{buttons}}", buttons(t))
     .replace("{{guides}}", () => guideList(p.lang))
     .replace("{{cta}}", () => `<aside class="box pink"><h2>${t.ctaTitle}</h2><p>${p.cta}</p>${buttons(t, `<p class="fine">${t.ctaFine}</p>`)}</aside>`);
@@ -131,8 +132,8 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN + pages
 <style>${css}</style>
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": data(p) }).replace(/</g, "\\u003c")}</script>
 </head>
-<body>
-<header class="wrap top"><a class="logo" href="${home}">SPHERES</a><a class="hide" href="${home}#guides">${t.guides}</a><a href="${pages[other][p.id].path}" hreflang="${other}" lang="${other}">${t.other}</a><a class="btn small" href="/app/">${t.open}</a></header>
+<body${p.id === "home" ? ` class="home"` : ""}>
+<header class="top"><div class="wrap"><a class="logo" href="${home}">SPHERES</a><a class="hide" href="${home}#guides">${t.guides}</a><a href="${pages[other][p.id].path}" hreflang="${other}" lang="${other}">${t.other}</a><a class="btn small" href="/app/">${t.open}</a></div></header>
 ${body}
 <footer><div class="wrap grid"><div><p class="logo">SPHERES</p><p>${t.tagline}</p></div>
 <div><h3>${t.app}</h3><ul><li><a href="/app/">${t.web}</a></li><li><a href="${t.apple}">iPhone &amp; iPad</a></li><li><a href="${attr(t.play)}">Android</a></li></ul></div>
