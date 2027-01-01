@@ -15,20 +15,27 @@ const GUIDES = ["how-often", "reach-out", "friendships", "remember-people", "bir
 
 const T = {
   en: {
-    locale: "en_US", other: "Deutsch", guides: "Guides", open: "Open Spheres", start: "Start in your browser", home: "Home",
+    locale: "en_US", other: "Deutsch", guides: "Guides", get: "Get the app", ios: "Get it for iPhone", android: "Get it for Android", login: "Web version",
+    getTitle: "Spheres lives on your phone", getText: "Point your camera at the code.", getWeb: `Already have an account? <a href="/app/">Open the web version</a>`,
     apple: "https://apps.apple.com/app/id6835942564", play: "https://play.google.com/store/apps/details?id=dev.koeni.spheres&hl=en",
     ctaTitle: "Let Spheres keep count", ctaFine: "Free for up to 25 people. No subscription.", more: "More guides", app: "The app",
     by: "By Florian König, who makes Spheres", updated: "Updated", privacy: "Privacy", contact: "Say hi", web: "Spheres on the web",
     tagline: "A small app for staying close to your people.",
   },
   de: {
-    locale: "de_DE", other: "English", guides: "Ratgeber", open: "Spheres öffnen", start: "Im Browser starten", home: "Startseite",
+    locale: "de_DE", other: "English", guides: "Ratgeber", get: "App holen", ios: "Für iPhone laden", android: "Für Android laden", login: "Webversion",
+    getTitle: "Spheres wohnt auf deinem Handy", getText: "Halt die Kamera auf den Code.", getWeb: `Du hast schon ein Konto? <a href="/app/">Zur Webversion</a>`,
     apple: "https://apps.apple.com/de/app/id6835942564", play: "https://play.google.com/store/apps/details?id=dev.koeni.spheres&hl=de",
     ctaTitle: "Lass Spheres mitzählen", ctaFine: "Kostenlos für bis zu 25 Leute. Kein Abo.", more: "Mehr Ratgeber", app: "Die App",
     by: "Von Florian König, von dem auch Spheres ist", updated: "Stand", privacy: "Datenschutz", contact: "Schreib mir", web: "Spheres im Browser",
     tagline: "Eine kleine App für den Draht zu deinen Leuten.",
   },
 };
+
+/** Shows up in the Play Console as where an install came from. */
+const REFERRER = "&referrer=utm_source%3Dspheres.koeni.dev%26utm_medium%3Dwebsite";
+/** Phones only see the store they can use. */
+const DEVICE = `<script>(function(u){var d=/iPhone|iPad|iPod/.test(u)?"ios":/Android/.test(u)?"android":"";if(d)document.documentElement.className=d})(navigator.userAgent)</script>`;
 
 const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const css = readFileSync(join(HERE, "style.css"), "utf8").replace(/\n/g, "");
@@ -46,8 +53,7 @@ function load(lang, id) {
 
 const pages = Object.fromEntries(LANGS.map((l) => [l, Object.fromEntries(["home", ...GUIDES].map((id) => [id, load(l, id)]))]));
 
-const buttons = (t, soft = "") => `<div class="cta"><a class="btn" href="/app/">${t.start}</a>` +
-  `<a class="btn soft" href="${t.apple}">iPhone &amp; iPad</a><a class="btn soft" href="${attr(t.play)}">Android</a></div>${soft}`;
+const buttons = (t, more = "") => `<div class="cta"><a class="btn for-ios" href="${t.apple}">${t.ios}</a><a class="btn for-android" href="${attr(t.play + REFERRER)}">${t.android}</a></div>${more}`;
 const guideList = (lang, skip) => `<ul class="guides">` + GUIDES.filter((g) => g !== skip).map((g) => {
   const p = pages[lang][g];
   return `<li><a href="${p.path}"><b>${p.name}</b><span>${p.teaser}</span></a></li>`;
@@ -82,7 +88,7 @@ function data(p) {
   if (p.id === "home") return [
     { "@type": "WebSite", "@id": ORIGIN + "/#site", name: "Spheres", url: ORIGIN + "/", inLanguage: LANGS },
     { "@type": "SoftwareApplication", ...app, name: "Spheres", url, description: p.description, inLanguage: LANGS, author: AUTHOR,
-      applicationCategory: "LifestyleApplication", operatingSystem: "Web, iOS, Android", image: ORIGIN + "/icon-512.png",
+      applicationCategory: "LifestyleApplication", operatingSystem: "iOS, Android, Web", image: ORIGIN + "/icon-512.png",
       offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" }, sameAs: [T.en.apple, T.en.play.replace("&hl=en", ""), "https://koeni.dev/projects/spheres/"] },
   ];
   return [
@@ -130,17 +136,32 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN + pages
 <link rel="preload" href="/fonts/pixelify_sans_semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter_regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>${css}</style>
+${DEVICE}
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": data(p) }).replace(/</g, "\\u003c")}</script>
 </head>
 <body${p.id === "home" ? ` class="home"` : ""}>
-<header class="top"><div class="wrap"><a class="logo" href="${home}">SPHERES</a><a class="hide" href="${home}#guides">${t.guides}</a><a href="${pages[other][p.id].path}" hreflang="${other}" lang="${other}">${t.other}</a><a class="btn small" href="/app/">${t.open}</a></div></header>
+<header class="top"><div class="wrap"><a class="logo" href="${home}">SPHERES</a><a class="hide" href="${home}#guides">${t.guides}</a><a href="${pages[other][p.id].path}" hreflang="${other}" lang="${other}">${t.other}</a><a class="hide" href="/app/">${t.login}</a><a class="btn small" href="${getPath(p.lang)}">${t.get}</a></div></header>
 ${body}
 <footer><div class="wrap grid"><div><p class="logo">SPHERES</p><p>${t.tagline}</p></div>
-<div><h3>${t.app}</h3><ul><li><a href="/app/">${t.web}</a></li><li><a href="${t.apple}">iPhone &amp; iPad</a></li><li><a href="${attr(t.play)}">Android</a></li></ul></div>
+<div><h3>${t.app}</h3><ul><li><a href="${t.apple}">iPhone &amp; iPad</a></li><li><a href="${attr(t.play + REFERRER)}">Android</a></li><li><a href="/app/">${t.web}</a></li></ul></div>
 <div><h3>${t.guides}</h3><ul>${GUIDES.map((g) => `<li><a href="${pages[p.lang][g].path}">${pages[p.lang][g].name}</a></li>`).join("")}</ul></div>
 <div><h3>Florian König</h3><ul><li><a href="https://koeni.dev/#contact">${t.contact}</a></li><li><a href="https://koeni.dev/apps/privacy">${t.privacy}</a></li></ul></div></div></footer>
 </body>
 </html>
+`;
+}
+
+const getPath = (lang) => (lang === "en" ? "/get/" : `/${lang}/get/`);
+/** Where "Get the app" and the QR code lead. Phones go on to their store, computers see the code. site/static/img/get.svg holds the address. */
+function getPage(lang) {
+  const t = T[lang], other = LANGS.find((l) => l !== lang);
+  return `<!DOCTYPE html>
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${t.get} · Spheres</title>
+${DEVICE}
+<script>var to={ios:${JSON.stringify(t.apple)},android:${JSON.stringify(t.play + REFERRER)}}[document.documentElement.className];if(to)location.replace(to)</script>
+<link rel="icon" href="/favicon.ico" sizes="any"><style>${css}</style></head>
+<body><header class="top"><div class="wrap"><a class="logo" href="${pages[lang].home.path}">SPHERES</a><a href="${getPath(other)}" lang="${other}">${T[other].other === "English" ? "Deutsch" : "English"}</a></div></header>
+<main class="wrap get"><h1>${t.getTitle}</h1><p class="lead">${t.getText}</p><img src="/img/get.svg" width="232" height="232" alt="QR code: spheres.koeni.dev/get">${buttons(t)}<p class="fine">${t.getWeb}</p></main></body></html>
 `;
 }
 
@@ -153,6 +174,8 @@ for (const p of all) {
   if (!existsSync(join(HERE, "static/og", `${p.lang}-${p.id}.jpg`))) console.warn(`${p.path}: no preview picture, run node site/og.mjs`);
   write(p.path + "index.html", html(p));
 }
+
+for (const l of LANGS) write(getPath(l) + "index.html", getPage(l));
 
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
   all.map((p) => `<url><loc>${ORIGIN + p.path}</loc><lastmod>${p.updated}</lastmod>` +
