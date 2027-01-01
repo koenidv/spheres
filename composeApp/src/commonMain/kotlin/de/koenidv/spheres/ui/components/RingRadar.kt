@@ -352,7 +352,7 @@ fun RingSkeleton(modifier: Modifier = Modifier) {
 private val SkeletonFills = listOf(Color(0xFFEFEFEF), Color(0xFFF3F3F3), Color(0xFFF8F8F8))
 
 /** A circle of big pixels around [middle] (in px) with a thin line around it. Only rectangles, which are quick to fill. */
-private fun DrawScope.drawPixelCircle(middle: Offset, radius: Float, fill: Color, line: Color) {
+internal fun DrawScope.drawPixelCircle(middle: Offset, radius: Float, fill: Color, line: Color) {
     val pixel = round(PIXEL * density).coerceAtLeast(1f)
     val stroke = round(density).coerceAtLeast(1f)
     val r = radius * density / pixel

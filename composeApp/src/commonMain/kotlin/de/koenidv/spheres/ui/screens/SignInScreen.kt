@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -65,7 +66,11 @@ import de.koenidv.spheres.ui.components.ButtonSize
 import de.koenidv.spheres.ui.components.ButtonVariant
 import de.koenidv.spheres.ui.components.PixelAvatar
 import de.koenidv.spheres.ui.components.PixelButton
+import de.koenidv.spheres.ui.components.RING_ME
+import de.koenidv.spheres.ui.components.RadarTag
 import de.koenidv.spheres.ui.components.arcOffset
+import de.koenidv.spheres.ui.components.drawPixelCircle
+import de.koenidv.spheres.ui.components.layoutRings
 import de.koenidv.spheres.ui.theme.DangerText
 import de.koenidv.spheres.ui.theme.Ink
 import de.koenidv.spheres.ui.theme.PixelFontFamily
@@ -265,7 +270,9 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(0.56f).fillMaxSize()
                         .background(tintColor(parseHexColor(INTERVALS[2].color), 20))
                 ) {
-                    SignInArcs(Modifier.fillMaxSize(), 64.dp, 16.sp, density)
+                    // Like the radar itself, which has no real rings on a phone on its side either
+                    if (this@BoxWithConstraints.maxHeight >= 520.dp) SignInRings(Modifier.fillMaxSize())
+                    else SignInArcs(Modifier.fillMaxSize(), 64.dp, 16.sp, density)
                 }
             }
         } else {
@@ -326,45 +333,95 @@ private fun SignInArcs(modifier: Modifier, avatarSize: Dp, labelSize: TextUnit, 
 
                 PEEKS.forEachIndexed { i, p ->
                     val colorHex = firstThreeIntervals[p.bandIndex].color
-                    val animY = remember { Animatable(12f) }
-                    val animAlpha = remember { Animatable(0f) }
-
-                    LaunchedEffect(Unit) {
-                        delay((150 + i * 70).toLong())
-                        launch {
-                            animAlpha.animateTo(1f, spring(stiffness = Spring.StiffnessLow))
-                        }
-                        launch {
-                            animY.animateTo(0f, spring(stiffness = 300f, dampingRatio = 0.6f))
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .offset(
-                                x = (wDp * p.leftPercent).dp,
-                                y = (hDp * p.topPercent + animY.value).dp
-                            )
-                            .alpha(animAlpha.value)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        ) {
-                            PixelAvatar(name = p.name, colorHex = colorHex, size = avatarSize)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = p.name,
-                                style = TextStyle(
-                                    fontFamily = SansFontFamily(),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = labelSize,
-                                    color = Ink
-                                )
-                            )
-                        }
-                    }
+                    SignInPeek(
+                        name = p.name,
+                        colorHex = colorHex,
+                        order = i,
+                        avatarSize = avatarSize,
+                        labelSize = labelSize,
+                        modifier = Modifier.offset(x = (wDp * p.leftPercent).dp, y = (hDp * p.topPercent).dp)
+                    )
                 }
+    }
+}
+
+/** What the radar looks like on a screen this big, with you in the middle. */
+@Composable
+private fun SignInRings(modifier: Modifier) {
+    val rhythms = remember { DEFAULT_RHYTHMS.take(3) }
+    BoxWithConstraints(modifier = modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        val fontScale = LocalDensity.current.fontScale
+        val layout = remember(maxWidth, maxHeight, fontScale, strings) {
+            layoutRings(
+                width = maxWidth.value,
+                height = maxHeight.value,
+                counts = rhythms.indices.map { band -> PEEKS.count { it.bandIndex == band } },
+                tagWidths = rhythms.map { it.label.length * 7f * fontScale },
+                textScale = fontScale
+            )
+        }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // The last ring goes on to the edges
+            drawRect(tintColor(parseHexColor(rhythms.last().color), 20))
+            val middle = Offset((size.width / 2f).roundToInt().toFloat(), (size.height / 2f).roundToInt().toFloat())
+            for (i in rhythms.indices.reversed()) {
+                val color = parseHexColor(rhythms[i].color)
+                layout.bands[i].outer?.let { drawPixelCircle(middle, it, tintColor(color, 20), color) }
+            }
+        }
+        rhythms.forEachIndexed { band, rhythm ->
+            val ring = layout.bands[band]
+            ring.tag?.let {
+                RadarTag(label = rhythm.label, count = 0, color = parseHexColor(rhythm.color), modifier = Modifier.offset(it.x.dp, it.y.dp))
+            }
+            PEEKS.withIndex().filter { it.value.bandIndex == band }.zip(ring.spots).forEach { (peek, spot) ->
+                SignInPeek(
+                    name = peek.value.name,
+                    colorHex = rhythm.color,
+                    order = peek.index,
+                    avatarSize = layout.avatar.dp,
+                    labelSize = 16.sp,
+                    modifier = Modifier.offset(spot.x.dp, spot.y.dp)
+                )
+            }
+        }
+        PixelAvatar(name = "You", colorHex = "#9d7ce7", size = RING_ME.dp)
+    }
+}
+
+@Composable
+private fun SignInPeek(name: String, colorHex: String, order: Int, avatarSize: Dp, labelSize: TextUnit, modifier: Modifier) {
+    val animY = remember { Animatable(12f) }
+    val animAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        delay((150 + order * 70).toLong())
+        launch {
+            animAlpha.animateTo(1f, spring(stiffness = Spring.StiffnessLow))
+        }
+        launch {
+            animY.animateTo(0f, spring(stiffness = 300f, dampingRatio = 0.6f))
+        }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .offset(y = animY.value.dp)
+            .alpha(animAlpha.value)
+            .padding(horizontal = 4.dp)
+    ) {
+        PixelAvatar(name = name, colorHex = colorHex, size = avatarSize)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = name,
+            style = TextStyle(
+                fontFamily = SansFontFamily(),
+                fontWeight = FontWeight.Medium,
+                fontSize = labelSize,
+                color = Ink
+            )
+        )
     }
 }
 
