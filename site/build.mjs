@@ -15,7 +15,7 @@ const GUIDES = ["how-often", "reach-out", "friendships", "remember-people", "bir
 
 const T = {
   en: {
-    locale: "en_US", other: "Deutsch", guides: "Guides", get: "Get the app", ios: "Get it for iPhone", android: "Get it for Android", login: "Web version",
+    locale: "en_US", other: "Deutsch", guides: "Guides", get: "Get the app", ios: "Get it for iPhone", android: "Get it for Android", login: "Web version", appleBadge: "Download on the App Store", playBadge: "Get it on Google Play",
     getTitle: "Spheres lives on your phone", getText: "Point your camera at the code.", getWeb: `Already have an account? <a href="/app/">Open the web version</a>`,
     apple: "https://apps.apple.com/app/id6835942564", play: "https://play.google.com/store/apps/details?id=dev.koeni.spheres&hl=en",
     ctaTitle: "Let Spheres keep count", ctaFine: "Free for up to 25 people. No subscription.", more: "More guides", app: "The app",
@@ -23,7 +23,7 @@ const T = {
     tagline: "A small app for staying close to your people.",
   },
   de: {
-    locale: "de_DE", other: "English", guides: "Ratgeber", get: "App holen", ios: "Für iPhone laden", android: "Für Android laden", login: "Webversion",
+    locale: "de_DE", other: "English", guides: "Ratgeber", get: "App holen", ios: "Für iPhone laden", android: "Für Android laden", login: "Webversion", appleBadge: "Laden im App Store", playBadge: "Jetzt bei Google Play",
     getTitle: "Spheres wohnt auf deinem Handy", getText: "Halt die Kamera auf den Code.", getWeb: `Du hast schon ein Konto? <a href="/app/">Zur Webversion</a>`,
     apple: "https://apps.apple.com/de/app/id6835942564", play: "https://play.google.com/store/apps/details?id=dev.koeni.spheres&hl=de",
     ctaTitle: "Lass Spheres mitzählen", ctaFine: "Kostenlos für bis zu 25 Leute. Kein Abo.", more: "Mehr Ratgeber", app: "Die App",
@@ -54,6 +54,12 @@ function load(lang, id) {
 const pages = Object.fromEntries(LANGS.map((l) => [l, Object.fromEntries(["home", ...GUIDES].map((id) => [id, load(l, id)]))]));
 
 const buttons = (t, more = "") => `<div class="cta"><a class="btn for-ios" href="${t.apple}">${t.ios}</a><a class="btn for-android" href="${attr(t.play + REFERRER)}">${t.android}</a></div>${more}`;
+/** The stores' own badges, for the end of a page. From tools.applemediaservices.com and play.google.com/intl/en_us/badges, without the empty margin. */
+const badges = (lang, more = "") => {
+  const t = T[lang], img = (file, w, alt) => `<img src="/img/${file}" width="${w}" height="52" alt="${alt}" loading="lazy" decoding="async">`;
+  return `<div class="cta badges"><a class="for-ios" href="${t.apple}">${img(`apple-${lang}.svg`, 156, t.appleBadge)}</a>` +
+    `<a class="for-android" href="${attr(t.play + REFERRER)}">${img(`play-${lang}.png`, 175, t.playBadge)}</a></div>${more}`;
+};
 const guideList = (lang, skip) => `<ul class="guides">` + GUIDES.filter((g) => g !== skip).map((g) => {
   const p = pages[lang][g];
   return `<li><a href="${p.path}"><b>${p.name}</b><span>${p.teaser}</span></a></li>`;
@@ -70,9 +76,10 @@ function expand(p) {
     })
     .replace("{{radar}}", () => radar(p.lang))
     .replace("{{rings}}", () => rings(p.lang))
-    .replaceAll("{{buttons}}", buttons(t))
+    .replace("{{buttons}}", buttons(t))
+    .replace("{{badges}}", () => badges(p.lang))
     .replace("{{guides}}", () => guideList(p.lang))
-    .replace("{{cta}}", () => `<aside class="box pink"><h2>${t.ctaTitle}</h2><p>${p.cta}</p>${buttons(t, `<p class="fine">${t.ctaFine}</p>`)}</aside>`);
+    .replace("{{cta}}", () => `<aside class="box pink"><h2>${t.ctaTitle}</h2><p>${p.cta}</p>${badges(p.lang, `<p class="fine">${t.ctaFine}</p>`)}</aside>`);
 }
 
 function webpSize(file) {

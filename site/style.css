@@ -35,6 +35,10 @@ button.btn.small{font-size:14px}
 .rings{display:none}
 .radar{border-bottom:40px solid var(--blue)}
 .hero .cta{justify-content:center}
+.badges{gap:14px}
+.badges a,.badges img{display:block}
+.badges img{width:auto;height:52px}
+.row .badges{justify-content:center;margin-top:22px}
 .fine{font-size:15px;color:var(--muted);margin:14px 0 0}
 .ring{position:relative;background:var(--fill);margin-top:58px}
 .ring:first-child{margin-top:0}
