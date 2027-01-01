@@ -1,0 +1,57 @@
+---
+slug: how-often-to-contact-friends
+name: How often should you contact your friends?
+title: How often should you contact friends? A simple guide
+description: Weekly, monthly or once a year? A simple rhythm for best friends, family and old friends, what research says, and a free calendar reminder maker.
+teaser: A rhythm for everyone, from best friends to that one colleague from 2019.
+cta: Give each person a rhythm and Spheres keeps track of the days. You see who's due, who's late and who can wait.
+updated: 2027-01-01
+---
+<h1>How often should you contact your friends?</h1>
+<p class="lead">Often enough that neither of you has to start with "sorry it's been so long". For your closest people that's about once a week, for good friends about once a month, and for everyone else a few times a year.</p>
+
+<h2>A rhythm you can copy</h2>
+<div class="scroll"><table><thead><tr><th>Who</th><th>How often</th><th>What counts</th></tr></thead><tbody>
+<tr><td>Your parents, your best friend</td><td>Every week</td><td>A call, or a proper back and forth</td></tr>
+<tr><td>Close friends</td><td>Every 2 to 4 weeks</td><td>Meeting up, or a long voice message</td></tr>
+<tr><td>Good friends in other cities</td><td>Every 1 to 3 months</td><td>A call, or a visit if you can</td></tr>
+<tr><td>Old friends, former colleagues, cousins</td><td>Every 6 months</td><td>A message with a real question in it</td></tr>
+<tr><td>People you'd like to keep, loosely</td><td>Once a year</td><td>Their birthday is a good excuse</td></tr>
+</tbody></table></div>
+<p>These are rules of thumb, not science. If you and your best friend talk twice a year and it always feels like yesterday, you're doing fine.</p>
+
+<h2>Make a reminder in ten seconds</h2>
+<form class="box blue plan" id="plan">
+<label>Who?<input name="who" autocomplete="off" placeholder="Jonas" maxlength="60" required></label>
+<label>How often?<select name="every"><option value="WEEKLY;INTERVAL=1">Every week</option><option value="WEEKLY;INTERVAL=2">Every 2 weeks</option><option value="MONTHLY;INTERVAL=1" selected>Every month</option><option value="MONTHLY;INTERVAL=3">Every 3 months</option><option value="MONTHLY;INTERVAL=6">Every 6 months</option><option value="YEARLY;INTERVAL=1">Every year</option></select></label>
+<label>Starting<input name="from" type="date" required></label>
+<button class="btn">Get reminder</button>
+</form>
+<p class="fine" id="plan-note" data-title="Say hi to {name}" data-done="Done. Open the file and your calendar takes it from there.">You get a calendar file that works with Google, Apple and Outlook. The name never leaves your browser.</p>
+<script>
+(function(){var f=document.getElementById("plan"),n=document.getElementById("plan-note"),p=function(x){return("0"+x).slice(-2)},d=new Date(Date.now()+864e5);
+f.from.value=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+f.addEventListener("submit",function(e){e.preventDefault();var t=n.dataset.title.replace("{name}",function(){return f.who.value.trim()}).replace(/[\\;,]/g,"\\$&"),day=f.from.value.replace(/-/g,"");
+var ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Spheres//Reminder//EN","BEGIN:VEVENT","UID:"+Date.now()+"@spheres.koeni.dev","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART:"+day+"T180000","DURATION:PT15M","RRULE:FREQ="+f.every.value,"SUMMARY:"+t,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+t,"TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download="reminder.ics";a.click();n.textContent=n.dataset.done})})();
+</script>
+
+<h2>What research says</h2>
+<p><b>Friendships fade faster than family.</b> Sam Roberts and Robin Dunbar followed 25 students for 18 months as they left school. Friendships cooled off unless people put more effort in. For the women, talking more often helped most. For the men, it was doing things together.</p>
+<p><b>You can't be close to everyone.</b> Dunbar's work describes our relationships as layers: roughly 5 very close people, 15 good friends, 50 friends and about 150 people we really know. So nobody needs 40 weekly calls. You need about five.</p>
+<p><b>Your message is more welcome than you think.</b> In a series of experiments, people who reached out kept underestimating how much the other person appreciated it. The gap was bigger when the message came as a surprise.</p>
+
+<h2>Three things that help you stick to it</h2>
+<ul>
+<li><b>Start with five people.</b> A list of 60 is homework.</li>
+<li><b>Let small things count.</b> A photo of a dog that looks like theirs is contact.</li>
+<li><b>Late is fine.</b> The rhythm is there to help you notice, and you're allowed to be three weeks over.</li>
+</ul>
+<p>Not sure what to write after a long silence? <a href="{{link:reach-out}}">Here are messages you can copy</a>.</p>
+{{cta}}
+<h2>Sources</h2>
+<ul class="sources">
+<li>Roberts &amp; Dunbar (2015), <a href="https://doi.org/10.1007/s12110-015-9242-7">Managing Relationship Decay</a>, Human Nature</li>
+<li>MacCarron, Kaski &amp; Dunbar (2016), <a href="https://arxiv.org/abs/1604.02400">Calling Dunbar's Numbers</a></li>
+<li>Liu, Rim, Min &amp; Min (2023), <a href="https://doi.org/10.1037/pspi0000402">The Surprise of Reaching Out</a>, Journal of Personality and Social Psychology</li>
+</ul>

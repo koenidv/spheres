@@ -1,0 +1,57 @@
+---
+slug: wie-oft-bei-freunden-melden
+name: Wie oft sollte man sich bei Freunden melden?
+title: Wie oft sollte man sich bei Freunden melden?
+description: Wöchentlich, monatlich oder einmal im Jahr? Ein einfacher Rhythmus für Freunde und Familie, was die Forschung sagt, und eine Erinnerung für den Kalender.
+teaser: Ein Rhythmus für alle, von der besten Freundin bis zum Kollegen von 2019.
+cta: Gib allen einen Rhythmus, und Spheres zählt die Tage. Du siehst, wer dran ist, wer schon wartet und wer noch Zeit hat.
+updated: 2027-01-01
+---
+<h1>Wie oft sollte man sich bei Freunden melden?</h1>
+<p class="lead">So oft, dass keiner mit „Sorry, ist ewig her“ anfangen muss. Bei den engsten Menschen ist das etwa einmal pro Woche, bei guten Freunden einmal im Monat und bei allen anderen ein paar Mal im Jahr.</p>
+
+<h2>Ein Rhythmus zum Abgucken</h2>
+<div class="scroll"><table><thead><tr><th>Wer</th><th>Wie oft</th><th>Was zählt</th></tr></thead><tbody>
+<tr><td>Eltern, beste Freundin, bester Freund</td><td>Jede Woche</td><td>Ein Anruf oder ein richtiges Hin und Her</td></tr>
+<tr><td>Enge Freunde</td><td>Alle 2 bis 4 Wochen</td><td>Treffen oder eine lange Sprachnachricht</td></tr>
+<tr><td>Gute Freunde in anderen Städten</td><td>Alle 1 bis 3 Monate</td><td>Ein Anruf, oder ein Besuch, wenn es klappt</td></tr>
+<tr><td>Alte Freunde, frühere Kollegen, Cousinen</td><td>Alle 6 Monate</td><td>Eine Nachricht mit einer echten Frage</td></tr>
+<tr><td>Leute, die du nicht ganz verlieren willst</td><td>Einmal im Jahr</td><td>Der Geburtstag ist ein guter Anlass</td></tr>
+</tbody></table></div>
+<p>Das sind Faustregeln, keine Wissenschaft. Wenn ihr zweimal im Jahr telefoniert und es jedes Mal ist wie gestern, macht ihr alles richtig.</p>
+
+<h2>Erinnerung in zehn Sekunden</h2>
+<form class="box blue plan" id="plan">
+<label>Wer?<input name="who" autocomplete="off" placeholder="Jonas" maxlength="60" required></label>
+<label>Wie oft?<select name="every"><option value="WEEKLY;INTERVAL=1">Jede Woche</option><option value="WEEKLY;INTERVAL=2">Alle 2 Wochen</option><option value="MONTHLY;INTERVAL=1" selected>Jeden Monat</option><option value="MONTHLY;INTERVAL=3">Alle 3 Monate</option><option value="MONTHLY;INTERVAL=6">Alle 6 Monate</option><option value="YEARLY;INTERVAL=1">Jedes Jahr</option></select></label>
+<label>Ab wann?<input name="from" type="date" required></label>
+<button class="btn">Erinnerung holen</button>
+</form>
+<p class="fine" id="plan-note" data-title="Bei {name} melden" data-done="Fertig. Öffne die Datei, den Rest macht dein Kalender.">Du bekommst eine Datei für Google Kalender, Apple oder Outlook. Der Name bleibt in deinem Browser.</p>
+<script>
+(function(){var f=document.getElementById("plan"),n=document.getElementById("plan-note"),p=function(x){return("0"+x).slice(-2)},d=new Date(Date.now()+864e5);
+f.from.value=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+f.addEventListener("submit",function(e){e.preventDefault();var t=n.dataset.title.replace("{name}",function(){return f.who.value.trim()}).replace(/[\\;,]/g,"\\$&"),day=f.from.value.replace(/-/g,"");
+var ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Spheres//Reminder//DE","BEGIN:VEVENT","UID:"+Date.now()+"@spheres.koeni.dev","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART:"+day+"T180000","DURATION:PT15M","RRULE:FREQ="+f.every.value,"SUMMARY:"+t,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+t,"TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download="erinnerung.ics";a.click();n.textContent=n.dataset.done})})();
+</script>
+
+<h2>Was die Forschung sagt</h2>
+<p><b>Freundschaften verblassen schneller als Familie.</b> Sam Roberts und Robin Dunbar haben 25 junge Leute nach dem Schulabschluss 18 Monate lang begleitet. Freundschaften kühlten ab, wenn sich niemand mehr Mühe gab. Den Frauen half vor allem, öfter miteinander zu reden. Den Männern half es, etwas zusammen zu unternehmen.</p>
+<p><b>Man kann nicht allen nah sein.</b> Dunbar beschreibt unsere Beziehungen als Schichten: etwa 5 ganz enge Menschen, 15 gute Freunde, 50 Freunde und rund 150 Leute, die wir wirklich kennen. Niemand muss also jede Woche 40 Leute anrufen. Fünf reichen.</p>
+<p><b>Deine Nachricht freut mehr, als du denkst.</b> In einer Reihe von Experimenten unterschätzten Leute immer wieder, wie sehr sich andere über ein Lebenszeichen freuen. Und zwar besonders dann, wenn es überraschend kam.</p>
+
+<h2>Drei Dinge, damit es klappt</h2>
+<ul>
+<li><b>Fang mit fünf Leuten an.</b> Eine Liste mit 60 Namen ist Hausaufgaben.</li>
+<li><b>Kleines zählt auch.</b> Ein Foto von einem Hund, der aussieht wie ihrer, ist Kontakt.</li>
+<li><b>Zu spät ist okay.</b> Der Rhythmus soll dir helfen, es zu merken. Drei Wochen drüber sind erlaubt.</li>
+</ul>
+<p>Du weißt nach langer Funkstille nicht, was du schreiben sollst? <a href="{{link:reach-out}}">Hier sind Nachrichten zum Kopieren</a>.</p>
+{{cta}}
+<h2>Quellen</h2>
+<ul class="sources">
+<li>Roberts &amp; Dunbar (2015), <a href="https://doi.org/10.1007/s12110-015-9242-7">Managing Relationship Decay</a>, Human Nature (Englisch)</li>
+<li>MacCarron, Kaski &amp; Dunbar (2016), <a href="https://arxiv.org/abs/1604.02400">Calling Dunbar's Numbers</a> (Englisch)</li>
+<li>Liu, Rim, Min &amp; Min (2023), <a href="https://doi.org/10.1037/pspi0000402">The Surprise of Reaching Out</a>, Journal of Personality and Social Psychology (Englisch)</li>
+</ul>

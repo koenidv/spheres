@@ -113,7 +113,7 @@ Done when: back/forward/refresh/deep links behave, shortcuts work without fighti
 ## Phase 4 — Ship (~1 day)
 
 - `firebase.json`: add `hosting` with `public` → `composeApp/build/dist/wasmJs/productionExecutable`, SPA rewrite `** → /index.html`, long-cache headers for hashed `.wasm`/`.js`, `Content-Type: application/wasm`, and a CSP allowing GIS, Apple JS, PostHog EU host, Firestore/Storage/Identity Toolkit, Cloud Functions, Photon, map tiles if any.
-- Build: `./gradlew :composeApp:wasmJsBrowserDistribution`; deploy: `firebase deploy --only hosting`.
+- Build: `./gradlew :composeApp:wasmJsBrowserDistribution`; deploy: `firebase deploy --only hosting`. Deploying also builds the pages for search engines (`site/build.mjs`) and puts the app under `/app/`.
 - PostHog: confirm events arrive from web with a `platform = web` property.
 - Smoke test matrix: Chrome, Firefox, Safari 18.2+ on macOS; Chrome on Windows; window widths 900–2560.
 - Unsupported-browser page (no WasmGC): a plain HTML message from `index.html` before the module loads.

@@ -31,3 +31,6 @@ node_modules/
 
 # Firebase emulator
 *-debug.log
+
+# Built website
+site/dist/
